@@ -1,0 +1,53 @@
+{
+  "name": "hollowlands",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "sync-cards": "node scripts/sync-cards.mjs",
+    "build-font": "node scripts/build-font.mjs",
+    "build-tiles": "node scripts/build-tiles.mjs",
+    "build-sprites": "node scripts/build-sprites.mjs",
+    "retext-cards": "node scripts/retext-cards.mjs",
+    "build-depth": "node scripts/build-depth.mjs",
+    "build-scene-layers": "node scripts/build-scene-layers.mjs",
+    "flip-souls": "node scripts/build-cards.mjs",
+    "build-region-themes": "node scripts/build-region-themes.mjs",
+    "build-mages": "node scripts/build-mages.mjs",
+    "build-cards": "node scripts/build-cards.mjs",
+    "build-chars": "node scripts/build-chars.mjs",
+    "check-scenes": "node scripts/check-scene-spots.mjs",
+    "merge-power": "node scripts/merge-power.mjs",
+    "fix-hair": "node scripts/fix-hair.mjs",
+    "server": "tsx server/index.ts",
+    "server:watch": "tsx watch server/index.ts",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist-server/server.mjs",
+    "start": "node dist-server/server.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "opentype.js": "^2.0.0",
+    "sharp": "^0.35.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

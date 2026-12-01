@@ -1,0 +1,226 @@
+{
+ "w": 78,
+ "h": 128,
+ "m": {
+  "base": {
+   "rest": "m/base-rest.png",
+   "skin": "m/base-skin.png"
+  },
+  "hair": [
+   null,
+   {
+    "skin": "m/hair-1-skin.png",
+    "hair": "m/hair-1-hair.png"
+   },
+   {
+    "skin": "m/hair-2-skin.png",
+    "hair": "m/hair-2-hair.png"
+   },
+   {
+    "skin": "m/hair-3-skin.png",
+    "hair": "m/hair-3-hair.png"
+   },
+   {
+    "hair": "m/hair-4-hair.png"
+   },
+   {
+    "skin": "m/hair-5-skin.png",
+    "hair": "m/hair-5-hair.png"
+   },
+   {
+    "hair": "m/hair-6-hair.png"
+   }
+  ],
+  "face": [
+   null,
+   {
+    "rest": "m/face-1-rest.png",
+    "skin": "m/face-1-skin.png"
+   },
+   {
+    "rest": "m/face-2-rest.png",
+    "skin": "m/face-2-skin.png"
+   },
+   {
+    "rest": "m/face-3-rest.png",
+    "skin": "m/face-3-skin.png"
+   },
+   {
+    "rest": "m/face-4-rest.png",
+    "skin": "m/face-4-skin.png"
+   },
+   {
+    "rest": "m/face-5-rest.png",
+    "skin": "m/face-5-skin.png"
+   }
+  ],
+  "robe": [
+   {
+    "rest": "m/robe-0-rest.png",
+    "skin": "m/robe-0-skin.png"
+   },
+   {
+    "rest": "m/robe-1-rest.png",
+    "skin": "m/robe-1-skin.png"
+   },
+   {
+    "rest": "m/robe-2-rest.png",
+    "skin": "m/robe-2-skin.png"
+   },
+   {
+    "rest": "m/robe-3-rest.png",
+    "skin": "m/robe-3-skin.png"
+   },
+   {
+    "rest": "m/robe-4-rest.png",
+    "skin": "m/robe-4-skin.png"
+   },
+   {
+    "rest": "m/robe-5-rest.png",
+    "skin": "m/robe-5-skin.png"
+   },
+   {
+    "rest": "m/robe-6-rest.png",
+    "skin": "m/robe-6-skin.png"
+   }
+  ]
+ },
+ "f": {
+  "base": {
+   "rest": "f/base-rest.png",
+   "skin": "f/base-skin.png"
+  },
+  "hair": [
+   null,
+   {
+    "skin": "f/hair-1-skin.png",
+    "hair": "f/hair-1-hair.png"
+   },
+   {
+    "skin": "f/hair-2-skin.png",
+    "hair": "f/hair-2-hair.png"
+   },
+   {
+    "skin": "f/hair-3-skin.png",
+    "hair": "f/hair-3-hair.png"
+   },
+   {
+    "hair": "f/hair-4-hair.png"
+   },
+   {
+    "skin": "f/hair-5-skin.png",
+    "hair": "f/hair-5-hair.png"
+   },
+   {
+    "hair": "f/hair-6-hair.png"
+   }
+  ],
+  "face": [
+   null,
+   {
+    "rest": "f/face-1-rest.png",
+    "skin": "f/face-1-skin.png"
+   },
+   {
+    "rest": "f/face-2-rest.png",
+    "skin": "f/face-2-skin.png"
+   },
+   {
+    "rest": "f/face-3-rest.png",
+    "skin": "f/face-3-skin.png"
+   },
+   {
+    "rest": "f/face-4-rest.png",
+    "skin": "f/face-4-skin.png"
+   },
+   {
+    "rest": "f/face-5-rest.png",
+    "skin": "f/face-5-skin.png"
+   }
+  ],
+  "robe": [
+   {
+    "rest": "f/robe-0-rest.png",
+    "skin": "f/robe-0-skin.png"
+   },
+   {
+    "rest": "f/robe-1-rest.png",
+    "skin": "f/robe-1-skin.png"
+   },
+   {
+    "rest": "f/robe-2-rest.png",
+    "skin": "f/robe-2-skin.png"
+   },
+   {
+    "rest": "f/robe-3-rest.png",
+    "skin": "f/robe-3-skin.png"
+   },
+   {
+    "rest": "f/robe-4-rest.png",
+    "skin": "f/robe-4-skin.png"
+   },
+   {
+    "rest": "f/robe-5-rest.png",
+    "skin": "f/robe-5-skin.png"
+   },
+   {
+    "rest": "f/robe-6-rest.png",
+    "skin": "f/robe-6-skin.png"
+   }
+  ]
+ },
+ "hand": {
+  "m": [
+   94.9,
+   32
+  ],
+  "f": [
+   93.6,
+   31.3
+  ]
+ },
+ "eyes": {
+  "m": [
+   [
+    44,
+    22,
+    48,
+    24
+   ],
+   [
+    51,
+    22,
+    53,
+    24
+   ]
+  ],
+  "f": [
+   [
+    42,
+    20,
+    47,
+    22
+   ],
+   [
+    50,
+    20,
+    52,
+    22
+   ]
+  ]
+ },
+ "hands": {
+  "m": [
+   55,
+   34,
+   76,
+   48
+  ],
+  "f": [
+   55,
+   32,
+   75,
+   46
+  ]
+ }
+}

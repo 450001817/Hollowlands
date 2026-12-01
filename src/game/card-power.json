@@ -1,0 +1,490 @@
+{
+ "BludHerald": {
+  "power": 47.8,
+  "rarity": "common"
+ },
+ "MurkWarg": {
+  "power": 47.2,
+  "rarity": "common"
+ },
+ "Djinn": {
+  "power": 52.3,
+  "rarity": "uncommon"
+ },
+ "AurorasGuidance": {
+  "power": 48.2,
+  "rarity": "common"
+ },
+ "Ogre": {
+  "power": 48.9,
+  "rarity": "common"
+ },
+ "MigratoryPreditor": {
+  "power": 48.3,
+  "rarity": "common"
+ },
+ "Jackalope": {
+  "power": 47,
+  "rarity": "common"
+ },
+ "SoulTeather": {
+  "power": 50.4,
+  "rarity": "uncommon"
+ },
+ "ForestDrake": {
+  "power": 49.8,
+  "rarity": "uncommon"
+ },
+ "SnowBlind": {
+  "power": 49.1,
+  "rarity": "common"
+ },
+ "SnowHag": {
+  "power": 53.9,
+  "rarity": "rare"
+ },
+ "UndeadGhoul": {
+  "power": 47.4,
+  "rarity": "common"
+ },
+ "GoblinBludfiend": {
+  "power": 48.8,
+  "rarity": "common"
+ },
+ "GreenDragon": {
+  "power": 55.9,
+  "rarity": "rare"
+ },
+ "FamishedGoblin": {
+  "power": 49.4,
+  "rarity": "common"
+ },
+ "DeathlessWhale": {
+  "power": 47.7,
+  "rarity": "common"
+ },
+ "FaeSprite": {
+  "power": 47.9,
+  "rarity": "common"
+ },
+ "Meteor": {
+  "power": 49,
+  "rarity": "common"
+ },
+ "ShadowGoblin": {
+  "power": 47.4,
+  "rarity": "common"
+ },
+ "MorbidCuriosity": {
+  "power": 48.3,
+  "rarity": "common"
+ },
+ "GoblinWarrior": {
+  "power": 47.5,
+  "rarity": "common"
+ },
+ "FaePixie": {
+  "power": 48,
+  "rarity": "common"
+ },
+ "Gargoyle": {
+  "power": 44.9,
+  "rarity": "common"
+ },
+ "CuriousSphynx": {
+  "power": 50.4,
+  "rarity": "uncommon"
+ },
+ "Enshroud": {
+  "power": 50.5,
+  "rarity": "uncommon"
+ },
+ "ShadowFae": {
+  "power": 47.8,
+  "rarity": "common"
+ },
+ "Bloodboil": {
+  "power": 52,
+  "rarity": "uncommon"
+ },
+ "PrimortialRune": {
+  "power": 50.5,
+  "rarity": "uncommon"
+ },
+ "UndeadNecromancer": {
+  "power": 47.4,
+  "rarity": "common"
+ },
+ "BuriedinSnow": {
+  "power": 50.3,
+  "rarity": "uncommon"
+ },
+ "AcidPit": {
+  "power": 50.2,
+  "rarity": "uncommon"
+ },
+ "UndeadHorseman": {
+  "power": 47.5,
+  "rarity": "common"
+ },
+ "Pitfall": {
+  "power": 50.7,
+  "rarity": "uncommon"
+ },
+ "GorgingFish": {
+  "power": 47.5,
+  "rarity": "common"
+ },
+ "TheKraken": {
+  "power": 46.8,
+  "rarity": "common"
+ },
+ "SoulHarvest": {
+  "power": 51.3,
+  "rarity": "uncommon"
+ },
+ "Enrage": {
+  "power": 51.4,
+  "rarity": "uncommon"
+ },
+ "GoblinMage": {
+  "power": 48.8,
+  "rarity": "common"
+ },
+ "AlluringSiren": {
+  "power": 52.9,
+  "rarity": "rare"
+ },
+ "LightKeeper": {
+  "power": 48.4,
+  "rarity": "common"
+ },
+ "Homunculus": {
+  "power": 47.1,
+  "rarity": "common"
+ },
+ "LightningStrike": {
+  "power": 51.4,
+  "rarity": "uncommon"
+ },
+ "Silence": {
+  "power": 49.2,
+  "rarity": "common"
+ },
+ "ChokingVines": {
+  "power": 51.3,
+  "rarity": "uncommon"
+ },
+ "FaeFairy": {
+  "power": 57,
+  "rarity": "rare"
+ },
+ "HighBludLord": {
+  "power": 54.2,
+  "rarity": "rare"
+ },
+ "Thrull": {
+  "power": 48.6,
+  "rarity": "common"
+ },
+ "Whirlpool": {
+  "power": 49.5,
+  "rarity": "common"
+ },
+ "AwakenAncientMagic": {
+  "power": 48.2,
+  "rarity": "common"
+ },
+ "UndeadGoliath": {
+  "power": 52.6,
+  "rarity": "uncommon"
+ },
+ "Fevor": {
+  "power": 52.3,
+  "rarity": "uncommon"
+ },
+ "GoatMan": {
+  "power": 50.2,
+  "rarity": "uncommon"
+ },
+ "Bloodsurge": {
+  "power": 53.8,
+  "rarity": "rare"
+ },
+ "PrimevalDragon": {
+  "power": 59.8,
+  "rarity": "rare"
+ },
+ "FireBlast": {
+  "power": 48.7,
+  "rarity": "common"
+ },
+ "GoatRitualist": {
+  "power": 46.7,
+  "rarity": "common"
+ },
+ "CoralDragon": {
+  "power": 56.9,
+  "rarity": "rare"
+ },
+ "Waterhorse": {
+  "power": 47.8,
+  "rarity": "common"
+ },
+ "RegalSiren": {
+  "power": 49.7,
+  "rarity": "uncommon"
+ },
+ "MistFae": {
+  "power": 48.6,
+  "rarity": "common"
+ },
+ "GiantCrab": {
+  "power": 47.3,
+  "rarity": "common"
+ },
+ "SeaSerpent": {
+  "power": 49.9,
+  "rarity": "uncommon"
+ },
+ "Noyade": {
+  "power": 49.6,
+  "rarity": "uncommon"
+ },
+ "Vashnu": {
+  "power": 48.6,
+  "rarity": "common"
+ },
+ "FaeMatron": {
+  "power": 48,
+  "rarity": "common"
+ },
+ "TidalWave": {
+  "power": 51,
+  "rarity": "uncommon"
+ },
+ "Dread": {
+  "power": 57.7,
+  "rarity": "rare"
+ },
+ "CavernWarg": {
+  "power": 46.9,
+  "rarity": "common"
+ },
+ "AstralAwakening": {
+  "power": 48.4,
+  "rarity": "common"
+ },
+ "Basilisk": {
+  "power": 48.9,
+  "rarity": "common"
+ },
+ "VampireDeathlord": {
+  "power": 50.1,
+  "rarity": "uncommon"
+ },
+ "Ablaze": {
+  "power": 49.3,
+  "rarity": "common"
+ },
+ "BindinBlood": {
+  "power": 50.9,
+  "rarity": "uncommon"
+ },
+ "Emergence": {
+  "power": 48.9,
+  "rarity": "common"
+ },
+ "Bludwurm": {
+  "power": 50.1,
+  "rarity": "uncommon"
+ },
+ "Portal": {
+  "power": 49.4,
+  "rarity": "common"
+ },
+ "Minotaur": {
+  "power": 48.2,
+  "rarity": "common"
+ },
+ "Grief": {
+  "power": 49,
+  "rarity": "common"
+ },
+ "Pheonix": {
+  "power": 46.6,
+  "rarity": "common"
+ },
+ "VampireSpawn": {
+  "power": 50.3,
+  "rarity": "uncommon"
+ },
+ "UndeadDragon": {
+  "power": 51,
+  "rarity": "uncommon"
+ },
+ "Rebuke": {
+  "power": 51.4,
+  "rarity": "uncommon"
+ },
+ "SurgeSummon": {
+  "power": 50.2,
+  "rarity": "uncommon"
+ },
+ "Wrath": {
+  "power": 55,
+  "rarity": "rare"
+ },
+ "Battle": {
+  "power": 54.3,
+  "rarity": "rare"
+ },
+ "Stalk": {
+  "power": 48.1,
+  "rarity": "common"
+ },
+ "InteruptedHybernation": {
+  "power": 49.6,
+  "rarity": "uncommon"
+ },
+ "Swiftness": {
+  "power": 54.2,
+  "rarity": "rare"
+ },
+ "GiantSpider": {
+  "power": 46.6,
+  "rarity": "common"
+ },
+ "ArcticWind": {
+  "power": 51.9,
+  "rarity": "uncommon"
+ },
+ "BludReaper": {
+  "power": 48.4,
+  "rarity": "common"
+ },
+ "Zombie": {
+  "power": 46.7,
+  "rarity": "common"
+ },
+ "SkeletonWarrior": {
+  "power": 45.7,
+  "rarity": "common"
+ },
+ "SoulLilly": {
+  "power": 49,
+  "rarity": "common"
+ },
+ "Roc": {
+  "power": 49.7,
+  "rarity": "uncommon"
+ },
+ "Freeze": {
+  "power": 52.6,
+  "rarity": "uncommon"
+ },
+ "FrozenFae": {
+  "power": 47.5,
+  "rarity": "common"
+ },
+ "ShadowBoar": {
+  "power": 49,
+  "rarity": "common"
+ },
+ "FaeSpriggan": {
+  "power": 54.8,
+  "rarity": "rare"
+ },
+ "ArchFae": {
+  "power": 56.9,
+  "rarity": "rare"
+ },
+ "GoatBrute": {
+  "power": 53,
+  "rarity": "rare"
+ },
+ "HagoftheMurk": {
+  "power": 47.3,
+  "rarity": "common"
+ },
+ "BludRitual": {
+  "power": 49.2,
+  "rarity": "common"
+ },
+ "Resummon": {
+  "power": 49.2,
+  "rarity": "common"
+ },
+ "Empower": {
+  "power": 52.9,
+  "rarity": "rare"
+ },
+ "UndeadSeeker": {
+  "power": 47,
+  "rarity": "common"
+ },
+ "MurkGoblin": {
+  "power": 47.3,
+  "rarity": "common"
+ },
+ "Protection": {
+  "power": 49.3,
+  "rarity": "common"
+ },
+ "Renewal": {
+  "power": 47.9,
+  "rarity": "common"
+ },
+ "FaeUnicorn": {
+  "power": 55.6,
+  "rarity": "rare"
+ },
+ "GoblinCultist": {
+  "power": 48.5,
+  "rarity": "common"
+ },
+ "FamishedSirens": {
+  "power": 46.9,
+  "rarity": "common"
+ },
+ "MindSeize": {
+  "power": 49.3,
+  "rarity": "common"
+ },
+ "Loneliness": {
+  "power": 46.3,
+  "rarity": "common"
+ },
+ "Wendigo": {
+  "power": 54,
+  "rarity": "rare"
+ },
+ "SmiteTheMighty": {
+  "power": 55.1,
+  "rarity": "rare"
+ },
+ "GoblinLord": {
+  "power": 50,
+  "rarity": "uncommon"
+ },
+ "Translocate": {
+  "power": 50.4,
+  "rarity": "uncommon"
+ },
+ "CorruptedTreant": {
+  "power": 52.4,
+  "rarity": "uncommon"
+ },
+ "Bloat": {
+  "power": 49.5,
+  "rarity": "common"
+ },
+ "Fear": {
+  "power": 53,
+  "rarity": "rare"
+ },
+ "Drake": {
+  "power": 51.6,
+  "rarity": "uncommon"
+ }
+}

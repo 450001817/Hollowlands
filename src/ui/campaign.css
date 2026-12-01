@@ -1,0 +1,387 @@
+/* ───────────── The full game (draft · runs · duels) ───────────── */
+.gold { color: var(--gold); }
+.match-title { color: var(--gold); padding: 2px 4px 8px; text-shadow: 2px 2px 0 var(--ink); }
+.campaign { display: flex; flex-direction: column; gap: 10px; }
+.campaign-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.campaign-head .btn { margin-left: auto; }
+.campaign-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.campaign-main { min-width: 0; }
+.campaign-body:has(> .campaign-main:only-child) { grid-template-columns: minmax(0, 1fr); }
+.setup.single { grid-template-columns: minmax(340px, 520px); }
+.deck-rows { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; }
+.deck-rows li { display: flex; gap: 6px; align-items: baseline; padding: 2px 4px; }
+.deck-rows li .n { color: var(--gold); min-width: 24px; }
+.deck-rows li .small { margin-left: auto; }
+.deck-rows li.pickable { cursor: pointer; }
+.deck-rows li.pickable:hover { background: rgba(242, 201, 76, 0.18); }
+
+.draft { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.draft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 6px; }
+.draft-card { background: none; border: 0; padding: 0; transition: transform 0.1s; }
+.draft-card:hover { transform: translateY(-4px); filter: drop-shadow(0 0 6px var(--gold)); }
+.draft-card img { width: 100%; display: block; }
+
+.region-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.region-tile { position: relative; padding: 0; border: 8px solid transparent; border-image: var(--frame-stone) 4 fill / 8px stretch; background: none; text-align: left; overflow: hidden; }
+.region-tile:hover { border-image-source: var(--frame-gold); }
+.region-tile .scene-img { width: 100%; aspect-ratio: 458 / 256; display: block; }
+.region-tile-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px; background: linear-gradient(transparent, rgba(8, 6, 12, 0.9) 40%); }
+.region-tile-text p { margin: 4px 0 0; color: var(--text); }
+.scene-img { image-rendering: pixelated; object-fit: cover; }
+.scene-fallback {
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(255, 255, 255, 0.12) 0 30%, transparent 62%),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 12px),
+    var(--tint);
+}
+
+/* A scene is a side-view landscape; sprites stand on the ground band along the bottom. */
+.explore { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.scene-wrap { position: relative; }
+/* isolation keeps the depth-sorted sprites (high z-indexes) inside the scene, under menus and dialogs. */
+.scene { position: relative; isolation: isolate; z-index: 0; aspect-ratio: 458 / 256; border: 8px solid transparent; border-image: var(--frame-stone) 4 / 8px stretch; overflow: hidden; }
+.scene > .scene-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pathway { position: absolute; background: none; border: 0; padding: 0; z-index: 900; }
+.pathway::before { content: ""; position: absolute; inset: 0; border: 3px dashed transparent; }
+.pathway:not(:disabled):hover::before { border-color: var(--gold); background: rgba(242, 201, 76, 0.2); box-shadow: 0 0 18px rgba(242, 201, 76, 0.5) inset; }
+.path-left { left: 0; top: 58%; width: 8%; height: 40%; }
+.path-right { right: 0; top: 58%; width: 8%; height: 40%; }
+.path-up { left: 43%; top: 42%; width: 14%; height: 18%; }
+.path-down { left: 43%; top: 62%; width: 14%; height: 14%; }
+.path-arrow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--gold); text-shadow: 2px 2px 0 var(--ink); opacity: 0.55; font-size: 20px; }
+.pathway:not(:disabled):hover .path-arrow { opacity: 1; }
+.path-label {
+  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; font-size: 12px; padding: 2px 6px;
+  background: rgba(8, 6, 12, 0.85); color: var(--parch); opacity: 0; transition: opacity 0.12s; pointer-events: none;
+}
+.path-left .path-label { left: 0; transform: none; }
+.path-right .path-label { left: auto; right: 0; transform: none; }
+.pathway:hover .path-label { opacity: 1; }
+
+/* Each sprite stands on its spot (inline left/bottom from scene-layout.json); the default keeps it on the ground. */
+.wild-creature, .scenario {
+  position: absolute; bottom: 8%; transform: translateX(-50%); background: none; border: 0; padding: 0;
+  display: flex; flex-direction: column-reverse; align-items: center;
+}
+/* Scenery that stands in front of a spot (cut from the scene by its depth map). */
+.scene-layer { position: absolute; pointer-events: none; image-rendering: pixelated; }
+.sprite { width: 100%; display: block; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.45)); }
+.wild-card { width: 100%; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5); }
+.wild-creature:hover .sprite, .scenario:hover .sprite, .wild-creature:hover .wild-card { filter: drop-shadow(0 0 6px var(--gold)); }
+.wild-creature.beaten .sprite, .wild-creature.beaten .wild-card { filter: saturate(0.4) brightness(0.8); }
+.scenario.done { opacity: 0.55; }
+.sprite-name {
+  font-size: 12px; background: rgba(8, 6, 12, 0.8); color: var(--parch); padding: 1px 5px; white-space: nowrap;
+  opacity: 0; transition: opacity 0.12s; pointer-events: none; margin-bottom: 2px;
+}
+.wild-creature:hover .sprite-name, .scenario:hover .sprite-name { opacity: 1; }
+.wild-creature:hover, .scenario:hover { z-index: 800 !important; }
+.scenario-icon {
+  display: grid; place-items: center; width: 48px; height: 48px; font-size: 26px; color: var(--parch);
+  border: 6px solid transparent; border-image: var(--frame-deep) 4 fill / 6px stretch;
+}
+
+.explore-side { display: flex; flex-direction: column; gap: 10px; }
+.explore-side .panel { display: flex; flex-direction: column; gap: 8px; }
+.soul-num { font-size: 32px; color: var(--soul); text-shadow: 2px 2px 0 var(--ink); }
+.soul-pips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; }
+.soul-pips .pip.on { background: var(--soul); box-shadow: 0 0 0 2px var(--ink), inset -2px -2px 0 var(--soul-deep), inset 2px 2px 0 #e0c8ff; }
+.stat-row { display: flex; justify-content: space-between; }
+.debuff { color: var(--bad); font-size: 14px; }
+.world-map { width: 100%; background: rgba(8, 6, 12, 0.5); }
+.world-map line { stroke: #8a7fa0; stroke-width: 1.5; }
+.world-map rect { stroke-width: 1; }
+.world-map rect.dark { fill: #1a1620; stroke: #2e2838; }
+.world-map rect.near { fill: #1a1620; stroke: var(--gold); }
+.world-map rect.seen { fill: #4a4060; stroke: #8a7fa0; }
+.world-map rect.here { fill: var(--soul); stroke: #fff; }
+.world-map .region-label { fill: var(--muted); font: 8px 'Hollow Lofi', monospace; }
+.run-log ul { list-style: none; margin: 0; padding: 0; max-height: 34vh; overflow: auto; font-size: 12px; }
+.run-log li { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+
+.creature-panel { display: flex; gap: 16px; align-items: flex-start; }
+/* The card keeps its 750×1050 proportions; it never shrinks to make room for the options. */
+.creature-panel .creature-card { flex: none; width: 240px; height: auto; aspect-ratio: 750 / 1050; object-fit: contain; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5); }
+.creature-panel-body { display: flex; flex-direction: column; gap: 10px; width: 240px; }
+.creature-panel .choice { width: 100%; }
+.wager-math { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.choice { padding: 8px; background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.choice p { margin: 0; }
+.wager { display: flex; align-items: center; gap: 8px; }
+.wager input { width: 180px; accent-color: var(--soul); }
+.scenario-panel { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.scenario-head { display: flex; gap: 12px; align-items: center; }
+.scenario-head .sprite, .scenario-head .scenario-icon { width: 96px; flex: none; }
+.scenario-head p { margin: 4px 0 0; }
+.scenario-result { display: flex; gap: 12px; align-items: center; }
+.scenario-result .revealed { width: 120px; }
+.feature-outcome { color: var(--gold); }
+.spell-choice { max-width: 720px; }
+.remove-list { min-width: 340px; width: 100%; }
+
+.others, .duels, .reward, .over { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.run-summary { margin: 0; padding-left: 18px; }
+.duel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.duel-list li { padding: 6px 8px; background: rgba(0, 0, 0, 0.25); }
+.duel-list li.mine { box-shadow: inset 3px 0 0 var(--me); }
+.standings { display: flex; flex-direction: column; gap: 8px; }
+.standings table { border-collapse: collapse; width: 100%; }
+.standings td { padding: 3px 4px; }
+.standings tr.mine td:first-child { color: var(--me); }
+.game-log { list-style: none; padding: 0; margin: 0; font-size: 12px; color: var(--muted); }
+@media (max-width: 1100px) {
+  .campaign-body, .explore, .draft { grid-template-columns: 1fr; }
+  .region-select { grid-template-columns: 1fr; }
+}
+
+.deck-editor { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.owned-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; padding: 6px; max-height: 70vh; overflow: auto; }
+.owned-card { position: relative; background: none; border: 0; padding: 0; }
+.owned-card img { width: 100%; display: block; }
+.owned-card:hover img { filter: drop-shadow(0 0 6px var(--gold)); }
+.owned-card.full img { filter: brightness(0.5) saturate(0.5); }
+.owned-count { position: absolute; right: 4px; bottom: 4px; background: rgba(8, 6, 12, 0.85); color: var(--gold); padding: 0 4px; font-size: 14px; }
+.deck-list { display: flex; flex-direction: column; gap: 8px; }
+.deck-modal { width: min(1200px, 96vw); }
+
+/* ───────────── Prize packs ───────────── */
+.pack-shelf { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.pack-choice { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 140px; transition: transform 0.12s; }
+.pack-choice:not(:disabled):hover { transform: translateY(-6px) rotate(-1.5deg); }
+.pack-choice:not(:disabled):hover .pack-img { filter: drop-shadow(0 0 10px var(--gold)); }
+.pack-choice span { font-size: 14px; color: var(--parch); }
+.pack-img { width: 100%; aspect-ratio: 160 / 240; image-rendering: pixelated; display: block; filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.5)); }
+.pack-fallback { display: grid; place-items: center; background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 85%, #fff), var(--tint)); border: 6px solid transparent; border-image: var(--frame-gold) 4 fill / 6px stretch; text-align: center; padding: 8px; }
+
+.pack-opening { position: relative; min-height: 340px; display: grid; place-items: center; margin: 4px 0 10px; }
+.pack-tearing { position: relative; width: 180px; }
+.pack-tearing .pack-strip { position: absolute; inset: 0; clip-path: inset(0 0 84% 0); }
+.pack-tearing .pack-body { clip-path: inset(16% 0 0 0); }
+.stage-shake .pack-tearing { animation: pack-shake 0.75s steps(2) infinite; }
+.stage-tear .pack-strip { animation: strip-off 0.55s ease-out forwards; }
+.stage-reveal .pack-tearing { animation: pack-sink 0.5s ease-in forwards; }
+.stage-reveal .pack-strip { opacity: 0; }
+@keyframes pack-shake { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-4px, 1px) rotate(-3deg); } 75% { transform: translate(4px, -1px) rotate(3deg); } }
+@keyframes strip-off { to { transform: translate(60px, -70px) rotate(28deg); opacity: 0; } }
+@keyframes pack-sink { to { transform: translateY(60px) scale(0.85); opacity: 0; } }
+
+/* The three cards slide out face-down, then flip one after another. */
+.pack-cards { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; }
+.flip-card { position: relative; width: 170px; aspect-ratio: 750 / 1050; perspective: 900px;
+  opacity: 0; animation: card-out 0.45s ease-out forwards; animation-delay: calc(0.35s + var(--k) * 0.15s); }
+.flip-inner { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(180deg);
+  animation: card-flip 0.5s ease-in-out forwards; animation-delay: calc(1.1s + var(--k) * 0.45s); }
+.flip-back, .flip-inner .flip-front { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5); }
+.flip-back { transform: rotateY(180deg); }
+.flip-card.rare .flip-inner { animation-delay: calc(1.6s + var(--k) * 0.45s); }
+.flip-card.rare .flip-front { box-shadow: 0 0 0 3px var(--gold), 0 0 26px 6px rgba(242, 201, 76, 0.7); }
+.rare-tag { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); color: var(--gold); text-shadow: 2px 2px 0 var(--ink);
+  opacity: 0; animation: rare-in 0.4s ease-out forwards; animation-delay: calc(2.1s + var(--k) * 0.45s); }
+@keyframes card-out { from { opacity: 0; transform: translateY(80px) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes card-flip { to { transform: rotateY(0deg); } }
+@keyframes rare-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.prize-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.prize-summary .card-img { width: 110px; }
+.prize-summary .card-img.rare { box-shadow: 0 0 0 3px var(--gold), 0 0 14px 3px rgba(242, 201, 76, 0.6); }
+
+/* ───────────── Character screen ───────────── */
+.character-screen { width: min(1280px, 96vw); display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.char-left { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
+.char-stage { position: relative; width: 260px; height: 300px; display: grid; place-items: end center;
+  background: radial-gradient(ellipse at 50% 85%, rgba(167, 125, 224, 0.28), transparent 60%); }
+.char-portrait { position: relative; width: 240px; image-rendering: pixelated; filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.5)); }
+.char-soul { position: absolute; bottom: 30px; left: 50%; width: 200px; transform: translateX(-62%); opacity: 0.55; image-rendering: pixelated; }
+.char-stats { list-style: none; margin: 0; padding: 0; width: 100%; }
+.char-stats li { display: flex; justify-content: space-between; padding: 3px 6px; background: rgba(0, 0, 0, 0.2); margin-bottom: 3px; }
+.char-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.char-tabs { display: flex; gap: 6px; }
+.char-tabs .close { margin-left: auto; }
+.character-screen .deck-editor { grid-template-columns: minmax(0, 1fr) 260px; }
+.mage-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+.mage-option { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 130px; padding: 6px; background: none;
+  border: 6px solid transparent; border-image: var(--frame-deep) 4 fill / 6px stretch; }
+.mage-option.on { border-image-source: var(--frame-gold); }
+.mage-option:hover img { filter: drop-shadow(0 0 6px var(--gold)); }
+.mage-pair { position: relative; display: block; width: 100px; height: 100px; }
+.mage-pair img { position: absolute; bottom: 0; left: 0; width: 100px; image-rendering: pixelated; }
+.mage-pair .mage-soul { left: 18px; width: 82px; opacity: 0; transition: opacity 0.2s; }
+.mage-option:hover .mage-soul, .mage-option.on .mage-soul { opacity: 0.6; }
+.skill-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.skill-branch { display: flex; flex-direction: column; gap: 8px; }
+.skill-branch p { margin: 0; min-height: 2.5em; }
+.skill-node { display: grid; grid-template-columns: 36px minmax(0, 1fr) 28px; gap: 8px; align-items: center; text-align: left; padding: 6px;
+  background: none; border: 6px solid transparent; border-image: var(--frame-deep) 4 fill / 6px stretch; color: var(--text); }
+.skill-node + .skill-node { position: relative; }
+.skill-node + .skill-node::before { content: ""; position: absolute; left: 18px; top: -15px; width: 4px; height: 10px; background: #4a4258; }
+.skill-node.learned { border-image-source: var(--frame-gold); }
+.skill-node.learned + .skill-node::before { background: var(--gold); }
+.skill-node.ready { border-image-source: var(--frame-btn-primary); cursor: pointer; }
+.skill-node.ready:hover { filter: brightness(1.15); }
+.skill-node.locked { opacity: 0.6; }
+.skill-icon { font-size: 26px; text-align: center; color: var(--soul); }
+.skill-node.learned .skill-icon { color: var(--gold); }
+.skill-body { display: flex; flex-direction: column; gap: 2px; }
+.skill-cost { text-align: center; color: var(--gold); font-size: 20px; }
+
+/* ───────────── Island map (region choice) ───────────── */
+.island-select { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.island { position: relative; width: 100%; max-width: 760px; aspect-ratio: 1; justify-self: center;
+  border: 8px solid transparent; border-image: var(--frame-stone) 4 / 8px stretch; }
+.island-map { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.island-zones { position: absolute; inset: 0; width: 100%; height: 100%; }
+.island-zones .zone { fill: transparent; stroke: transparent; stroke-width: 0.5; cursor: pointer; transition: fill 0.12s; }
+.island-zones .zone.hover { fill: rgba(242, 201, 76, 0.16); stroke: var(--gold); stroke-dasharray: 1.2 0.8; }
+.island-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  padding: 2px 8px; background: rgba(8, 6, 12, 0.72); color: var(--parch); text-shadow: 2px 2px 0 var(--ink); font-size: 16px; }
+.island-label.hover { color: var(--gold); background: rgba(8, 6, 12, 0.88); }
+.island-label.center { font-size: 14px; color: var(--soul); }
+.island-info { display: flex; flex-direction: column; gap: 8px; }
+.island-info p { margin: 0; }
+.island-info .scene-img { width: 100%; aspect-ratio: 458 / 256; display: block; }
+@media (max-width: 1100px) { .island-select { grid-template-columns: 1fr; } }
+
+/* ───────────── Conjure ───────────── */
+.conjure-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; max-height: 60vh; overflow: auto; padding-right: 4px; }
+.conjure-card { display: flex; flex-direction: column; gap: 4px; padding: 0; background: none; border: none; cursor: pointer; color: var(--parch); font: inherit; }
+.conjure-card:disabled { cursor: not-allowed; opacity: 0.55; }
+.conjure-card:not(:disabled):hover .card-img { outline: 2px solid var(--gold); }
+.conjure-card .card-img { width: 100%; }
+.conjure-info { display: flex; justify-content: space-between; font-size: 14px; }
+
+/* ───────────── Recall: the spent soul returns to the Acropolis ───────────── */
+.recall-backdrop { animation: recall-dim 0.8s ease-out both; }
+@keyframes recall-dim { from { background: rgba(0, 0, 0, 0); } }
+.modal.recall { position: relative; max-width: 460px; text-align: center; padding-top: 150px; animation: recall-in 0.7s ease-out 0.2s both; }
+@keyframes recall-in { from { opacity: 0; transform: translateY(14px); } }
+.recall-soul { position: absolute; left: 50%; top: -40px; height: 190px; transform: translateX(-50%); image-rendering: pixelated; pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(167, 125, 224, 0.85)); animation: recall-rise 3.2s ease-in-out infinite; }
+@keyframes recall-rise { 0%, 100% { transform: translate(-50%, 0); opacity: 0.85; } 50% { transform: translate(-50%, -12px); opacity: 1; } }
+
+/* ───────────── Duel lobby: you and your opponent facing off in the Acropolis ───────────── */
+.duel-lobby { position: relative; min-height: min(78vh, 720px); display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  border: 8px solid transparent; border-image: var(--frame-stone) 4 / 8px stretch; isolation: isolate; }
+.duel-lobby-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; z-index: -2; filter: brightness(0.75); }
+.duel-lobby-vignette { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 60%, transparent 35%, rgba(6, 3, 12, 0.75) 100%), linear-gradient(0deg, rgba(6, 3, 12, 0.7), transparent 30%); }
+.duel-lobby-title { margin-top: 18px; font-size: 30px; color: #efe2ff; text-shadow: 3px 3px 0 #1a0b2e, 0 0 14px rgba(164, 99, 240, 0.7); text-align: center; }
+.faceoff { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4vw; padding: 0 4%; }
+.faceoff-side { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: faceoff-in 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.faceoff-side.left { --from: -60px; }
+.faceoff-side.right { --from: 60px; animation-delay: 0.15s; }
+@keyframes faceoff-in { from { opacity: 0; transform: translateX(var(--from)); } }
+.faceoff-figure { height: min(46vh, 430px); aspect-ratio: 78 / 127; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.faceoff-figure::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: -6px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, 0.5); z-index: -1; }
+.faceoff-figure img { height: 100%; width: auto; image-rendering: pixelated; filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, 0.4)); transform-origin: 50% 100%;
+  animation: faceoff-breathe 3.2s steps(4) infinite; }
+/* Sprites face right: your opponent is turned to face you. */
+.faceoff-side.right .faceoff-figure img { animation-name: faceoff-breathe-flip; }
+@keyframes faceoff-breathe { 50% { transform: scaleY(1.015) translateY(-1px); } }
+@keyframes faceoff-breathe-flip { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) scaleY(1.015) translateY(-1px); } }
+.faceoff-side.lose .faceoff-figure img { filter: grayscale(0.8) brightness(0.55); }
+.faceoff-side.win .faceoff-figure img { filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, 0.4)) drop-shadow(0 0 12px rgba(242, 201, 76, 0.7)); }
+.faceoff-name { font-size: 24px; text-shadow: 2px 2px 0 var(--ink); }
+.faceoff-side.left .faceoff-name { color: #9fd0ff; }
+.faceoff-side.right .faceoff-name { color: #ffab9e; }
+.faceoff-champ { display: flex; gap: 4px; }
+.faceoff-champ i { width: 14px; height: 14px; transform: rotate(45deg); background: rgba(0, 0, 0, 0.5); box-shadow: 0 0 0 2px var(--ink); }
+.faceoff-champ i.on { background: var(--gold); }
+.faceoff-vs { align-self: center; margin-bottom: 18vh; font-size: 56px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink), 6px 6px 0 #7442b0; animation: faceoff-vs 0.5s ease-out 0.5s both; }
+@keyframes faceoff-vs { from { opacity: 0; transform: scale(2.2); } }
+.duel-lobby-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 22px; text-shadow: 2px 2px 0 var(--ink); }
+.faceoff-result { margin: 0; font-size: 34px; }
+.faceoff-result.won { color: var(--gold); }
+.faceoff-result.lost { color: #ff8a7a; }
+
+/* ───── Fit fixes from the format check ───── */
+/* Character screen: the (tall) mage and its soul are sized by height so they stay inside their stage. */
+.char-stage { overflow: hidden; }
+.char-portrait { width: auto; height: 288px; max-width: 100%; object-fit: contain; object-position: bottom; }
+.char-soul { width: auto; height: 236px; bottom: 34px; transform: translateX(-78%); max-width: none; }
+/* Conjure: each card's "Own / Cost" line fits under the card, two short rows if it must. */
+.conjure-info { flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 13px; line-height: 1.2; text-align: center; }
+/* Prize packs: the opening stage, the revealed cards and the shelf all scale with the window's height. */
+.reward .pk-stage { min-height: min(380px, 44vh); }
+.reward .pk-card { width: clamp(110px, 19vh, 176px); }
+.reward .pk-pack-wrap, .reward .pk-pack { width: clamp(120px, 21vh, 190px); }
+.reward .pack-choice { width: clamp(84px, 13vh, 140px); }
+.reward .pack-choice span { font-size: 13px; line-height: 1.1; text-align: center; }
+.reward .pack-shelf { gap: 10px; }
+/* Once the cards are out, the stage is only as tall as they are; the shelf of packs tightens in short windows. */
+.reward .pk-stage.pk-reveal { min-height: 0; padding: 4px 0 2px; }
+.reward .pk-stage { min-height: min(320px, 38vh); }
+.reward .pk-card { width: clamp(96px, 16vh, 176px); }
+.reward .pack-choice { width: clamp(64px, 10.5vh, 140px); }
+.reward h3 { margin: 4px 0; }
+.reward > p { margin: 4px 0 6px; }
+.reward .pk-stage.pk-reveal { padding-top: 26px; } /* room for the "Rare!" tag above a card */
+.reward .pk-stage.pk-charge, .reward .pk-stage.pk-tear { min-height: min(300px, 28vh); }
+.reward .pk-pack-wrap, .reward .pk-pack { width: clamp(100px, 17vh, 190px); }
+.reward .pack-choice span { max-width: 100%; font-size: 12px; overflow-wrap: anywhere; }
+/* Fit fix: the rising soul stays inside the "Your soul is spent" box (room left above it for its gentle float). */
+.modal.recall { padding-top: 172px; overflow: hidden; }
+.recall-soul { top: 22px; height: 140px; width: auto; }
+
+.conjure-rare { font-style: normal; color: var(--gold); }
+
+.attune-line { margin: 4px 0; font-size: 13px; }
+.attune-line.on { color: var(--gold); }
+
+/* Under each wild hollow: its binding cost (red if you can't afford it), with a tick once beaten. */
+.wild-creature { position: absolute; }
+.sprite-chip { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  font-size: 12px; line-height: 1; padding: 2px 5px; color: #e7d2ff; background: rgba(20, 10, 36, 0.85); box-shadow: 0 0 0 2px var(--ink); }
+.sprite-chip.dear { color: #ff9a8a; }
+.sprite-chip.beaten { color: var(--gold); }
+
+/* The latest journey result, briefly over the top of the scene. */
+.journey-toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 950; max-width: 80%; pointer-events: none;
+  padding: 6px 14px; font-size: 15px; text-align: center; color: var(--parch); background: rgba(10, 6, 18, 0.88); box-shadow: 0 0 0 2px var(--ink), 4px 5px 0 rgba(0, 0, 0, 0.4);
+  animation: toast-life 3.6s ease-out forwards; }
+.journey-toast.good { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px rgba(242, 201, 76, 0.7), 4px 5px 0 rgba(0, 0, 0, 0.4); }
+.journey-toast.bad { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px rgba(232, 96, 80, 0.7), 4px 5px 0 rgba(0, 0, 0, 0.4); }
+@keyframes toast-life { 0% { opacity: 0; transform: translate(-50%, -8px); } 8%, 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
+
+.attune { margin: 4px 0 6px; }
+.attune-bar { position: relative; display: flex; height: 7px; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 2px var(--ink); }
+.attune-bar i { display: block; height: 100%; }
+.attune-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
+
+/* This run's bounty. */
+.bounty-row { margin: 4px 0; padding: 3px 6px; font-size: 13px; color: var(--gold); background: rgba(242, 201, 76, 0.1); box-shadow: inset 0 0 0 1px rgba(242, 201, 76, 0.4); }
+.bounty-row.claimed { color: var(--muted); background: none; box-shadow: none; }
+.sprite-chip.bounty { color: var(--gold); box-shadow: 0 0 0 2px var(--ink), 0 0 8px rgba(242, 201, 76, 0.8); }
+
+.region-depth { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.region-depth b { color: var(--parch); font-weight: normal; }
+
+/* Travelling between scenes: the camera pans across (ScenePan in CampaignScreen.tsx). */
+.scene-pan { position: absolute; inset: 0; z-index: 950; overflow: hidden; perspective: 700px; background: #05030a; animation: pan-reveal 1000ms linear forwards; }
+.pan-strip { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; animation-duration: 860ms; animation-timing-function: cubic-bezier(0.55, 0.05, 0.3, 1); animation-fill-mode: forwards; }
+.pan-strip img { position: absolute; width: 100%; height: 100%; inset: 0; }
+.pan-right .pan-to { left: 100%; } .pan-left .pan-to { left: -100%; }
+.pan-up .pan-to { top: -100%; }   .pan-down .pan-to { top: 100%; }
+.pan-right .pan-strip { animation-name: pan-go-right; } .pan-left .pan-strip { animation-name: pan-go-left; }
+.pan-up .pan-strip { animation-name: pan-go-up; }       .pan-down .pan-strip { animation-name: pan-go-down; }
+@keyframes pan-go-right { 0% { transform: none; } 50% { transform: translate3d(-50%, 0, -160px) rotateY(-7deg); filter: brightness(0.7); } 100% { transform: translate3d(-100%, 0, 0); } }
+@keyframes pan-go-left  { 0% { transform: none; } 50% { transform: translate3d(50%, 0, -160px) rotateY(7deg); filter: brightness(0.7); } 100% { transform: translate3d(100%, 0, 0); } }
+@keyframes pan-go-up    { 0% { transform: none; } 50% { transform: translate3d(0, 50%, -160px) rotateX(-8deg); filter: brightness(0.7); } 100% { transform: translate3d(0, 100%, 0); } }
+@keyframes pan-go-down  { 0% { transform: none; } 50% { transform: translate3d(0, -50%, -160px) rotateX(8deg); filter: brightness(0.7); } 100% { transform: translate3d(0, -100%, 0); } }
+/* Once the pan lands, the overlay fades so the new scene's hollows appear on it. */
+@keyframes pan-reveal { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pan-strip { animation: none !important; } .pan-strip .pan-from { display: none; } .pan-strip .pan-to { inset: 0; } }
+
+/* Central paths: dive into the path (zoom toward it), a flash of dark, then the new scene settles in. */
+.scene-dive img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dive-up { --dive-at: 50% 51%; } .dive-down { --dive-at: 50% 69%; }
+.dive-from { transform-origin: var(--dive-at); animation: dive-in 540ms cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+.dive-to { opacity: 0; animation: dive-arrive 440ms cubic-bezier(0.1, 0.5, 0.3, 1) 540ms forwards; }
+.dive-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--dive-at), rgba(78, 28, 120, 0.85) 0%, #0a0412 45%, #030106 100%); animation: dive-flash 1000ms linear forwards; }
+@keyframes dive-in { 0% { transform: scale(1); filter: brightness(1); } 100% { transform: scale(3); filter: brightness(0.35) saturate(0.6); } }
+@keyframes dive-arrive { 0% { opacity: 0; transform: scale(1.18); filter: brightness(0.4); } 100% { opacity: 1; transform: scale(1); filter: none; } }
+@keyframes dive-flash { 0% { opacity: 0; } 38% { opacity: 0.55; } 54% { opacity: 1; } 72% { opacity: 0.45; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dive-from, .dive-to { animation: none !important; } .dive-from { display: none; } .dive-to { opacity: 1; } }
+
+.owned-card .owned-art { display: block; width: 100%; background: none; border: 0; padding: 0; cursor: copy; }
+.owned-card:hover .owned-art img { filter: drop-shadow(0 0 6px var(--gold)); }

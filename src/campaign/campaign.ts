@@ -1,0 +1,928 @@
+// The full Hollowlands game: draft → runs into the wilds → duels in the Acropolis → champion.
+// All state is plain JSON (CampaignState) so a game can be saved between phases.
+import { CARDS, getCard } from '../game/cards';
+import { BotAgent, runBotTurn } from '../game/bot';
+import { Game } from '../game/engine';
+import type { CardDef, PlayerId } from '../game/types';
+import { buildDeck, marginalValue } from '../game/deckcraft';
+import { type Look, DEFAULT_LOOK, lookFor } from './profile';
+import { Rng } from './rng';
+import { RARITY_WEIGHT, rarityOf } from '../game/power';
+import { BIND_DISCOUNT, OLD_SKILL_COSTS, SKILLS, WELL_BONUS, type SkillId, cannotLearn, conjureCost, getSkill } from './skills';
+import { WAGER_DISCOUNT, bindCost, creatureDeck, encounterWeight, isAvatar, regionCreatures, regionSpells, rollCreatures } from './regions';
+import { DEBUFFS, type Debuff, type Reward, SCHOOLS, type School, getScenario, scenariosOf, schoolSpells } from './scenarios';
+import { ENTRY_SCENE, type Exit, WORLD, WORLD_REGIONS, type WorldRegion, sceneId } from './world';
+
+export const START_SOUL = 10;
+/** A card picked by measured rarity: commons three times as often as rares (src/game/power.ts). */
+function rarePick(rng: Rng, ids: readonly string[]): string {
+  return rng.weighted(ids, ids.map((id) => RARITY_WEIGHT[rarityOf(id)]));
+}
+/** `n` different cards picked by rarity. */
+function rareSample(rng: Rng, ids: readonly string[], n: number): string[] {
+  let left = [...ids];
+  const out: string[] = [];
+  while (out.length < n && left.length) {
+    const id = rarePick(rng, left);
+    out.push(id);
+    left = left.filter((x) => x !== id);
+  }
+  return out;
+}
+/** Empowerment for winning a battle against a hollow during a run. */
+export const EMPOWER_PER_BATTLE = 1;
+/** Empowerment for beating or binding a run's bounty hollow. */
+export const BOUNTY_EMPOWER = 2;
+/** Soul energy to move sideways or down, to climb a tier, and the extra per tier above the outer ring. */
+export const TRAVEL_SIDE = 1, TRAVEL_UP = 2, TRAVEL_PER_TIER = 1;
+/** Empowerment for losing a champion match in the Acropolis. */
+export const EMPOWER_PER_DUEL_LOSS = 5;
+/** Rough worth of a scenario outcome, for Lucky's pick of the better of two. */
+function rewardValue(r: Reward): number {
+  switch (r.kind) {
+    case 'soul': return r.n;
+    case 'skill': return r.n * 3;
+    case 'spell': return 3;
+    case 'spellChoice': return 4;
+    case 'purge': return 1;
+    case 'debuff': return -4;
+    case 'loseSoul': return -r.n;
+    case 'loseCard': return -5;
+  }
+}
+export const CHAMPION_POINTS = 3;
+export const PACKS = 3;
+export const PACK_SIZE = 7;
+/** Cards each player drafts in total. */
+export const DRAFT_TOTAL = PACK_SIZE * 3;
+/** Decks are built to exactly this many cards from everything a player owns. */
+export const DECK_SIZE = 20;
+/** Chance that a pack's rare slot actually holds a rare. */
+export const RARE_CHANCE = 0.25;
+export const SPELL_SLOTS = 2;
+export const RARES = ['Basilisk', 'Djinn', 'GoblinLord', 'FaeMatron', 'Wrath'];
+const BASIC_SPELLS = CARDS.filter((c) => c.region === 'Basics' && c.type === 'spell').map((c) => c.id);
+const BASIC_COMMONS = CARDS.filter((c) => c.region === 'Basics' && c.type === 'creature' && !RARES.includes(c.id)).map((c) => c.id);
+
+/** A creature met in the wilds. `fought`: it has been battled (each creature can be battled only once); `beaten`: you won. */
+export interface Encounter { key: number; cardId: string; cost: number; fought: boolean; beaten: boolean; bound: boolean }
+export interface ScenarioSlot { id: string; done: boolean; result?: string }
+export interface SceneState { creatures: Encounter[]; scenarios: ScenarioSlot[] }
+/** A choice the player still has to make before carrying on. */
+export type Pending = { kind: 'purge' } | { kind: 'spellChoice'; options: string[] };
+export interface RunState {
+  start: WorldRegion; scene: string; scenes: Record<string, SceneState>; trail: string[];
+  log: string[]; done: boolean; bound: string[]; gained: string[]; removed: string[]; lost: string[];
+  pending: Pending[]; debuffs: Debuff[];
+  /** War Binding: the one free lost wager this run has been used. */
+  warUsed?: boolean;
+  /** This run's bounty: a hollow of the region worth extra empowerment when beaten or bound; and whether it's been claimed. */
+  bounty?: string;
+  bountyClaimed?: boolean;
+}
+export interface CPlayer {
+  seat: number; name: string; human: boolean;
+  /** Every card the player owns (drafted, bound, found). */
+  deck: string[];
+  /** The 20 cards they actually play with, chosen from `deck`. */
+  build: string[];
+  champ: number; faced: number[]; byes: number;
+  soul: number; skill: number; drainedNext: boolean; run: RunState | null;
+  /** Skills learned with skill points this game. */
+  skills?: SkillId[];
+  /** Skills were learned under the rebalanced tree (older saves are refunded once). */
+  skillsV2?: boolean;
+  /** How this player's Soul Mage looks (cosmetic). */
+  look?: Look;
+}
+export interface Duel { a: number; b: number | null; winner: number | null | 'draw'; human: boolean }
+export interface DraftState { round: number; packs: string[][]; picks: string[][] }
+export type Phase = 'draft' | 'build' | 'region' | 'explore' | 'others' | 'duels' | 'finals' | 'reward' | 'over';
+
+export interface CampaignState {
+  seed: number; rng: number; phase: Phase; round: number; players: CPlayer[];
+  draft: DraftState | null; duels: Duel[]; finalists: number[]; bracket: Duel[]; champion: number | null;
+  reward: string | null; log: string[]; nextKey: number;
+  /** Prize packs the human has left to open, and what they opened. */
+  prizes?: { left: number; opened: OpenedPack[] };
+}
+
+// ───────────── Prize packs ─────────────
+/** The five card sets a prize pack can come from. */
+export type PackSet = 'Basics' | 'Bloodflats' | 'DarkForest' | 'Peaks' | 'Vast';
+export const PACK_SETS: PackSet[] = ['Basics', 'Bloodflats', 'DarkForest', 'Peaks', 'Vast'];
+export const PACK_SET_NAMES: Record<PackSet, string> = { Basics: 'The Acropolis', Bloodflats: 'The Bloodflats', DarkForest: 'The Dark Forest', Peaks: 'The Frozen Peaks', Vast: 'The Vast' };
+/** `fresh`: which of the cards weren't in the permanent collection before this pack (shown as "New!"). */
+export interface OpenedPack { set: PackSet; cards: string[]; rares: number[]; fresh?: number[] }
+/** Packs the Champion picks; everyone else gets one per champion point. */
+export const CHAMPION_PACKS = 3;
+/** Chance each slot of a prize pack holds a rare. */
+export const PRIZE_RARE_CHANCE = 0.025;
+/** Chance each slot of a prize pack holds a spell: the first is always a hollow, the second is a spell half the time, the third a quarter. */
+export const PRIZE_SPELL_CHANCE = [0, 0.5, 0.25];
+/** A set's rares: the Acropolis's five; in each region, its avatar of despair and its dragon(s). */
+export const setRares = (set: PackSet) => (set === 'Basics' ? RARES
+  : CARDS.filter((c) => c.region === set && c.type === 'creature' && ((c.power ?? 0) >= 8 || /Dragon/.test(c.name))).map((c) => c.id));
+/** Is this one of the cards packs call "Rare!" (the Acropolis's five, each region's avatar of despair and dragons)? */
+export const isRareCard = (id: string) => setRares(getCard(id).region as PackSet).includes(id);
+/**
+ * Open a prize pack: 3 cards. The first is a creature; the second and third are each a spell half the time, otherwise
+ * a creature. Every slot has a 2.5% chance to hold one of the set's rares instead.
+ */
+export function openPrizePack(set: PackSet, rng: Rng): OpenedPack {
+  const rares = setRares(set);
+  const creatures = CARDS.filter((c) => c.region === set && c.type === 'creature' && !rares.includes(c.id)).map((c) => c.id);
+  const spells = CARDS.filter((c) => c.region === set && c.type === 'spell').map((c) => c.id);
+  const cards: string[] = [];
+  const hit: number[] = [];
+  for (let slot = 0; slot < 3; slot++) {
+    if (rares.length && rng.chance(PRIZE_RARE_CHANCE)) { cards.push(rng.pick(rares)); hit.push(slot); continue; }
+    cards.push(rng.chance(PRIZE_SPELL_CHANCE[slot] ?? 0) ? rarePick(rng, spells) : rarePick(rng, creatures));
+  }
+  return { set, cards, rares: hit };
+}
+
+/** What engaging a scenario did, for the UI to show. */
+export interface ScenarioResult { text: string; won?: boolean; revealed?: string; lines: string[] }
+export interface EngageOpts { spell?: string; force?: boolean; creature?: string; stake?: number }
+
+const BOT_NAMES = ['Ossia', 'Varn', 'Mirelle', 'Thessaly', 'Corvin', 'Ysolde', 'Hask', 'Brannoch', 'Lio', 'Sefa'];
+
+export function draftValue(c: CardDef): number {
+  if (c.type === 'spell') return 2.6 + Math.min(2, (c.cost ?? 0) * 0.3);
+  return (c.power ?? 0) + (c.souls ?? 0) * 0.6 + Object.keys(c.kw ?? {}).length * 0.8 + (RARES.includes(c.id) ? 2 : 0);
+}
+const cardWorth = (id: string) => draftValue(getCard(id));
+
+export class Campaign {
+  s: CampaignState;
+  rng: Rng;
+  private listeners = new Set<() => void>();
+  /** Guards against starting the same async work twice (React StrictMode runs effects twice in dev). */
+  private busy = new Set<string>();
+
+  constructor(s: CampaignState) {
+    this.s = s;
+    this.rng = new Rng(s.rng);
+    // Games saved under the old skill tree: refund what was spent and clear it, so it can be re-learned.
+    for (const p of s.players) {
+      if (p.skillsV2) continue;
+      for (const id of p.skills ?? []) p.skill += OLD_SKILL_COSTS[id] ?? 0;
+      p.skills = [];
+      p.skillsV2 = true;
+    }
+  }
+
+  static create(opts: { players: number; name?: string; seed?: number; look?: Look }): Campaign {
+    const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
+    const rng = new Rng(seed);
+    const names = rng.shuffled(BOT_NAMES);
+    const players: CPlayer[] = Array.from({ length: opts.players }, (_, i) => ({
+      seat: i, name: i === 0 ? (opts.name ?? 'You') : names[i - 1], human: i === 0, deck: [], build: [], champ: 0, faced: [], byes: 0,
+      soul: 0, skill: 0, drainedNext: false, run: null, skills: [], skillsV2: true,
+      look: i === 0 ? (opts.look ?? DEFAULT_LOOK) : lookFor(seed + i),
+    }));
+    const s: CampaignState = {
+      seed, rng: rng.state, phase: 'draft', round: 0, players, draft: null, duels: [], finalists: [], bracket: [],
+      champion: null, reward: null, log: [], nextKey: 1,
+    };
+    const c = new Campaign(s);
+    c.rng = rng;
+    c.startDraft();
+    return c;
+  }
+
+  subscribe(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
+  emit() { this.s.rng = this.rng.state; for (const f of this.listeners) f(); }
+  log(t: string) { this.s.log.push(t); }
+  get human() { return this.s.players[0]; }
+  player(seat: number) { return this.s.players[seat]; }
+
+  // ───────────── Draft ─────────────
+  /**
+   * A pack of PACK_SIZE random Acropolis cards: a rare slot (a rare 25% of the time, otherwise another creature),
+   * SPELL_SLOTS spell slots, and creature slots for the rest. Every slot is an independent draw, so a pack can hold duplicates.
+   */
+  makePack(): string[] {
+    const rareSlot = this.rng.chance(RARE_CHANCE) ? this.rng.pick(RARES) : rarePick(this.rng, BASIC_COMMONS);
+    const spells = Array.from({ length: SPELL_SLOTS }, () => rarePick(this.rng, BASIC_SPELLS));
+    const creatures = Array.from({ length: PACK_SIZE - 1 - SPELL_SLOTS }, () => rarePick(this.rng, BASIC_COMMONS));
+    return this.rng.shuffled([rareSlot, ...spells, ...creatures]);
+  }
+  startDraft() {
+    this.s.draft = { round: 0, packs: this.s.players.map(() => this.makePack()), picks: this.s.players.map(() => []) };
+    this.log(`The draft begins: 3 packs of ${PACK_SIZE} from the Acropolis.`);
+  }
+  /** A bot's pick: the card that most improves what it has drafted so far (strength + synergy), with a little noise. */
+  botPick(pack: string[], picks: string[] = []): number {
+    let best = 0, bv = -Infinity;
+    pack.forEach((id, i) => { const v = marginalValue(id, picks, DRAFT_TOTAL) + this.rng.next() * 0.8; if (v > bv) { bv = v; best = i; } });
+    return best;
+  }
+  /** The human picks card `idx` from their current pack; bots pick at the same time, then packs pass. */
+  draftPick(idx: number) {
+    const d = this.s.draft!;
+    d.packs.forEach((pack, seat) => {
+      const k = seat === 0 ? idx : this.botPick(pack, d.picks[seat]);
+      d.picks[seat].push(pack.splice(k, 1)[0]);
+    });
+    // Pass left on packs 1 and 3, right on pack 2.
+    const n = d.packs.length;
+    const dir = d.round % 2 === 0 ? 1 : -1;
+    d.packs = d.packs.map((_, seat) => d.packs[(seat - dir + n) % n]);
+    if (!d.packs[0].length) {
+      d.round++;
+      if (d.round < PACKS) d.packs = this.s.players.map(() => this.makePack());
+      else {
+        this.s.players.forEach((p, seat) => { p.deck = d.picks[seat]; if (!p.human) p.build = autoBuild(p.deck); });
+        this.s.draft = null;
+        this.log(`The draft is done. Each soul carries ${DRAFT_TOTAL} cards and builds a ${DECK_SIZE}-card deck from them.`);
+        this.s.phase = 'build';
+      }
+    }
+    this.emit();
+  }
+
+  // ───────────── Deck building ─────────────
+  /** Replace a player's deck with `cards`, if they own every copy. */
+  setBuild(seat: number, cards: string[]): boolean {
+    const p = this.player(seat);
+    const owned = countOf(p.deck);
+    const want = countOf(cards);
+    if (cards.length > DECK_SIZE || [...want].some(([id, n]) => (owned.get(id) ?? 0) < n)) return false;
+    p.build = [...cards];
+    this.emit();
+    return true;
+  }
+  deckReady(seat: number) { return this.player(seat).build.length === DECK_SIZE; }
+  /** The deck a player fights with. Bots rebuild theirs automatically from what they own. */
+  deckFor(seat: number): string[] {
+    const p = this.player(seat);
+    if (!p.human) p.build = autoBuild(p.deck);
+    return p.build;
+  }
+  /** After a card leaves the collection, drop any copies the deck can no longer hold. */
+  syncBuild(p: CPlayer) {
+    const owned = countOf(p.deck);
+    const keep: string[] = [];
+    const used = new Map<string, number>();
+    for (const id of p.build) {
+      const n = used.get(id) ?? 0;
+      if (n < (owned.get(id) ?? 0)) { keep.push(id); used.set(id, n + 1); }
+    }
+    p.build = keep;
+  }
+  /** Leave the deck-building screen after the draft and start the first run. */
+  finishBuild() {
+    if (this.s.phase !== 'build' || !this.deckReady(0)) return;
+    this.startRound();
+    this.emit();
+  }
+
+  // ───────────── Runs ─────────────
+  startRound() {
+    this.s.round++;
+    this.s.duels = [];
+    for (const p of this.s.players) {
+      if (!p.human) this.botLearn(p);
+      p.soul = START_SOUL - (p.drainedNext ? 2 : 0) + this.wellBonus(p);
+      p.drainedNext = false;
+      p.run = null;
+    }
+    this.s.phase = 'region';
+    this.log(`— Round ${this.s.round}: the souls go out into the wilds —`);
+  }
+
+  chooseRegion(seat: number, region: WorldRegion) {
+    const p = this.player(seat);
+    const start = sceneId(region, ENTRY_SCENE);
+    p.run = { start: region, scene: start, scenes: {}, trail: [start], log: [], done: false, bound: [], gained: [], removed: [], lost: [], pending: [], debuffs: [] };
+    // A bounty on one of the region's hollows (not its dragons or demon: those are trophies of their own).
+    const prey = regionCreatures(region).filter((c) => !isAvatar(c) && !/Dragon/.test(c.name));
+    p.run.bounty = this.rng.pick(prey).id;
+    this.visit(p);
+    p.run.log.push(`Your soul arrives in ${regionName(region)}. A bounty is posted on ${getCard(p.run.bounty!).name}.`);
+    if (p.soul < START_SOUL + this.wellBonus(p)) p.run.log.push(`You are Drained: you start with ${p.soul} soul energy.`);
+    if (p.human) this.s.phase = 'explore';
+    this.emit();
+  }
+
+  /** Roll a scene's creatures and scenarios the first time it's visited this run. */
+  visit(p: CPlayer) {
+    const run = p.run!;
+    if (run.scenes[run.scene]) return;
+    const sc = WORLD[run.scene];
+    // What this run has already shown, so later areas favour hollows and interactables not yet met.
+    const seenHollows = new Map<string, number>(), seenScenarios = new Map<string, number>();
+    for (const s of Object.values(run.scenes)) {
+      for (const e of s.creatures) seenHollows.set(e.cardId, (seenHollows.get(e.cardId) ?? 0) + 1);
+      for (const x of s.scenarios) seenScenarios.set(x.id, (seenScenarios.get(x.id) ?? 0) + 1);
+    }
+    // Hollows come from the scene's own region. A border scene (its art blends into a neighbour) draws each of its
+    // hollows from either region, so a group can be mixed; nowhere else does a hollow stray from home.
+    const border = [sc.borderLeft, sc.borderRight].filter((r): r is WorldRegion => !!r);
+    let ids = rollCreatures(sc.region, this.rng, seenHollows, sc.tier);
+    if (border.length) {
+      const visitors = rollCreatures(this.rng.pick(border), this.rng, seenHollows, sc.tier);
+      ids = ids.map((id, k) => (k < visitors.length && this.rng.chance(0.4) ? visitors[k] : id));
+    }
+    const creatures = ids.map((id) => this.encounter(id));
+    const n = this.rng.weighted([0, 1, 2], [2, 5, 3]);
+    // Unseen interactables first (shuffled), then the least-seen ones.
+    const scenarios = this.rng.shuffled(scenariosOf(sc.region))
+      .sort((a, b) => (seenScenarios.get(a.id) ?? 0) - (seenScenarios.get(b.id) ?? 0))
+      .slice(0, n).map((d) => ({ id: d.id, done: false }));
+    run.scenes[run.scene] = { creatures, scenarios };
+  }
+  encounter(cardId: string): Encounter { return { key: this.s.nextKey++, cardId, cost: bindCost(getCard(cardId)), fought: false, beaten: false, bound: false }; }
+  here(p: CPlayer) { return p.run!.scenes[p.run!.scene]; }
+  scene(p: CPlayer) { return WORLD[p.run!.scene]; }
+
+  has(p: CPlayer, d: Debuff) { return !!p.run?.debuffs.includes(d); }
+  /** The highest tier learned in a three-tier line (0 = none). */
+  private tier(p: CPlayer, line: 'well' | 'bind') { return this.knows(p, `${line}3` as SkillId) ? 3 : this.knows(p, `${line}2` as SkillId) ? 2 : this.knows(p, `${line}1` as SkillId) ? 1 : 0; }
+  /** Extra soul energy each run from the Wellspring line. */
+  wellBonus(p: CPlayer) { return WELL_BONUS[this.tier(p, 'well')]; }
+  /** Lucky: a chance roll is made twice and the better result kept. */
+  private lucky(p: CPlayer, prob: number) { return this.rng.chance(prob) || (this.knows(p, 'lucky') && this.rng.chance(prob)); }
+  /** A weighted pick; with Lucky, two picks and the better one (by `score`) kept. */
+  private luckyPick<T>(p: CPlayer, items: readonly T[], weights: readonly number[], score: (x: T) => number): T {
+    const a = this.rng.weighted(items, weights);
+    if (!this.knows(p, 'lucky')) return a;
+    const b = this.rng.weighted(items, weights);
+    return score(b) > score(a) ? b : a;
+  }
+  knows(p: CPlayer, id: SkillId) { return !!p.skills?.includes(id); }
+
+  // ───────────── Skill tree ─────────────
+  learn(seat: number, id: SkillId): boolean {
+    const p = this.player(seat);
+    p.skills ??= [];
+    if (cannotLearn(id, p.skills, p.skill)) return false;
+    p.skill -= getSkill(id).cost;
+    p.skills.push(id);
+    this.log(`${p.name} learn${p.human ? '' : 's'} ${getSkill(id).name}.`);
+    this.emit();
+    return true;
+  }
+  /** Bots spend their points on the cheapest skill they can learn, branch by branch. */
+  private botLearn(p: CPlayer) {
+    p.skills ??= [];
+    for (let guard = 0; guard < 9; guard++) {
+      const next = SKILLS.filter((k) => !cannotLearn(k.id, p.skills!, p.skill)).sort((a, b) => a.cost - b.cost)[0];
+      if (!next) break;
+      p.skill -= next.cost;
+      p.skills.push(next.id);
+    }
+  }
+  /**
+   * Soul energy to take an exit from the current area: 1 sideways or down, 2 to climb up a tier,
+   * +1 for every tier above the outer ring; Weary adds 1. Traveler makes going back to an area already visited this run
+   * free, and a new area 1 cheaper (but never below 1).
+   */
+  travelCost(p: CPlayer, exit: Exit = 'left') {
+    const cost = (exit === 'up' ? TRAVEL_UP : TRAVEL_SIDE) + (this.scene(p).tier - 1) * TRAVEL_PER_TIER + (this.has(p, 'weary') ? 1 : 0);
+    if (!this.knows(p, 'traveler')) return cost;
+    const to = this.scene(p).exits[exit];
+    return to && p.run?.scenes[to] ? 0 : Math.max(1, cost - 1);
+  }
+  /** The cost to bind this creature right now (after a won battle and debuffs). */
+  costNow(seat: number, e: Encounter): number {
+    const p = this.player(seat);
+    const discount = BIND_DISCOUNT[this.tier(p, 'bind')];
+    const cost = e.cost + (this.has(p, 'hexed') ? 1 : 0);
+    return cost <= 0 ? 0 : Math.max(1, cost - discount);
+  }
+  spend(p: CPlayer, n: number) { p.soul = Math.max(0, p.soul - n); }
+
+  travel(seat: number, exit: Exit): boolean {
+    const p = this.player(seat), run = p.run!;
+    const to = this.scene(p).exits[exit];
+    const cost = this.travelCost(p, exit);
+    if (!to || run.done || p.soul < cost || run.pending.length) return false;
+    this.spend(p, cost);
+    const fresh = !run.scenes[to];
+    run.scene = to;
+    run.trail.push(to);
+    this.visit(p);
+    const sc = WORLD[to];
+    run.log.push(`${fresh ? 'You follow the path' : 'You return'} to ${sc.subject} in ${regionName(sc.region)}. (−${cost} soul)`);
+    this.afterSpend(p);
+    return true;
+  }
+
+  bind(seat: number, key: number): boolean {
+    const p = this.player(seat), run = p.run!;
+    const e = this.here(p).creatures.find((x) => x.key === key);
+    if (!e || e.bound || run.done) return false;
+    const cost = this.costNow(seat, e);
+    if (cost > p.soul) return false;
+    this.spend(p, cost);
+    e.bound = true;
+    p.deck.push(e.cardId);
+    run.bound.push(e.cardId);
+    this.claimBounty(p, e.cardId);
+    run.log.push(`You bind ${getCard(e.cardId).name} to your deck. (−${cost} soul)`);
+    this.afterSpend(p);
+    return true;
+  }
+
+  /**
+   * Start a battle with a wager of soul energy. Nothing is paid now: the wager is lost only if the battle is lost.
+   * Each creature can be battled once. The match itself is played by the UI (human) or simulated (bots).
+   */
+  startBattle(seat: number, key: number, wager: number): { deck: string[]; name: string } | null {
+    const p = this.player(seat);
+    const e = this.here(p).creatures.find((x) => x.key === key);
+    if (!e || e.bound || e.fought || p.run!.done || wager < 1 || wager > p.soul) return null;
+    e.fought = true;
+    const c = getCard(e.cardId);
+    p.run!.log.push(`You wager ${wager} soul and challenge ${c.name}.`);
+    this.emit();
+    return { deck: creatureDeck(e.cardId, this.rng), name: `${c.name} (wild)` };
+  }
+  /** `won`: true, false, or 'draw' (agreed or stalled): a standoff keeps the wager and leaves the hollow unbeaten. */
+  endBattle(seat: number, key: number, wager: number, won: boolean | 'draw') {
+    const p = this.player(seat), run = p.run!;
+    const e = this.here(p).creatures.find((x) => x.key === key)!;
+    const name = getCard(e.cardId).name;
+    if (won === 'draw') {
+      run.log.push(`You and ${name} fight to a standstill. You keep your ${wager} soul wager.`);
+    } else if (won) {
+      e.beaten = true;
+      e.cost = Math.max(0, e.cost - wager * WAGER_DISCOUNT);
+      p.skill += EMPOWER_PER_BATTLE;
+      this.claimBounty(p, e.cardId);
+      run.log.push(`You defeat ${name} and keep your wager (+${EMPOWER_PER_BATTLE} empowerment). Its binding cost falls to ${this.costNow(seat, e)}.`);
+      if (this.costNow(seat, e) === 0) this.bind(seat, key);
+    } else {
+      if (this.knows(p, 'warbinding') && !run.warUsed) {
+        run.warUsed = true;
+        run.log.push(`${name} beats you, but War Binding holds: your ${wager} soul wager is not paid.`);
+      } else {
+        this.spend(p, wager);
+        run.log.push(`${name} beats you. You lose your ${wager} soul wager.`);
+      }
+    }
+    this.afterSpend(p);
+  }
+
+  // ───────────── Scenarios ─────────────
+  /** Whether a scenario can be engaged this way right now, and why not. */
+  canEngage(seat: number, idx: number, o: EngageOpts = {}): string | null {
+    const p = this.player(seat);
+    const slot = this.here(p).scenarios[idx];
+    if (p.run!.done) return 'Your soul has been recalled.';
+    if (!slot || slot.done) return 'Already done.';
+    if (p.run!.pending.length) return 'Finish your current choice first.';
+    const k = getScenario(slot.id).kind;
+    const cost = k.t === 'gamble' ? (o.stake ?? 0) : k.cost;
+    if (k.t === 'gamble' && cost < 1) return 'Stake at least 1 soul.';
+    if (cost > p.soul) return `Needs ${cost} soul energy.`;
+    if (k.t === 'trial' && !o.force && !(o.spell && p.deck.includes(o.spell) && schoolSpells(k.school).includes(o.spell))) return `Needs a ${SCHOOLS[k.school].name} spell in your deck.`;
+    if (k.t === 'champion' && !(o.creature && p.deck.includes(o.creature) && getCard(o.creature).type === 'creature')) return 'Choose a hollow from your deck.';
+    return null;
+  }
+
+  engage(seat: number, idx: number, o: EngageOpts = {}): ScenarioResult | null {
+    if (this.canEngage(seat, idx, o)) return null;
+    const p = this.player(seat), run = p.run!;
+    const slot = this.here(p).scenarios[idx];
+    const def = getScenario(slot.id);
+    const k = def.kind;
+    const res: ScenarioResult = { text: '', lines: [] };
+    slot.done = true;
+    switch (k.t) {
+      case 'shrine':
+        this.spend(p, k.cost);
+        res.text = `You offer ${k.cost} soul. The ${def.name} reveals its workings.`;
+        this.apply(p, { kind: 'spellChoice', n: k.offer }, res);
+        break;
+      case 'trial': {
+        this.spend(p, k.cost);
+        const ok = o.force ? this.lucky(p, k.forceChance) : true;
+        res.won = ok;
+        res.text = o.force
+          ? (ok ? 'You force your way through without the right magic — and it works!' : 'You try to force it without the right magic. It goes badly.')
+          : `You weave ${getCard(o.spell!).name}. The way opens.`;
+        for (const r of ok ? k.win : k.fail) this.apply(p, r, res);
+        break;
+      }
+      case 'champion': {
+        this.spend(p, k.cost);
+        const pool = regionCreatures(def.region).filter((c) => !isAvatar(c));
+        const foe = this.luckyPick(p, pool, pool.map((c) => encounterWeight(c, this.scene(p).tier)), (c) => -(c.power ?? 0)); // Lucky: the weaker foe
+        const mine = getCard(o.creature!);
+        const mp = mine.power ?? 0, fp = (foe.power ?? 0) + k.bonus;
+        res.revealed = foe.id;
+        res.won = mp >= fp;
+        res.text = `${foe.name} emerges (${fp} power${k.bonus ? `, with +${k.bonus} on home ground` : ''}). Your ${mine.name} (${mp} power) ${res.won ? 'defeats it!' : 'is overwhelmed and lost.'}`;
+        if (res.won) for (const r of k.win) this.apply(p, r, res);
+        else this.loseCard(p, mine.id, res);
+        break;
+      }
+      case 'search': {
+        this.spend(p, k.cost);
+        const row = this.luckyPick(p, k.table, k.table.map((r) => r.w), (r) => r.out.reduce((a, x) => a + rewardValue(x), 0));
+        res.text = row.text;
+        for (const r of row.out) this.apply(p, r, res);
+        break;
+      }
+      case 'gamble': {
+        const n = o.stake!;
+        this.spend(p, n);
+        res.won = this.lucky(p, k.odds);
+        res.text = res.won ? `Fortune smiles: your ${n} soul comes back doubled.` : `Your ${n} soul is swallowed.`;
+        if (res.won) this.apply(p, { kind: 'soul', n: n * 2 }, res);
+        break;
+      }
+    }
+    slot.result = [res.text, ...res.lines].join(' ');
+    run.log.push(`${def.name}: ${slot.result}`);
+    this.afterSpend(p);
+    return res;
+  }
+
+  private loseCard(p: CPlayer, id: string, res: ScenarioResult) {
+    const k = p.deck.indexOf(id);
+    if (k < 0) return;
+    p.deck.splice(k, 1);
+    this.syncBuild(p);
+    p.run!.lost.push(id);
+    res.lines.push(`${getCard(id).name} is lost from your deck.`);
+  }
+
+  /** Apply one reward or penalty. */
+  apply(p: CPlayer, r: Reward, res: ScenarioResult) {
+    const run = p.run!;
+    const region = WORLD[run.scene].region;
+    switch (r.kind) {
+      case 'soul': p.soul += r.n; res.lines.push(`+${r.n} soul energy.`); break;
+      case 'loseSoul': this.spend(p, r.n); res.lines.push(`−${r.n} soul energy.`); break;
+      case 'skill': p.skill += r.n; res.lines.push(`+${r.n} empowerment${r.n > 1 ? 's' : ''}.`); break;
+      case 'spell': {
+        const id = rarePick(this.rng, this.spellPool(region, r.school));
+        p.deck.push(id); run.gained.push(id);
+        res.lines.push(`${getCard(id).name} joins your deck.`);
+        break;
+      }
+      case 'spellChoice': {
+        const options = rareSample(this.rng, this.spellPool(region), r.n);
+        if (p.human) { run.pending.push({ kind: 'spellChoice', options }); res.lines.push('Choose a spell to add to your deck.'); }
+        else this.pickSpell(p.seat, options.reduce((a, b) => (cardWorth(a) >= cardWorth(b) ? a : b)));
+        break;
+      }
+      case 'purge':
+        if (p.deck.length <= DECK_SIZE) break;
+        if (p.human) { run.pending.push({ kind: 'purge' }); res.lines.push('Choose a card to remove from your deck.'); }
+        else this.removeCard(p.seat, p.deck.reduce((lo, id) => (cardWorth(id) < cardWorth(lo) ? id : lo), p.deck[0]));
+        break;
+      case 'debuff':
+        if (r.debuff === 'drained') p.drainedNext = true;
+        else if (!run.debuffs.includes(r.debuff)) run.debuffs.push(r.debuff);
+        res.lines.push(`${DEBUFFS[r.debuff].name}: ${DEBUFFS[r.debuff].text}`);
+        break;
+      case 'loseCard':
+        if (p.deck.length > DECK_SIZE) this.loseCard(p, this.rng.pick(p.deck), res);
+        break;
+    }
+  }
+  /** Spells a scenario can grant: mostly the scene's region, sometimes the Acropolis. */
+  spellPool(region: WorldRegion, school?: School): string[] {
+    if (school) return schoolSpells(school);
+    return [...regionSpells(region).map((c) => c.id), ...regionSpells(region).map((c) => c.id), ...BASIC_SPELLS]
+      .filter((id) => (getCard(id).cost ?? 0) <= 6);
+  }
+  pickSpell(seat: number, cardId: string) {
+    const p = this.player(seat), run = p.run!;
+    if (p.human) run.pending = run.pending.filter((x) => x.kind !== 'spellChoice' || !x.options.includes(cardId));
+    p.deck.push(cardId); run.gained.push(cardId);
+    run.log.push(`${getCard(cardId).name} joins your deck.`);
+    this.afterSpend(p);
+  }
+  removeCard(seat: number, cardId: string) {
+    const p = this.player(seat), run = p.run!;
+    const k = p.deck.indexOf(cardId);
+    if (k >= 0) { p.deck.splice(k, 1); this.syncBuild(p); run.removed.push(cardId); run.log.push(`${getCard(cardId).name} is removed from your collection.`); }
+    const pi = run.pending.findIndex((x) => x.kind === 'purge');
+    if (pi >= 0) run.pending.splice(pi, 1);
+    this.afterSpend(p);
+  }
+
+  /** Leave the wilds early, forfeiting any soul energy left. */
+  /** Leave the wilds early, by choice: straight back to the Acropolis. */
+  returnHome(seat: number) {
+    const p = this.player(seat);
+    p.soul = 0;
+    this.afterSpend(p);
+    if (p.human) this.recall(seat);
+  }
+
+  /**
+   * When the last soul energy is spent the run is over, but the human stays in the scene: whatever just happened
+   * (a scenario's result, a battle's outcome) is shown first, then the UI announces the recall and calls `recall`.
+   */
+  afterSpend(p: CPlayer) {
+    const run = p.run!;
+    if (p.soul <= 0 && !run.pending.length && !run.done) {
+      run.done = true;
+      run.log.push('Your soul energy is spent. Your soul is recalled to the Acropolis.');
+    }
+    this.emit();
+  }
+  /** The human's spent soul arrives back at the Acropolis: the others finish their runs, then the duels begin. */
+  recall(seat: number) {
+    const p = this.player(seat);
+    if (!p.human || !p.run?.done || this.s.phase !== 'explore') return;
+    this.s.phase = 'others';
+    this.emit();
+  }
+
+  // ───────────── Bot players ─────────────
+  async botRun(seat: number) {
+    const p = this.player(seat);
+    this.chooseRegion(seat, this.rng.pick(WORLD_REGIONS));
+    for (let guard = 0; guard < 80 && !p.run!.done; guard++) {
+      const here = this.here(p);
+      if (await this.botCreatures(p)) continue;
+      if (this.botScenario(p, here)) continue;
+      // Only exits it can afford; climbing only with soul to spare for what waits higher up.
+      const exits = (Object.entries(this.scene(p).exits) as [Exit, string][])
+        .filter(([x]) => this.travelCost(p, x) <= p.soul && (x !== 'up' || p.soul >= this.travelCost(p, x) + 4));
+      if (!exits.length) break;
+      const fresh = exits.filter(([, to]) => !p.run!.scenes[to]);
+      const [exit] = this.rng.pick(fresh.length ? fresh : exits);
+      if (!this.travel(seat, exit)) break;
+    }
+    if (!p.run!.done) this.returnHome(seat);
+  }
+  private async botCreatures(p: CPlayer): Promise<boolean> {
+    const live = this.here(p).creatures.filter((e) => !e.bound);
+    live.sort((x, y) => cardWorth(y.cardId) - cardWorth(x.cardId));
+    for (const e of live) {
+      const cost = this.costNow(p.seat, e);
+      if (cost <= Math.min(p.soul, 4)) return this.bind(p.seat, e.key);
+      // Wager enough that a win leaves a binding cost it can pay, while keeping the risk to half its soul.
+      const wager = Math.min(Math.ceil(p.soul / 2), Math.ceil(cost / WAGER_DISCOUNT));
+      if (!e.fought && wager >= 1 && cost - wager * WAGER_DISCOUNT <= p.soul && this.rng.chance(0.7)) {
+        const b = this.startBattle(p.seat, e.key, wager)!;
+        const won = (await simulateMatch(this.deckFor(p.seat), b.deck, this.rng.int(2 ** 31))) === 0;
+        this.endBattle(p.seat, e.key, wager, won);
+        return true;
+      }
+    }
+    return false;
+  }
+  private botScenario(p: CPlayer, here: SceneState): boolean {
+    for (let i = 0; i < here.scenarios.length; i++) {
+      const slot = here.scenarios[i];
+      if (slot.done) continue;
+      const k = getScenario(slot.id).kind;
+      if (k.t === 'shrine' && p.soul >= k.cost + 1) return !!this.engage(p.seat, i);
+      if (k.t === 'trial') {
+        const spell = p.deck.find((id) => schoolSpells(k.school).includes(id));
+        if (spell && p.soul >= k.cost) return !!this.engage(p.seat, i, { spell });
+      }
+      if (k.t === 'champion' && p.soul >= k.cost) {
+        const best = p.deck.filter((id) => getCard(id).type === 'creature').sort((a, b) => (getCard(b).power ?? 0) - (getCard(a).power ?? 0))[0];
+        if (best && (getCard(best).power ?? 0) >= 4 + k.bonus && this.rng.chance(0.6)) return !!this.engage(p.seat, i, { creature: best });
+      }
+      if (k.t === 'search' && p.soul >= k.cost + 1 && this.rng.chance(0.5)) return !!this.engage(p.seat, i);
+      if (k.t === 'gamble' && p.soul >= 4 && this.rng.chance(0.3)) return !!this.engage(p.seat, i, { stake: 2 });
+    }
+    return false;
+  }
+
+  async runBots(onProgress?: (seat: number) => void) {
+    const key = `bots-${this.s.round}`;
+    if (this.busy.has(key) || (this.s.phase !== 'others' && this.s.phase !== 'region')) return;
+    this.busy.add(key);
+    for (const p of this.s.players) if (!p.human) { onProgress?.(p.seat); await this.botRun(p.seat); await tick(); }
+    this.startDuels();
+  }
+
+  // ───────────── Duels ─────────────
+  pair(seats: number[], avoidRepeats: boolean): Duel[] {
+    let pool = this.rng.shuffled(seats);
+    const duels: Duel[] = [];
+    if (pool.length % 2) {
+      const bye = [...pool].sort((a, b) => this.player(a).byes - this.player(b).byes)[0];
+      this.player(bye).byes++;
+      pool = pool.filter((x) => x !== bye);
+      duels.push({ a: bye, b: null, winner: bye, human: false });
+    }
+    while (pool.length) {
+      // Pair the most constrained player first.
+      pool.sort((x, y) => this.options(x, pool, avoidRepeats).length - this.options(y, pool, avoidRepeats).length);
+      const a = pool.shift()!;
+      const opts = this.options(a, pool, avoidRepeats);
+      const b = opts.length ? opts[0] : pool.sort((x, y) => this.timesFaced(a, x) - this.timesFaced(a, y))[0];
+      pool = pool.filter((x) => x !== b);
+      duels.push({ a, b, winner: null, human: a === 0 || b === 0 });
+    }
+    return duels;
+  }
+  private options(a: number, pool: number[], avoid: boolean) { return pool.filter((b) => b !== a && (!avoid || !this.player(a).faced.includes(b))); }
+  private timesFaced(a: number, b: number) { return this.player(a).faced.filter((x) => x === b).length; }
+
+  startDuels() {
+    this.s.phase = 'duels';
+    this.s.duels = this.pair(this.s.players.map((p) => p.seat), true);
+    for (const d of this.s.duels) if (d.b === null) this.log(`${this.player(d.a).name} has no opponent this round (bye).`);
+    this.emit();
+  }
+  /** Simulate every duel that doesn't involve the human. */
+  async simulateDuels(list: Duel[]) {
+    if (this.busy.has('duels')) return;
+    this.busy.add('duels');
+    try {
+      for (const d of list) {
+        if (d.winner !== null || d.human || d.b === null) continue;
+        d.winner = await this.simulateDuel(d.a, d.b);
+        await tick();
+      }
+    } finally { this.busy.delete('duels'); }
+    this.emit();
+  }
+  async simulateDuel(a: number, b: number): Promise<number> {
+    for (let tries = 0; tries < 3; tries++) {
+      const w = await simulateMatch(this.deckFor(a), this.deckFor(b), this.rng.int(2 ** 31));
+      if (w !== 'draw') return w === 0 ? a : b;
+    }
+    return this.rng.chance(0.5) ? a : b;
+  }
+  humanDuel(list: Duel[]) { return list.find((d) => d.human && d.winner === null) ?? null; }
+  opponentOf(d: Duel) { return d.a === 0 ? d.b! : d.a; }
+  recordHumanDuel(list: Duel[], winner: number | 'draw') { const d = this.humanDuel(list)!; d.winner = winner; this.emit(); }
+
+  /** All duels are decided: award champion points and move on. */
+  finishDuels() {
+    for (const d of this.s.duels) {
+      if (d.b === null) continue;
+      this.player(d.a).faced.push(d.b); this.player(d.b).faced.push(d.a);
+      if (typeof d.winner === 'number') {
+        const w = this.player(d.winner);
+        w.champ++;
+        this.empowerLoser(d.winner === d.a ? d.b : d.a);
+        this.log(`${w.name} defeats ${this.player(d.winner === d.a ? d.b : d.a).name} (${w.champ} champion point${w.champ === 1 ? '' : 's'}).`);
+      } else this.log(`${this.player(d.a).name} and ${this.player(d.b).name} fight to a standstill.`);
+    }
+    const top = this.s.players.filter((p) => p.champ >= CHAMPION_POINTS).map((p) => p.seat);
+    if (top.length === 1) this.crown(top[0]);
+    else if (top.length > 1) {
+      this.s.finalists = top;
+      this.s.phase = 'finals';
+      this.s.bracket = this.pair(top, false);
+      this.log(`${top.map((x) => this.player(x).name).join(', ')} all reach ${CHAMPION_POINTS} points: a standoff for the crown!`);
+    } else this.startRound();
+    this.emit();
+  }
+
+  /** A knockout round of the standoff is decided: advance winners until one remains. */
+  finishBracketRound() {
+    const winners = this.s.bracket.map((d) => d.winner).filter((w): w is number => typeof w === 'number');
+    for (const d of this.s.bracket) if (typeof d.winner === 'number' && d.b !== null) this.empowerLoser(d.winner === d.a ? d.b : d.a);
+    this.log(`Standoff: ${winners.map((w) => this.player(w).name).join(', ')} advance${winners.length === 1 ? 's' : ''}.`);
+    if (winners.length === 1) this.crown(winners[0]);
+    else this.s.bracket = this.pair(winners, false);
+    this.emit();
+  }
+
+  /** Beating or binding this run's bounty hollow pays out once. */
+  claimBounty(p: CPlayer, cardId: string) {
+    const run = p.run;
+    if (!run || run.bountyClaimed || run.bounty !== cardId) return;
+    run.bountyClaimed = true;
+    p.skill += BOUNTY_EMPOWER;
+    run.log.push(`Bounty claimed: ${getCard(cardId).name}! (+${BOUNTY_EMPOWER} empowerment)`);
+  }
+
+  /** Losing a champion match (a duel or a standoff round) is a hard lesson: +${EMPOWER_PER_DUEL_LOSS} empowerment. */
+  empowerLoser(seat: number) {
+    const p = this.player(seat);
+    p.skill += EMPOWER_PER_DUEL_LOSS;
+    if (p.human) this.log(`You gain ${EMPOWER_PER_DUEL_LOSS} empowerment from the defeat.`);
+  }
+
+  /** Spend empowerment equal to the copies you own of a card to conjure one more. */
+  conjure(seat: number, cardId: string): boolean {
+    const p = this.player(seat);
+    const owned = p.deck.filter((id) => id === cardId).length;
+    if (!owned) return false; // only cards you own can be conjured
+    const cost = conjureCost(owned, isRareCard(cardId));
+    if (p.skill < cost) return false;
+    p.skill -= cost;
+    p.deck.push(cardId);
+    this.log(`${p.name} conjure${p.human ? '' : 's'} another ${getCard(cardId).name} (−${cost} empowerment).`);
+    this.emit();
+    return true;
+  }
+
+  crown(seat: number) {
+    this.s.champion = seat;
+    this.log(`★ ${this.player(seat).name} ${seat === 0 ? 'are' : 'is'} crowned Champion of the Acropolis!`);
+    // Prize packs: the Champion picks 3, everyone else one per champion point. Bots open theirs straight away.
+    const packsFor = (p: CPlayer) => (p.seat === seat ? CHAMPION_PACKS : p.champ);
+    for (const p of this.s.players) {
+      if (p.human) continue;
+      for (let k = 0; k < packsFor(p); k++) {
+        const pack = openPrizePack(this.botPackChoice(p), this.rng);
+        this.log(`${p.name} opens ${PACK_SET_NAMES[pack.set]} pack: ${pack.cards.map((id) => getCard(id).name).join(', ')}.`);
+      }
+    }
+    const mine = packsFor(this.human);
+    this.s.prizes = { left: mine, opened: [] };
+    this.s.phase = mine > 0 ? 'reward' : 'over';
+  }
+  /** A bot opens packs from the set it drew most of its deck from. */
+  private botPackChoice(p: CPlayer): PackSet {
+    const counts = new Map<PackSet, number>();
+    for (const id of p.deck) { const r = getCard(id).region as PackSet; counts.set(r, (counts.get(r) ?? 0) + 1); }
+    const sets = [...counts].sort((a, b) => b[1] - a[1]).map(([r]) => r);
+    return this.rng.chance(0.6) && sets.length ? sets[0] : this.rng.pick(PACK_SETS);
+  }
+  /** The human opens one of their prize packs; its cards join the permanent collection. */
+  openPrize(set: PackSet): OpenedPack | null {
+    const pr = this.s.prizes;
+    if (this.s.phase !== 'reward' || !pr || pr.left <= 0) return null;
+    const pack = openPrizePack(set, this.rng);
+    pr.left--;
+    const before = loadCollection();
+    pack.fresh = pack.cards.flatMap((id, k) => ((before[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
+    pr.opened.push(pack);
+    for (const id of pack.cards) addToCollection(id);
+    this.log(`You open ${PACK_SET_NAMES[set]} pack: ${pack.cards.map((id) => getCard(id).name).join(', ')}. They join your permanent collection.`);
+    this.emit();
+    return pack;
+  }
+  /** Done opening packs. */
+  finishPrizes() {
+    if (this.s.phase !== 'reward' || (this.s.prizes?.left ?? 0) > 0) return;
+    this.s.phase = 'over';
+    recordCareer(this.s.champion === 0, this.human.champ);
+    this.emit();
+  }
+}
+
+export const regionName = (r: WorldRegion) => ({ Bloodflats: 'The Bloodflats', DarkForest: 'The Dark Forest', Peaks: 'The Frozen Peaks', Vast: 'The Vast' })[r];
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const countOf = (ids: string[]) => { const m = new Map<string, number>(); for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1); return m; };
+/** A bot's deck: its strongest cards, keeping a few spells in the mix. */
+export function autoBuild(owned: string[]): string[] {
+  return buildDeck(owned, DECK_SIZE);
+}
+
+/** Bot vs bot match (both sides use the bot with one-ply search). Returns 0 / 1 / "draw". */
+export async function simulateMatch(a: string[], b: string[], seed: number, recycle?: [boolean, boolean]): Promise<PlayerId | 'draw'> {
+  const g = Game.create({ decks: [a, b], names: ['A', 'B'], seed, first: (seed & 1) as PlayerId, recycle }, [new BotAgent(), new BotAgent()]);
+  await g.startAction();
+  let guard = 0;
+  while (g.s.winner === null && guard++ < 220) await runBotTurn(g, g.s.active, 0, 1); // one-ply search: fast enough for background games
+  return g.s.winner ?? 'draw';
+}
+
+// ───────────── Permanent collection ─────────────
+// v2: the collection was wiped (v1 held cards nobody earned); only prize-pack cards count from here on.
+const COLLECTION_KEY = 'hollowlands.collection.v2';
+try { localStorage.removeItem('hollowlands.collection.v1'); } catch { /* no storage (tests) */ }
+export function loadCollection(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(COLLECTION_KEY) ?? '{}'); } catch { return {}; }
+}
+export function addToCollection(cardId: string) {
+  if (typeof localStorage === 'undefined') return;
+  const c = loadCollection();
+  c[cardId] = (c[cardId] ?? 0) + 1;
+  localStorage.setItem(COLLECTION_KEY, JSON.stringify(c));
+}
+
+// ───────────── Save between phases ─────────────
+const SAVE_KEY = 'hollowlands.campaign.v3';
+export function saveCampaign(c: Campaign | null) {
+  if (!c || c.s.phase === 'over') localStorage.removeItem(SAVE_KEY);
+  else localStorage.setItem(SAVE_KEY, JSON.stringify(c.s));
+}
+export function loadCampaign(): Campaign | null {
+  try { const raw = localStorage.getItem(SAVE_KEY); return raw ? new Campaign(JSON.parse(raw)) : null; } catch { return null; }
+}
+
+// ───────────── Career: what you have achieved across games ─────────────
+const CAREER_KEY = 'hollowlands.career.v1';
+export interface Career { games: number; crowns: number; bestPoints: number; duels: { won: number; lost: number; drawn: number } }
+const NEW_CAREER = (): Career => ({ games: 0, crowns: 0, bestPoints: 0, duels: { won: 0, lost: 0, drawn: 0 } });
+export function loadCareer(): Career {
+  try { const c = { ...NEW_CAREER(), ...JSON.parse(localStorage.getItem(CAREER_KEY) ?? '{}') }; c.duels = { ...NEW_CAREER().duels, ...c.duels }; return c; } catch { return NEW_CAREER(); }
+}
+/** A finished duel from Duel matchmaking. */
+export function recordDuel(result: 'won' | 'lost' | 'drawn') {
+  if (typeof localStorage === 'undefined') return;
+  const c = loadCareer();
+  c.duels[result]++;
+  localStorage.setItem(CAREER_KEY, JSON.stringify(c));
+}
+/** A finished game: was the human crowned, and how many champion points they ended with. */
+export function recordCareer(crowned: boolean, points: number) {
+  if (typeof localStorage === 'undefined') return;
+  const c = loadCareer();
+  c.games++; if (crowned) c.crowns++; c.bestPoints = Math.max(c.bestPoints, points);
+  localStorage.setItem(CAREER_KEY, JSON.stringify(c));
+}

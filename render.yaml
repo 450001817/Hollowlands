@@ -1,0 +1,13 @@
+# Render blueprint: one web service that serves the game and runs the online server (WebSockets at /ws).
+services:
+  - type: web
+    name: hollowlands
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build && npm run build:server
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

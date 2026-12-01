@@ -1,0 +1,406 @@
+{
+ "AlluringSiren": {
+  "w": 105,
+  "h": 113
+ },
+ "ArchFae": {
+  "w": 85,
+  "h": 114
+ },
+ "AvalancheShelf": {
+  "w": 129,
+  "h": 88
+ },
+ "Basilisk": {
+  "w": 95,
+  "h": 103
+ },
+ "BloodAltar": {
+  "w": 109,
+  "h": 96
+ },
+ "BludHerald": {
+  "w": 90,
+  "h": 111
+ },
+ "BludReaper": {
+  "w": 98,
+  "h": 106
+ },
+ "Bludwurm": {
+  "w": 111,
+  "h": 107
+ },
+ "BonePile": {
+  "w": 122,
+  "h": 90
+ },
+ "Campfire": {
+  "w": 125,
+  "h": 83
+ },
+ "Cauldron": {
+  "w": 78,
+  "h": 96
+ },
+ "CavernWarg": {
+  "w": 117,
+  "h": 93
+ },
+ "CoralDragon": {
+  "w": 113,
+  "h": 111
+ },
+ "CorruptedTreant": {
+  "w": 94,
+  "h": 121
+ },
+ "CrimsonShrine": {
+  "w": 92,
+  "h": 111
+ },
+ "CuriousSphynx": {
+  "w": 107,
+  "h": 99
+ },
+ "DeathlessWhale": {
+  "w": 119,
+  "h": 55
+ },
+ "Djinn": {
+  "w": 96,
+  "h": 97
+ },
+ "Drake": {
+  "w": 110,
+  "h": 91
+ },
+ "Dread": {
+  "w": 98,
+  "h": 123
+ },
+ "FaeFairy": {
+  "w": 76,
+  "h": 92
+ },
+ "FaeMatron": {
+  "w": 97,
+  "h": 97
+ },
+ "FaePixie": {
+  "w": 100,
+  "h": 108
+ },
+ "FaeSpriggan": {
+  "w": 48,
+  "h": 110
+ },
+ "FaeSprite": {
+  "w": 93,
+  "h": 101
+ },
+ "FaeUnicorn": {
+  "w": 121,
+  "h": 103
+ },
+ "FamishedGoblin": {
+  "w": 73,
+  "h": 100
+ },
+ "FamishedSirens": {
+  "w": 99,
+  "h": 109
+ },
+ "Fear": {
+  "w": 84,
+  "h": 111
+ },
+ "ForestDrake": {
+  "w": 98,
+  "h": 81
+ },
+ "FrozenFae": {
+  "w": 62,
+  "h": 116
+ },
+ "FrozenStatue": {
+  "w": 120,
+  "h": 107
+ },
+ "Gallows": {
+  "w": 106,
+  "h": 113
+ },
+ "Gargoyle": {
+  "w": 109,
+  "h": 103
+ },
+ "GiantClam": {
+  "w": 114,
+  "h": 96
+ },
+ "GiantCrab": {
+  "w": 102,
+  "h": 70
+ },
+ "GiantSpider": {
+  "w": 101,
+  "h": 77
+ },
+ "GoatBrute": {
+  "w": 66,
+  "h": 127
+ },
+ "GoatMan": {
+  "w": 85,
+  "h": 109
+ },
+ "GoatRitualist": {
+  "w": 72,
+  "h": 112
+ },
+ "GoatTotem": {
+  "w": 74,
+  "h": 124
+ },
+ "GoblinBludfiend": {
+  "w": 98,
+  "h": 93
+ },
+ "GoblinCultist": {
+  "w": 79,
+  "h": 97
+ },
+ "GoblinLord": {
+  "w": 107,
+  "h": 103
+ },
+ "GoblinMage": {
+  "w": 96,
+  "h": 105
+ },
+ "GoblinWarrior": {
+  "w": 102,
+  "h": 95
+ },
+ "GorgingFish": {
+  "w": 101,
+  "h": 81
+ },
+ "GreenDragon": {
+  "w": 116,
+  "h": 89
+ },
+ "Grief": {
+  "w": 86,
+  "h": 109
+ },
+ "HagoftheMurk": {
+  "w": 101,
+  "h": 102
+ },
+ "HighBludLord": {
+  "w": 64,
+  "h": 99
+ },
+ "HollowStump": {
+  "w": 123,
+  "h": 118
+ },
+ "Homunculus": {
+  "w": 80,
+  "h": 95
+ },
+ "IceCave": {
+  "w": 119,
+  "h": 88
+ },
+ "Jackalope": {
+  "w": 121,
+  "h": 95
+ },
+ "KrakenPool": {
+  "w": 126,
+  "h": 102
+ },
+ "LightKeeper": {
+  "w": 87,
+  "h": 98
+ },
+ "Lighthouse": {
+  "w": 88,
+  "h": 117
+ },
+ "Loneliness": {
+  "w": 52,
+  "h": 111
+ },
+ "MigratoryPreditor": {
+  "w": 118,
+  "h": 78
+ },
+ "Minotaur": {
+  "w": 103,
+  "h": 95
+ },
+ "MistFae": {
+  "w": 106,
+  "h": 116
+ },
+ "MurkGoblin": {
+  "w": 68,
+  "h": 106
+ },
+ "MurkWarg": {
+  "w": 109,
+  "h": 65
+ },
+ "MushroomRing": {
+  "w": 113,
+  "h": 69
+ },
+ "Ogre": {
+  "w": 82,
+  "h": 99
+ },
+ "Pheonix": {
+  "w": 123,
+  "h": 117
+ },
+ "PrimevalDragon": {
+  "w": 104,
+  "h": 93
+ },
+ "RegalSiren": {
+  "w": 94,
+  "h": 116
+ },
+ "Roc": {
+  "w": 120,
+  "h": 91
+ },
+ "RuneStone": {
+  "w": 90,
+  "h": 117
+ },
+ "SeaSerpent": {
+  "w": 114,
+  "h": 117
+ },
+ "ShadowBoar": {
+  "w": 105,
+  "h": 85
+ },
+ "ShadowFae": {
+  "w": 72,
+  "h": 110
+ },
+ "ShadowGoblin": {
+  "w": 98,
+  "h": 62
+ },
+ "Shipwreck": {
+  "w": 114,
+  "h": 93
+ },
+ "SirenRock": {
+  "w": 121,
+  "h": 117
+ },
+ "SkeletonWarrior": {
+  "w": 83,
+  "h": 100
+ },
+ "SnowHag": {
+  "w": 80,
+  "h": 114
+ },
+ "SoulLilly": {
+  "w": 101,
+  "h": 99
+ },
+ "SpiderNest": {
+  "w": 113,
+  "h": 100
+ },
+ "SunkenIdol": {
+  "w": 116,
+  "h": 107
+ },
+ "TarPit": {
+  "w": 130,
+  "h": 107
+ },
+ "TheKraken": {
+  "w": 125,
+  "h": 88
+ },
+ "Thrull": {
+  "w": 81,
+  "h": 100
+ },
+ "UndeadDragon": {
+  "w": 118,
+  "h": 101
+ },
+ "UndeadGhoul": {
+  "w": 79,
+  "h": 96
+ },
+ "UndeadGoliath": {
+  "w": 105,
+  "h": 106
+ },
+ "UndeadHorseman": {
+  "w": 78,
+  "h": 103
+ },
+ "UndeadNecromancer": {
+  "w": 79,
+  "h": 105
+ },
+ "UndeadSeeker": {
+  "w": 108,
+  "h": 100
+ },
+ "VampireDeathlord": {
+  "w": 98,
+  "h": 112
+ },
+ "VampireSpawn": {
+  "w": 75,
+  "h": 108
+ },
+ "Vashnu": {
+  "w": 86,
+  "h": 109
+ },
+ "WarBanner": {
+  "w": 96,
+  "h": 121
+ },
+ "Waterhorse": {
+  "w": 116,
+  "h": 113
+ },
+ "WebbedShrine": {
+  "w": 112,
+  "h": 111
+ },
+ "Wendigo": {
+  "w": 109,
+  "h": 99
+ },
+ "WishingPool": {
+  "w": 110,
+  "h": 68
+ },
+ "Wrath": {
+  "w": 115,
+  "h": 101
+ },
+ "Zombie": {
+  "w": 83,
+  "h": 75
+ }
+}

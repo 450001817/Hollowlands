@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-server
+# Scratch output from art and simulation scripts (large, regenerable).
+scripts/out
+# Private settings (Render: set these under Environment instead).
+.env
+*.local

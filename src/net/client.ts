@@ -1,0 +1,137 @@
+// The browser side of online play: one WebSocket to the game server, the lobby state, and OnlineGame, a mirror of the
+// match the server is running. The battle screen draws OnlineGame exactly like a local game (its lookups work on the
+// mirrored state); its actions are sent to the server instead of being played here.
+import { useEffect, useState } from 'react';
+import { Game } from '../game/engine';
+import type { Agent, GameState, PlayerId, Pos } from '../game/types';
+import type { Look } from '../campaign/profile';
+import type { ClientMsg, MatchView, ServerMsg } from './protocol';
+import type { Action } from './view';
+
+const NO_AGENT: Agent = { choose: () => new Promise(() => {}) };
+
+/** A mirror of the server's match, from this player's side (always player 0). */
+export class OnlineGame extends Game {
+  readonly online = true;
+  drawOffer: MatchView['draw'] = 'none';
+  oppAway?: number;
+  constructor(private conn: Connection, s: GameState) { super(s, [NO_AGENT, NO_AGENT], false, 0); }
+
+  /** A new view from the server: the state, new visual events and any choice waiting on this player. */
+  apply(v: MatchView) {
+    this.s = v.s;
+    for (const f of v.fx) this.fx.push(f);
+    if (this.fx.length > 60) this.fx.splice(0, this.fx.length - 60);
+    this.prompt = v.prompt ? { p: 0, choice: v.prompt, resolve: (x: unknown) => this.conn.send({ t: 'answer', v: x }) } : null;
+    this.busy = v.busy;
+    this.drawOffer = v.draw;
+    this.oppAway = v.oppAway;
+    this.emit();
+  }
+  private act(a: Action) { this.conn.send({ t: 'action', action: a }); return Promise.resolve(); }
+  override answer(v: unknown) { const pr = this.prompt; if (pr) { this.prompt = null; pr.resolve(v); this.emit(); } }
+  override summonAction(_p: PlayerId, iid: number, pos: Pos, faceDown: boolean) { return this.act({ kind: 'summon', iid, pos, faceDown }); }
+  override moveAction(_p: PlayerId, uid: number, dest: Pos) { return this.act({ kind: 'move', uid, dest }); }
+  override commandAction(_p: PlayerId, uid: number) { return this.act({ kind: 'command', uid }); }
+  override castAction(_p: PlayerId, iid: number, target?: unknown) { return this.act({ kind: 'cast', iid, target: typeof target === 'number' ? target : undefined }); }
+  override advancePhase(_p: PlayerId) { return this.act({ kind: 'advance' }); }
+  override endTurnAction(_p: PlayerId) { return this.act({ kind: 'endTurn' }); }
+  override startAction() { return Promise.resolve(); }
+  override concede(_p: PlayerId) { void this.act({ kind: 'concede' }); }
+  offerDraw() { void this.act({ kind: 'offerDraw' }); }
+  answerDraw(accept: boolean) { void this.act({ kind: 'answerDraw', accept }); }
+}
+
+export type OnlineStatus = 'offline' | 'connecting' | 'online';
+export interface OnlineState {
+  status: OnlineStatus;
+  /** In the lobby: waiting in matchmaking, or hosting a room with this code. */
+  queued: boolean;
+  room: string | null;
+  error: string | null;
+  game: OnlineGame | null;
+  you: { name: string; look: Look } | null;
+  opp: { name: string; look: Look } | null;
+  ended: { winner: PlayerId | 'draw' | null; reason: string } | null;
+}
+const REJOIN_KEY = 'hollowlands.online.rejoin';
+
+/** The one connection to the game server (reconnects, and rejoins a running match after a dropped connection). */
+export class Connection {
+  private ws: WebSocket | null = null;
+  private listeners = new Set<() => void>();
+  private hello: { name: string; look: Look } | null = null;
+  private retry = 0;
+  state: OnlineState = { status: 'offline', queued: false, room: null, error: null, game: null, you: null, opp: null, ended: null };
+
+  subscribe(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
+  private set(p: Partial<OnlineState>) { this.state = { ...this.state, ...p }; this.listeners.forEach((f) => f()); }
+
+  connect(name: string, look: Look) {
+    this.hello = { name, look };
+    if (this.ws && this.ws.readyState <= 1) { this.send({ t: 'hello', name, look }); return; }
+    this.set({ status: 'connecting', error: null });
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws`;
+    const ws = new WebSocket(url);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.retry = 0;
+      ws.send(JSON.stringify({ t: 'hello', ...this.hello }));
+      // Back into a match we dropped out of (the server holds our seat for a minute).
+      const rj = sessionStorage.getItem(REJOIN_KEY);
+      if (rj) ws.send(JSON.stringify({ t: 'rejoin', ...JSON.parse(rj) }));
+    };
+    ws.onmessage = (e) => this.onMessage(JSON.parse(String(e.data)) as ServerMsg);
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      const inMatch = !!this.state.game && !this.state.ended;
+      this.set({ status: 'offline', queued: false, room: null, error: inMatch ? 'Connection lost: reconnecting…' : this.state.error });
+      // Keep trying while a match is on (our seat is held for a minute); otherwise wait to be asked.
+      if (inMatch && this.hello && this.retry++ < 20) setTimeout(() => this.connect(this.hello!.name, this.hello!.look), 1500);
+    };
+  }
+  disconnect() { const ws = this.ws; this.ws = null; ws?.close(); this.set({ status: 'offline', queued: false, room: null }); }
+  send(m: ClientMsg) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+
+  private onMessage(m: ServerMsg) {
+    switch (m.t) {
+      case 'welcome': this.set({ status: 'online', error: null }); break;
+      case 'queued': this.set({ queued: true, room: null, error: null }); break;
+      case 'room': this.set({ room: m.code, queued: false, error: null }); break;
+      case 'error': this.set({ error: m.msg }); break;
+      case 'match':
+        sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ matchId: m.matchId, seatKey: m.seatKey }));
+        this.set({ queued: false, room: null, error: null, you: m.you, opp: m.opp, ended: null, game: this.state.game && !this.state.ended ? this.state.game : null });
+        break;
+      case 'state': {
+        let g = this.state.game;
+        if (!g || this.state.ended) { g = new OnlineGame(this, m.s); this.set({ game: g, ended: null }); }
+        g.apply(m);
+        break;
+      }
+      case 'ended':
+        sessionStorage.removeItem(REJOIN_KEY);
+        this.set({ ended: { winner: m.winner, reason: m.reason } });
+        break;
+    }
+  }
+
+  findMatch(deck: string[]) { this.send({ t: 'queue', deck }); }
+  hostRoom(deck: string[]) { this.send({ t: 'createRoom', deck }); }
+  joinRoom(code: string, deck: string[]) { this.send({ t: 'joinRoom', code, deck }); }
+  cancel() { this.send({ t: this.state.room ? 'cancelRoom' : 'cancelQueue' }); this.set({ queued: false, room: null }); }
+  /** Back to the lobby after a match. */
+  leaveMatch() {
+    if (this.state.game && !this.state.ended) this.send({ t: 'leave' });
+    sessionStorage.removeItem(REJOIN_KEY);
+    this.set({ game: null, ended: null, opp: null });
+  }
+}
+
+export const connection = new Connection();
+export function useOnline(): OnlineState {
+  const [s, setS] = useState(connection.state);
+  useEffect(() => connection.subscribe(() => setS(connection.state)), []);
+  return s;
+}

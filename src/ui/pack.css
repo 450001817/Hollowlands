@@ -1,0 +1,93 @@
+/* ───────────── Prize pack opening ───────────── */
+.pk-stage { position: relative; min-height: 380px; display: grid; place-items: center; margin: 4px 0 10px; overflow: visible; }
+.pk-pack-wrap { position: relative; width: 190px; display: grid; place-items: center; }
+.pk-pack { position: relative; width: 190px; z-index: 2; }
+.pk-pack .pack-img { width: 100%; display: block; image-rendering: pixelated; }
+/* The pack is cut along a jagged tear line: the strip above it, the body below. */
+.pk-pack .pk-strip { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 15%, 92% 18%, 84% 14%, 76% 19%, 68% 15%, 60% 20%, 52% 15%, 44% 19%, 36% 14%, 28% 19%, 20% 15%, 12% 19%, 4% 15%, 0 18%); }
+.pk-pack .pk-body { clip-path: polygon(0 18%, 4% 15%, 12% 19%, 20% 15%, 28% 19%, 36% 14%, 44% 19%, 52% 15%, 60% 20%, 68% 15%, 76% 19%, 84% 14%, 92% 18%, 100% 15%, 100% 100%, 0 100%); }
+
+/* Charge: the pack floats, trembles harder and harder, and glows with its set's light. */
+.pk-charge .pk-pack { animation: pk-float 1.15s ease-in forwards, pk-tremble 0.09s steps(2) 0.45s infinite; }
+@keyframes pk-float { from { transform: translateY(24px) scale(0.92); filter: brightness(1); } to { transform: translateY(0) scale(1.04); filter: brightness(1.35) drop-shadow(0 0 18px var(--light)); } }
+@keyframes pk-tremble { 0% { translate: -2px 1px; rotate: -1.5deg; } 100% { translate: 2px -1px; rotate: 1.5deg; } }
+.pk-aura { position: absolute; inset: -40%; z-index: 0; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--light) 55%, transparent) 0%, transparent 62%); opacity: 0; }
+.pk-charge .pk-aura { animation: pk-aura-up 1.15s ease-in forwards; }
+.pk-tear .pk-aura { opacity: 1; animation: pk-aura-out 0.95s ease-out forwards; }
+@keyframes pk-aura-up { to { opacity: 0.9; transform: scale(1.1); } }
+@keyframes pk-aura-out { from { opacity: 1; transform: scale(1.1); } to { opacity: 0; transform: scale(1.7); } }
+
+/* Tear: the strip rips away, light pours out of the opening, and the pack drops away. */
+.pk-tear .pk-strip { animation: pk-rip 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; transform-origin: 0% 100%; }
+@keyframes pk-rip {
+  0% { transform: none; }
+  18% { transform: translate(-6px, -4px) rotate(-6deg); }
+  100% { transform: translate(140px, -170px) rotate(62deg); opacity: 0; }
+}
+.pk-tear .pk-body { animation: pk-jolt 0.95s ease-in forwards; }
+@keyframes pk-jolt { 0% { transform: translateY(0); } 12% { transform: translateY(6px) scale(1.02, 0.97); } 30% { transform: translateY(0); } 100% { transform: translateY(70px) scale(0.86); opacity: 0; } }
+.pk-beam { position: absolute; left: 6%; right: 6%; bottom: 82%; height: 260px; z-index: 1; pointer-events: none; transform-origin: 50% 100%;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--light) 90%, white) 0%, color-mix(in srgb, var(--light) 45%, transparent) 40%, transparent 100%);
+  clip-path: polygon(8% 100%, 92% 100%, 130% 0, -30% 0); filter: blur(2px); animation: pk-beam 0.95s ease-out forwards; }
+@keyframes pk-beam { 0% { transform: scaleY(0); opacity: 0; } 20% { transform: scaleY(1.1); opacity: 1; } 100% { transform: scaleY(1.3); opacity: 0; } }
+.pk-flash { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.85), color-mix(in srgb, var(--light) 40%, transparent) 40%, transparent 75%);
+  animation: pk-flash 0.5s ease-out forwards; }
+@keyframes pk-flash { from { opacity: 1; } to { opacity: 0; } }
+
+/* Particles */
+.pk-particles { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.pk-burst { top: 14%; }
+.pk-bit { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); background: var(--c); opacity: 0; image-rendering: pixelated;
+  box-shadow: 0 0 6px var(--c); }
+.pk-gather .pk-bit { animation: pk-in var(--dur) ease-in var(--d) infinite; }
+@keyframes pk-in { 0% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(0, 0) rotate(0); opacity: 0.2; } }
+.pk-burst .pk-bit { animation: pk-out calc(var(--dur) + 0.3s) cubic-bezier(0.1, 0.7, 0.4, 1) var(--d) forwards; }
+@keyframes pk-out { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--y) + 90px)) rotate(calc(var(--r) * 2)); opacity: 0; } }
+.pk-rare .pk-bit { animation: pk-sparkle 1.3s ease-out var(--d) infinite; }
+@keyframes pk-sparkle { 0% { transform: translate(0, 40px) scale(0.4); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1.2) rotate(var(--r)); opacity: 0; } }
+/* Shapes: each set's particles look like what they are. */
+.pk-mote { border-radius: 50%; }
+.pk-drop { width: calc(var(--s) * 0.8); height: calc(var(--s) * 1.5); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; }
+.pk-leaf { width: calc(var(--s) * 1.6); height: var(--s); border-radius: 0 100% 0 100%; box-shadow: none; }
+.pk-flake { clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); width: calc(var(--s) * 1.6); height: calc(var(--s) * 1.6); }
+.pk-bubble { border-radius: 50%; background: transparent; border: 2px solid var(--c); box-shadow: inset 0 0 4px var(--c); }
+.pk-spark { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) * 2); height: calc(var(--s) * 2); }
+
+/* Reveal: cards rise out of where the pack was, face down, then flip in turn. */
+.pk-cards { display: flex; gap: 26px; justify-content: center; flex-wrap: wrap; }
+.pk-card { position: relative; width: 176px; aspect-ratio: 750 / 1050; perspective: 1000px;
+  animation: pk-rise 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2) calc(var(--k) * 0.12s) both; }
+@keyframes pk-rise { from { transform: translateY(120px) scale(0.55); opacity: 0; } to { transform: none; opacity: 1; } }
+.pk-flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: pk-flip 0.6s ease-in-out var(--flip) both; z-index: 2; }
+@keyframes pk-flip { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+.pk-back, .pk-front { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; box-shadow: 0 0 0 3px var(--ink), 6px 8px 0 rgba(0, 0, 0, 0.5); }
+.pk-front { transform: rotateY(180deg); }
+/* Rares: the back pulses gold while it waits, then the card turns in a blaze of rays and sparkles. */
+.pk-card.rare .pk-back { animation: pk-pulse 0.45s ease-in-out infinite alternate; }
+@keyframes pk-pulse { from { box-shadow: 0 0 0 3px var(--ink), 0 0 10px 2px rgba(242, 201, 76, 0.5); } to { box-shadow: 0 0 0 3px var(--ink), 0 0 30px 10px rgba(242, 201, 76, 0.95); } }
+.pk-card.rare .pk-front { box-shadow: 0 0 0 3px var(--gold), 0 0 30px 8px rgba(242, 201, 76, 0.85), 6px 8px 0 rgba(0, 0, 0, 0.5); }
+.pk-card.rare { animation: pk-rise 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2) calc(var(--k) * 0.12s) both, pk-rare-pop 0.5s ease-out calc(var(--flip) + 0.35s) both; }
+@keyframes pk-rare-pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1.06); } }
+.pk-rays { position: absolute; inset: -70%; z-index: 0; pointer-events: none; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 229, 138, 0.55) 0deg 9deg, transparent 9deg 24deg);
+  mask: radial-gradient(circle, #000 18%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%);
+  animation: pk-rays-in 0.5s ease-out var(--flip) forwards, pk-spin 9s linear var(--flip) infinite; }
+@keyframes pk-rays-in { to { opacity: 1; } }
+@keyframes pk-spin { to { rotate: 360deg; } }
+.pk-halo { position: absolute; inset: -18%; z-index: 1; pointer-events: none; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(255, 240, 180, 0.9), rgba(242, 201, 76, 0.4) 40%, transparent 70%);
+  animation: pk-halo 1.2s ease-out var(--flip) forwards; }
+@keyframes pk-halo { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0.55; transform: scale(1); } }
+.pk-rare-tag { position: absolute; left: 50%; top: -22px; z-index: 4; transform: translateX(-50%); font-size: 24px; color: var(--gold); white-space: nowrap;
+  text-shadow: 2px 2px 0 var(--ink), 0 0 12px rgba(242, 201, 76, 0.9); opacity: 0; animation: pk-tag 0.6s ease-out calc(var(--flip) + 0.3s) forwards; }
+@keyframes pk-tag { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 60% { opacity: 1; transform: translate(-50%, -4px) scale(1.2); } 100% { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-bit, .pk-rays { display: none; }
+  .pk-charge .pk-pack, .pk-card.rare .pk-back { animation: none; }
+}
+
+/* A card that's new to your collection. */
+.pk-new-tag { position: absolute; left: 50%; top: -20px; z-index: 4; transform: translateX(-50%); font-size: 18px; color: #9ff0c0; white-space: nowrap;
+  text-shadow: 2px 2px 0 var(--ink), 0 0 10px rgba(120, 240, 170, 0.8); opacity: 0; animation: pk-tag 0.5s ease-out calc(var(--flip) + 0.25s) forwards; }
