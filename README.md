@@ -14,6 +14,16 @@ The online server (`server/index.ts`) is **authoritative**: every match runs the
 - **Dropped connections:** a dropped player has 60 seconds to reconnect (the browser rejoins automatically) before forfeiting.
 - **Tests:** `server/server.test.ts` plays real duels between two WebSocket clients and checks that no hidden card ever reaches the other player.
 
+### Hosting on Render
+
+`render.yaml` describes one free web service. It builds the game and the server (`npm run build && npm run build:server`), then runs `npm start`, which serves the game and the online server (WebSockets at `/ws`) on Render's port.
+
+1. Push this repository to GitHub.
+2. In Render, click **New → Blueprint**, pick the repository, and apply. Or use **New → Web Service** with the build and start commands above.
+3. Render gives you an address like `https://hollowlands.onrender.com`. Online play works there straight away, from any browser.
+
+On the free plan the service sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute to wake it. Matches in progress are lost on a restart or redeploy. Accounts and collections will be kept in Upstash Redis (the next stage), as for Everglades.
+
 Planned next stages: Google/Discord sign-in, with accounts, collections, decks and prize packs held on the server; then the campaign run on the server, solo or with friends; then deployment to Render.
 
 ## Music
