@@ -175,3 +175,13 @@
 .account-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; max-width: 340px; font-size: 13px; color: var(--parch); text-shadow: 1px 1px 0 var(--ink); }
 .account-panel .btn { align-self: flex-start; }
 .account-panel .google-button { min-height: 44px; }
+
+/* Dev tools (admins) */
+.dev-tools { max-width: 760px; }
+.dev-results { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.dev-results li { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; gap: 2px 12px; align-items: center; padding: 8px 10px; border: 2px solid var(--ink); background: rgba(0, 0, 0, 0.25); }
+.dev-results .dev-name { font-weight: bold; }
+.dev-results li > .muted.small { grid-column: 1; grid-row: 2; }
+.dev-results li > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+.dev-results li > button { grid-column: 3; grid-row: 1 / span 2; }
+.account-panel .dev-badge { color: var(--gold); }

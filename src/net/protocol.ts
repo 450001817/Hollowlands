@@ -42,7 +42,16 @@ export type ClientMsg =
   | { t: 'abandonSolo' };
 
 /** What the browser knows of its own account. */
-export interface AccountView { id: string; data: Record<string, string>; collection: Record<string, number>; hasSolo: boolean }
+export interface AccountView {
+  id: string; data: Record<string, string>;
+  /** The cards this account can build and play with (in dev test mode, the whole card pool). */
+  collection: Record<string, number>;
+  hasSolo: boolean;
+  /** An admin (sees the Dev tools menu). */
+  admin?: boolean;
+  /** Dev test mode: the whole card pool unlocked for testing the metagame. */
+  devTest?: boolean;
+}
 
 /** A game being gathered: who has joined so far. */
 export interface LobbyView { code: string; seats: number; members: { name: string; look: Look; host: boolean }[]; youHost: boolean; quick: boolean }

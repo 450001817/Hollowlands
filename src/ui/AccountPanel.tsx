@@ -18,6 +18,7 @@ export function AccountPanel() {
     return (
       <div className="account-panel">
         <span className="account-state">◈ Signed in: your cards and games are kept on your account.</span>
+        {me.devTest && <span className="dev-badge small">Dev test mode: the whole card pool is unlocked for deck building and duels.</span>}
         <button className="btn small ghost" onClick={() => void signOut()}>Sign out</button>
       </div>
     );

@@ -12,6 +12,7 @@ import type { ServerMsg } from '../src/net/protocol';
 process.env.NO_LISTEN = '1';
 process.env.QUIET = '1';
 process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
+process.env.ADMIN_EMAILS = 'boss@example.com, other@example.com';
 const { server } = await import('./index');
 const acc = await import('./accounts');
 const { fileStore } = await import('./store');
@@ -77,6 +78,46 @@ describe('an account over HTTP', () => {
 
     await post('/api/signout', {}, cookie);
     expect(((await (await fetch(`http://${base}/api/me`, { headers: { cookie } })).json()) as { me: unknown }).me).toBeNull();
+  });
+});
+
+describe('dev tools', () => {
+  it('only admins (by Google email, checked at sign-in) can put an account into dev test mode, which unlocks the whole pool', async () => {
+    const boss = await acc.googleLogin(token({ sub: 'boss', email: 'Boss@Example.com', email_verified: true }));
+    expect(boss.account.admin).toBe(true);
+    const fake = await acc.googleLogin(token({ sub: 'fake', email: 'boss@example.com', email_verified: false }));
+    expect(fake.account.admin).toBeFalsy();
+    const bossCookie = `hl_session=${boss.session}`;
+
+    // A tester with a name and no cards.
+    const t = acc.newAccount();
+    acc.setData(t, 'hollowlands.profile.v2', JSON.stringify({ name: 'Metagamer', look: {}, loreSeen: true }));
+    const { CARDS } = await import('../src/game/cards');
+    const { DECK_SIZE } = await import('../src/game/decks');
+    const ids = CARDS.filter((c) => c.type === 'creature').map((c) => c.id);
+    const anyDeck = Array.from({ length: DECK_SIZE }, (_, k) => ids[Math.floor(k / 3)]);
+    expect(acc.canPlayDeck(t, anyDeck)).toBe(false);
+
+    // Not an admin: refused.
+    const plain = `hl_session=${acc.newSession(t)}`;
+    expect((await fetch(`http://${base}/api/admin/find?q=meta`, { headers: { cookie: plain } })).status).toBe(403);
+    expect((await post('/api/admin/devtest', { id: t.id, on: true }, plain)).status).toBe(403);
+
+    // The admin finds them by name and turns dev test mode on.
+    const found = (await (await fetch(`http://${base}/api/admin/find?q=META`, { headers: { cookie: bossCookie } })).json()) as { accounts: { id: string; name: string }[] };
+    expect(found.accounts.map((a) => a.name)).toEqual(['Metagamer']);
+    expect((await post('/api/admin/devtest', { id: t.id, on: true }, bossCookie)).status).toBe(200);
+    expect(acc.canPlayDeck(t, anyDeck)).toBe(true);
+    const view = acc.meView(t);
+    expect(view.devTest).toBe(true);
+    expect(Object.keys(view.collection).length).toBe(CARDS.filter((c) => c.type !== 'starter').length);
+    expect(Object.values(view.collection).every((n) => n === 3)).toBe(true);
+    expect(t.collection).toEqual({}); // the real collection is untouched
+    expect(acc.meView(boss.account).admin).toBe(true);
+
+    // Off again: back to their own cards.
+    await post('/api/admin/devtest', { id: t.id, on: false }, bossCookie);
+    expect(acc.canPlayDeck(t, anyDeck)).toBe(false);
   });
 });
 

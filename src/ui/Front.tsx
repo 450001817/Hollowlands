@@ -149,8 +149,10 @@ export function CharacterCreator({ initial, title = 'Shape your Soul Mage', conf
 
 // ───────────── Main menu ─────────────
 /** Your Soul Mage at the edge of the Acropolis, overlooking the island, ready to fight for it. */
-export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection, onDuel, onEditCharacter }: {
+export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection, onDuel, onEditCharacter, onDevTools }: {
   profile: Profile; hasSave: boolean; onContinue: () => void; onNewGame: () => void; onCollection: () => void; onDuel: () => void; onEditCharacter: () => void;
+  /** Admins only. */
+  onDevTools?: () => void;
 }) {
   const sprite = useCharacter(profile.look);
   const [armed, setArmed] = useState(false);
@@ -180,6 +182,7 @@ export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection
         </button>
         <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onCollection}>Decks &amp; collection</button>
         <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onDuel}>Duel matchmaking</button>
+        {onDevTools && <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onDevTools}>Dev tools</button>}
         <AccountPanel />
       </nav>
       </div>

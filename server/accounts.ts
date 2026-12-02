@@ -12,8 +12,8 @@
 //    restart without making every account save large.
 import crypto from 'node:crypto';
 import { type Store, pickStore } from './store';
-import { CARDS } from '../src/game/cards';
-import { PRESET_DECKS, countCards } from '../src/game/decks';
+import { CARDS, isConstructedLegal } from '../src/game/cards';
+import { MAX_COPIES, PRESET_DECKS, countCards } from '../src/game/decks';
 import { log } from './common';
 
 export interface Account {
@@ -23,6 +23,13 @@ export interface Account {
   data: Record<string, string>;
   /** Cards owned, by card id. Only the server adds to it. */
   collection: Record<string, number>;
+  /** An admin (their Google email is listed in ADMIN_EMAILS; checked at every Google sign-in). */
+  admin?: boolean;
+  /**
+   * Dev test mode, set by an admin: the account plays with the entire card pool (for deck building and constructed
+   * matches), to test the metagame without collecting through packs. Its real collection is kept as it was underneath.
+   */
+  devTest?: boolean;
 }
 
 /** The browser records an account keeps for its player (anything else is refused). */
@@ -110,7 +117,7 @@ export async function verifyGoogle(credential: unknown, keys?: (JsonWebKey & { k
   if (!cid) throw new UserError('Google sign-in is not set up on this server yet.');
   const parts = String(credential ?? '').split('.');
   if (parts.length !== 3) throw new UserError('That Google sign-in did not look right.');
-  let header: { kid?: string; alg?: string }, claims: { iss?: string; aud?: string; exp?: number; sub?: string };
+  let header: { kid?: string; alg?: string }, claims: { iss?: string; aud?: string; exp?: number; sub?: string; email?: string; email_verified?: boolean };
   try { header = JSON.parse(b64url(parts[0]).toString('utf8')); claims = JSON.parse(b64url(parts[1]).toString('utf8')); } catch { throw new UserError('That Google sign-in did not look right.'); }
   const jwk = (keys ?? (await googleKeys())).find((k) => k.kid === header.kid);
   if (!jwk || header.alg !== 'RS256') throw new UserError('That Google sign-in could not be checked.');
@@ -120,7 +127,7 @@ export async function verifyGoogle(credential: unknown, keys?: (JsonWebKey & { k
   if (claims.aud !== cid) throw new UserError('That Google sign-in was meant for a different site.');
   if (!claims.exp || claims.exp * 1000 < Date.now()) throw new UserError('That Google sign-in has expired. Please try again.');
   if (!claims.sub) throw new UserError('That Google sign-in did not name an account.');
-  return claims as { sub: string };
+  return claims as { sub: string; email?: string; email_verified?: boolean };
 }
 export async function googleLogin(credential: unknown, keys?: (JsonWebKey & { kid?: string })[]) {
   const claims = await verifyGoogle(credential, keys);
@@ -129,12 +136,51 @@ export async function googleLogin(credential: unknown, keys?: (JsonWebKey & { ki
   let a = db.accounts[db.google[key]];
   const fresh = !a;
   if (!a) { a = newAccount(); db.google[key] = a.id; log('new account', a.id); }
+  // Admins: Google accounts whose email is listed in ADMIN_EMAILS (comma-separated, set on the host, never in the
+  // code). Granted or taken away at every sign-in; the email itself is never saved.
+  const email = String(claims.email ?? '').trim().toLowerCase();
+  const admin = !!email && claims.email_verified !== false && adminEmails().includes(email);
+  if (!!a.admin !== admin) { a.admin = admin || undefined; save(); log(admin ? 'admin access for' : 'admin access removed for', a.id); }
   return { account: a, session: newSession(a), fresh };
 }
 
 // ───── what an account holds ─────
 /** What the browser is told about its own account. */
-export const meView = (a: Account) => ({ id: a.id, data: a.data, collection: a.collection, hasSolo: !!db.solo[a.id] });
+export const meView = (a: Account) => ({
+  id: a.id, data: a.data, collection: playableCollection(a), hasSolo: !!db.solo[a.id], admin: !!a.admin, devTest: !!a.devTest,
+});
+const adminEmails = () => String(process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+/** Every constructed card, a full playset of each: the collection of an account in dev test mode. */
+const FULL_POOL: Record<string, number> = Object.fromEntries(CARDS.filter(isConstructedLegal).map((c) => [c.id, MAX_COPIES]));
+/** The cards an account can build and play with: its own, or the whole pool in dev test mode. */
+export const playableCollection = (a: Account) => (a.devTest ? { ...a.collection, ...FULL_POOL } : a.collection);
+
+// ───── admin: dev test mode ─────
+/** The name a player goes by (their Soul Mage's name), if they've made one. */
+export function accountName(a: Account): string {
+  try { return String(JSON.parse(a.data['hollowlands.profile.v2'] ?? 'null')?.name ?? ''); } catch { return ''; }
+}
+/** Accounts whose player name contains this text (any capitals), for an admin to pick from. */
+export function findAccounts(query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return Object.values(db.accounts)
+    .map((a) => ({ a, name: accountName(a) }))
+    .filter((x) => x.name.toLowerCase().includes(q))
+    .sort((x, y) => (x.name.toLowerCase() === q ? 0 : 1) - (y.name.toLowerCase() === q ? 0 : 1) || x.name.localeCompare(y.name))
+    .slice(0, 25)
+    .map(({ a, name }) => ({ id: a.id, name, created: a.created, devTest: !!a.devTest, admin: !!a.admin, cards: Object.values(a.collection).reduce((n, k) => n + k, 0) }));
+}
+export function setDevTest(by: Account, id: string, on: boolean) {
+  if (!by.admin) throw new UserError('Only admins can do that.');
+  const a = db.accounts[id];
+  if (!a) throw new UserError('No such account.');
+  a.devTest = on || undefined;
+  save();
+  log(`dev test mode ${on ? 'on' : 'off'} for`, a.id, `(${accountName(a) || 'unnamed'}) by`, by.id);
+  return a;
+}
 
 /** Store one of the player's own records. */
 export function setData(a: Account, key: unknown, value: unknown) {
@@ -163,6 +209,7 @@ export function canPlayDeck(a: Account | null | undefined, cards: string[]) {
   const isPreset = PRESET_DECKS.some((d) => { const c = countCards(d.cards); return Object.keys(c).length === Object.keys(want).length && Object.entries(c).every(([id, n]) => want[id] === n); });
   if (isPreset) return true;
   if (!a) return false;
+  if (a.devTest) return true; // dev test mode: the whole card pool
   return Object.entries(want).every(([id, n]) => (a.collection[id] ?? 0) >= n);
 }
 

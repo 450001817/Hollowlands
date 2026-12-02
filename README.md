@@ -61,6 +61,13 @@ Sign-in works like Everglades. The browser gets an ID token from Google, and the
    - Without the Upstash settings, accounts go to `data/accounts.json`, which Render's free plan wipes on every restart.
 3. Redeploy. Render's **Logs** should show `Accounts: … loaded from Upstash Redis (…, hl:*)`. If Upstash can't be reached at start-up, the server refuses to start rather than run with empty accounts.
 
+**Dev tools (admins):** set `ADMIN_EMAILS` on Render to the Google emails of the admins, comma-separated.
+- The list is checked at each Google sign-in and never stored, so after changing it, an admin signs out and back in.
+- Admins get **Dev tools** on the main menu. There they find a player by their Soul Mage's name and turn **dev test mode** on or off.
+- Dev test mode unlocks the entire card pool for that account: 3 copies of every constructed card, for deck building and online duels. Testers can then play constructed matches against each other to test the metagame without collecting through packs.
+- Their real collection is kept underneath (prize packs still add to it) and comes back when the mode is turned off.
+- The change reaches players who are online at once.
+
 **On your own computer:** put the same settings in a private `.env` file in this folder (it's git-ignored). The server reads it when it starts. Without `GOOGLE_CLIENT_ID`, the sign-in button is hidden and the game works signed out.
 
 ## Music

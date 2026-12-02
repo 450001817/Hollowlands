@@ -21,3 +21,6 @@ services:
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
+      # Admins (the Dev tools menu): Google emails, comma-separated. Checked at each sign-in, never stored.
+      - key: ADMIN_EMAILS
+        sync: false

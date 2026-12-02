@@ -17,7 +17,7 @@ import { type Client, log, send } from './common';
 import { NetMatch, matches, validAnswer, RECONNECT_SECONDS } from './match';
 import { GameHost, GameLobby, MAX_SEATS, MIN_SEATS, games, lobbies, newLobbyCode, soloGames, timing } from './game-host';
 import { canPlayDeck, flushAccounts, loadAccounts, loadSolo, meView, saveSolo } from './accounts';
-import { accountOf, handleApi } from './http-api';
+import { accountOf, handleApi, onAccountChanged } from './http-api';
 
 // On your own computer, settings can live in a private .env file (on Render, set them under Environment).
 try { if (fs.existsSync('.env')) process.loadEnvFile('.env'); } catch (e) { console.error('Could not read .env:', (e as Error).message); }
@@ -184,8 +184,10 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+const clients = new WeakMap<WebSocket, Client>();
 wss.on('connection', (ws, req) => {
   const c: Client = { ws, name: 'Nameless', look: DEFAULT_LOOK, account: accountOf(req) };
+  clients.set(ws, c);
   ws.on('message', (data) => {
     let m: ClientMsg;
     try { m = JSON.parse(String(data)); } catch { return; }
@@ -197,6 +199,8 @@ wss.on('connection', (ws, req) => {
     else if (c.match && c.seat !== undefined) c.match.drop(c.seat);
   });
 });
+// An admin changed an account (dev test mode): its open connections get the new account at once.
+onAccountChanged((a) => { for (const ws of wss.clients) { const c = clients.get(ws); if (c?.account?.id === a.id) send(c, { t: 'account', me: meView(a) }); } });
 // Keep connections alive through proxies (Render closes idle sockets).
 setInterval(() => { for (const ws of wss.clients) if (ws.readyState === WebSocket.OPEN) ws.ping(); }, 25_000);
 // One broken match or game must never take the server down for everyone else.

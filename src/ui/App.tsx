@@ -12,10 +12,11 @@ import { SoundToggle } from './SoundToggle';
 import { sfx } from './sound';
 import { useMusic } from './music';
 import { useAccount } from '../net/account';
+import { DevTools } from './DevTools';
 import { connection } from '../net/client';
 
 /** Where the player is: the front (landing → lore/creator → main menu) or one of the game screens. */
-type Screen = 'front' | 'game' | 'collection' | 'duel';
+type Screen = 'front' | 'game' | 'collection' | 'duel' | 'dev';
 type FrontStage = 'landing' | 'lore' | 'create' | 'menu' | 'edit';
 
 export function App() {
@@ -74,6 +75,7 @@ export function App() {
               onCollection={() => setScreen('collection')}
               onDuel={() => setScreen('duel')}
               onEditCharacter={() => setStage('edit')}
+              onDevTools={me?.admin ? () => setScreen('dev') : undefined}
             />
           </div>
         )}
@@ -104,6 +106,7 @@ export function App() {
         {screen === 'game' && <CampaignScreen key={gameKey} onMatchChange={setInMatch} />}
         {screen === 'collection' && collectionTab === 'pool' && <CardPool />}
         {screen === 'collection' && collectionTab === 'decks' && <DeckBuilder userDecks={userDecks} setUserDecks={setUserDecks} />}
+        {screen === 'dev' && <DevTools />}
         {screen === 'duel' && <PlayScreen decks={allDecks} onMatchChange={setInMatch} onEditDecks={() => { setCollectionTab('decks'); setScreen('collection'); }} />}
       </main>
     </div>
