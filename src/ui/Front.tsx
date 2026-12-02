@@ -6,6 +6,8 @@ import {
 } from '../campaign/profile';
 import { useCharacter } from './character';
 import { CHAMPION_POINTS, loadCampaign, loadCareer, loadCollection } from '../campaign/campaign';
+import { signedIn } from '../storage';
+import { AccountPanel } from './AccountPanel';
 import { CARDS } from '../game/cards';
 import { SoulFireSprite } from './SoulFire';
 import { sfx } from './sound';
@@ -178,6 +180,7 @@ export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection
         </button>
         <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onCollection}>Decks &amp; collection</button>
         <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onDuel}>Duel matchmaking</button>
+        <AccountPanel />
       </nav>
       </div>
     </div>
@@ -202,7 +205,7 @@ function MenuProgress() {
 
 /** Where the saved game stands, in one short line under Continue. */
 function SaveSummary() {
-  const c = loadCampaign();
+  const c = signedIn() ? null : loadCampaign();
   if (!c) return null;
   const s = c.s;
   const what: Record<string, string> = { draft: 'drafting', build: 'building your deck', region: 'choosing a region', explore: 'exploring', others: 'returning', duels: 'duels', finals: 'the standoff', reward: 'opening prizes', over: 'over' };

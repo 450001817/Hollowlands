@@ -36,9 +36,32 @@ Keeping the game moving:
 2. In Render, click **New → Blueprint**, pick the repository, and apply. Or use **New → Web Service** with the build and start commands above.
 3. Render gives you an address like `https://hollowlands.onrender.com`. Online play works there straight away, from any browser.
 
-On the free plan the service sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute to wake it. Matches in progress are lost on a restart or redeploy. Accounts and collections will be kept in Upstash Redis (the next stage), as for Everglades.
+On the free plan the service sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute to wake it. Battles in progress are lost on a restart or redeploy; solo games are saved to the player's account and pick up again.
 
-Planned next stages: Google/Discord sign-in, with accounts, collections, decks and prize packs held on the server; then the campaign run on the server, solo or with friends; then deployment to Render.
+### Accounts (Google sign-in)
+
+Players sign in with Google from the main menu. Signed in:
+
+- **Cards live on the account.** The collection is held on the server, and only the server adds to it: prize packs from games it ran (solo or online). A browser can't add cards, so a collection can't be faked.
+- **Solo games run on the server too**, so their prizes are real. They have no clocks, are saved to the account as they go (at once when the phase changes, otherwise every 20 seconds, and on disconnect), and **Continue** picks one up on any device. A game left with nobody connected for 15 minutes is put away and resumed from its save.
+- **The profile, decks and career** are kept on the account. The first time a browser signs in to a new account, it brings along that browser's profile, decks and career, but never its cards.
+- **Online duels** accept the ready-made decks, or a deck made only of cards the account owns. Signed out, only the ready-made decks can be played online.
+
+Signed out, everything works as before from the browser's own storage (solo games run in the browser).
+
+Sign-in works like Everglades. The browser gets an ID token from Google, and the server checks it against Google's public keys (no client secret). Only a hash of Google's anonymous user id is stored, never a name or email. The session is an HttpOnly cookie, which also identifies the player's WebSocket connection. iPhones, iPads and Safari sign in by redirect to `/auth/google`, because Google's popup can stick there.
+
+**Setting it up on Render (reusing the Everglades setup):**
+
+1. **Google:** in the Google Cloud console, open the OAuth client the Everglades game uses (**APIs & Services → Credentials**).
+   - Under **Authorized JavaScript origins**, add the Hollowlands address, such as `https://hollowlands.onrender.com`, and `http://localhost:5173` for local testing.
+   - Under **Authorized redirect URIs**, add `https://hollowlands.onrender.com/auth/google`.
+2. **Render:** in the Hollowlands service's **Environment**, set `GOOGLE_CLIENT_ID` (the same client id as Everglades), `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (the same Upstash database as Everglades is fine).
+   - Hollowlands stores its records under the `hl:` prefix and Everglades under `eg:`, so the two never touch each other's data. Set `UPSTASH_PREFIX` to change the prefix.
+   - Without the Upstash settings, accounts go to `data/accounts.json`, which Render's free plan wipes on every restart.
+3. Redeploy. Render's **Logs** should show `Accounts: … loaded from Upstash Redis (…, hl:*)`. If Upstash can't be reached at start-up, the server refuses to start rather than run with empty accounts.
+
+**On your own computer:** put the same settings in a private `.env` file in this folder (it's git-ignored). The server reads it when it starts. Without `GOOGLE_CLIENT_ID`, the sign-in button is hidden and the game works signed out.
 
 ## Music
 

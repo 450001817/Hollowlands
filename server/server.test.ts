@@ -11,8 +11,8 @@ beforeAll(() => new Promise<void>((done) => server.listen(0, () => { url = `ws:/
 afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
 /** A test player: records every message, and can wait for one that matches. */
-function player(name: string) {
-  const ws = new WebSocket(url);
+function player(name: string, cookie?: string) {
+  const ws = new WebSocket(url, cookie ? { headers: { cookie } } : undefined);
   const got: ServerMsg[] = [];
   const raw: string[] = [];
   const waiters: { f: (m: ServerMsg) => boolean; done: (m: ServerMsg) => void }[] = [];
@@ -42,11 +42,18 @@ const deckOf = (region: string) => {
   return Array.from({ length: DECK_SIZE }, (_, k) => ids[Math.floor(k / 3) % ids.length]);
 };
 const DRAKES = deckOf('Bloodflats'), OGRES = deckOf('Peaks');
+// Online, your own decks need an account that owns their cards: two signed-in players who own these decks.
+const acc = await import('./accounts');
+const { fileStore } = await import('./store');
+const os = await import('node:os'), fsx = await import('node:fs'), pathx = await import('node:path');
+await acc.resetAccounts(fileStore(fsx.mkdtempSync(pathx.join(os.tmpdir(), 'hl-accounts-'))));
+const signedIn = (deck: string[]) => { const a = acc.newAccount(); acc.grantCards(a, deck); return `hl_session=${acc.newSession(a)}`; };
+const ANA = signedIn(DRAKES), BO = signedIn(OGRES);
 const look = { sex: 'm', skin: 0, hair: 1, hairColor: 0, face: 0, robe: 0 };
 
 describe('online duels', () => {
   it('a room code pairs two players, each sees only their own cards, and moves reach both', async () => {
-    const a = player('a'), b = player('b');
+    const a = player('a', ANA), b = player('b', BO);
     await a.send({ t: 'hello', name: 'Ana', look });
     await b.send({ t: 'hello', name: 'Bo', look });
     await a.send({ t: 'createRoom', deck: DRAKES });
@@ -86,9 +93,15 @@ describe('online duels', () => {
   }, 20000);
 
   it('matchmaking pairs the next two players, and rejects illegal decks', async () => {
-    const a = player('a'), b = player('b'), c = player('c');
+    const a = player('a', ANA), b = player('b', BO), c = player('c'), d = player('d', ANA);
     await c.send({ t: 'queue', deck: ['Drake'] });
     expect((await c.wait<Extract<ServerMsg, { t: 'error' }>>((m) => m.t === 'error')).msg).toMatch(/can't be used online/);
+    // Signed out, only the ready-made decks; signed in, only cards the account owns.
+    await c.send({ t: 'queue', deck: DRAKES });
+    expect((await c.wait<Extract<ServerMsg, { t: 'error' }>>((m) => m.t === 'error' && m.msg.includes('sign in'))).msg).toMatch(/ready-made/);
+    await d.send({ t: 'queue', deck: OGRES });
+    expect((await d.wait<Extract<ServerMsg, { t: 'error' }>>((m) => m.t === 'error')).msg).toMatch(/does not own/);
+    d.ws.close();
     await a.send({ t: 'queue', deck: DRAKES });
     await a.wait((m) => m.t === 'queued');
     await b.send({ t: 'queue', deck: OGRES });

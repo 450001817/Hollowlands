@@ -1,4 +1,5 @@
 import { CARDS, getCard, isConstructedLegal } from './cards';
+import { readItem, writeItem } from '../storage';
 
 export const DECK_SIZE = 20;
 export const MAX_COPIES = 3;
@@ -58,12 +59,13 @@ try { localStorage.removeItem('hollowlands.decks.v1'); } catch { /* no storage (
 
 export function loadDecks(): DeckList[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readItem(KEY);
     const list: DeckList[] = raw ? JSON.parse(raw) : [];
     return list.filter((d) => d && Array.isArray(d.cards)).map((d) => ({ ...d, cards: d.cards.filter((c) => { try { getCard(c); return true; } catch { return false; } }) }));
   } catch { return []; }
 }
 export function saveDecks(decks: DeckList[]) {
-  localStorage.setItem(KEY, JSON.stringify(decks.filter((d) => !d.preset)));
+  const next = JSON.stringify(decks.filter((d) => !d.preset));
+  if (next !== readItem(KEY)) writeItem(KEY, next);
 }
 export function newDeckId() { return `deck-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`; }

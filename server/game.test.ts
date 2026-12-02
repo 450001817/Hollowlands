@@ -107,6 +107,10 @@ describe('online games', () => {
     await a.act({ fn: 'finishBuild' });
     const duel = await a.wait<Extract<ServerMsg, { t: 'match' }>>((m) => m.t === 'match', 30000);
     expect(duel.title).toMatch(/champion duel/);
+    // The opponent shows their own Soul Mage, never a copy of yours.
+    const opp = a.game.view.players.find((p) => p.name === duel.opp.name)!;
+    expect(duel.opp.look).toEqual(opp.look);
+    expect(duel.you.look).toEqual(a.game.view.players[0].look);
     await a.send({ t: 'action', action: { kind: 'concede' } });
     a.ws.close(); b.ws.close();
   }, 90000);

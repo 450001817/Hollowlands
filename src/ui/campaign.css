@@ -402,3 +402,4 @@
 .lobby-member.empty { color: var(--muted); justify-content: center; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08); }
 .online-banner { position: sticky; top: 0; z-index: 40; padding: 8px 14px; text-align: center; background: rgba(20, 8, 30, 0.95); color: var(--gold); box-shadow: 0 2px 0 #000; }
 .online-banner.bad { color: #ff9a8a; }
+.campaign-head .btn.glow { border-color: var(--gold); box-shadow: 0 0 8px rgba(242, 201, 76, 0.35); }

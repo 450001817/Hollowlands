@@ -9,6 +9,8 @@ import { characterUrl, useCharacter } from './character';
 import { PackOpening } from './PackOpening';
 import { sfx } from './sound';
 import { connection, useOnline } from '../net/client';
+import { useAccount } from '../net/account';
+import { signedIn } from '../storage';
 import type { OnlineCampaign } from '../net/online-campaign';
 import { OnlineGameMenu, OnlineGameScreen } from './OnlineGame';
 /** Is this an online game (run by the server)? */
@@ -49,7 +51,12 @@ export function useRegionTheme(region: WorldRegion | undefined) {
 /** A game: online (run by the server) when one is under way or gathering, otherwise a solo game in this browser. */
 export function CampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) => void }) {
   const on = useOnline();
-  return on.campaign || on.lobby || connection.hasGame() ? <OnlineGameScreen onMatchChange={onMatchChange} /> : <LocalCampaignScreen onMatchChange={onMatchChange} />;
+  const me = useAccount();
+  if (on.campaign || on.lobby || connection.hasGame()) return <OnlineGameScreen onMatchChange={onMatchChange} />;
+  // Signed in, a solo game runs on the server too, so its prize cards are real: pick up the saved one, or start one.
+  if (me?.hasSolo) return <OnlineGameScreen onMatchChange={onMatchChange} resume />;
+  if (me) return <NewGame onStart={(n) => connection.soloGame(n)} />;
+  return <LocalCampaignScreen onMatchChange={onMatchChange} />;
 }
 
 function LocalCampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) => void }) {
@@ -100,10 +107,11 @@ export function CampaignBody({ c, fight, quit, onNew }: { c: Campaign; fight: Fi
         <span className="muted">{phaseHint(c)}</span>
         {c.timer && s.phase !== 'prep' && !c.human.recalled && <Countdown until={c.timer.until} label={c.timer.label} />}
         {s.phase !== 'draft' && s.phase !== 'build' && s.phase !== 'prep' && !c.human.recalled && s.phase !== 'reward' && s.phase !== 'over' && (
-          <>
-            <button className={`btn small ${c.deckReady(c.me) ? '' : 'danger'}`} onClick={() => setEditing('deck')}>Deck {c.human.build.length}/{DECK_SIZE}</button>
-            <button className="btn small" onClick={() => setEditing('skills')}>Character{c.human.skill ? ` · ${c.human.skill} empowerment${c.human.skill > 1 ? "s" : ""}` : ''}</button>
-          </>
+          <button className={`btn small ${c.deckReady(c.me) ? '' : 'danger'}`} onClick={() => setEditing('deck')}>Deck {c.human.build.length}/{DECK_SIZE}</button>
+        )}
+        {/* Empowerment can be spent any time after the draft, deck building included (conjured cards join the deck editor at once). */}
+        {s.phase !== 'draft' && s.phase !== 'reward' && s.phase !== 'over' && (
+          <button className={`btn small${c.human.skill ? ' glow' : ''}`} onClick={() => setEditing('skills')}>Character{c.human.skill ? ` · ${c.human.skill} empowerment${c.human.skill > 1 ? "s" : ""}` : ''}</button>
         )}
         {s.phase === 'over' ? <button className="btn small ghost" onClick={quit}>Close</button> : <AbandonButton onConfirm={quit} />}
       </div>
@@ -161,7 +169,7 @@ function NewGame({ onStart }: { onStart: (players: number) => void }) {
         <label className="field">Players
           <div className="seg">{[4, 5, 6, 7, 8].map((k) => <button key={k} className={k === n ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}</div>
         </label>
-        <p className="muted small">You and {n - 1} bots, in this browser.</p>
+        <p className="muted small">You and {n - 1} bots{signedIn() ? ', saved to your account' : ', in this browser'}.</p>
         <div className="setup-actions"><button className="btn primary" onClick={() => onStart(n)}>Begin the draft</button></div>
       </div>
       <OnlineGameMenu />
@@ -325,7 +333,7 @@ function DeckEditor({ c, onDone, doneLabel }: { c: Campaign; onDone: () => void;
   });
   const add = (id: string) => { if (p.build.length < DECK_SIZE && inDeck(id) < owned.get(id)!) c.setBuild(c.me, [...p.build, id]); };
   const remove = (id: string) => { const k = p.build.lastIndexOf(id); if (k >= 0) c.setBuild(c.me, p.build.filter((_, i) => i !== k)); };
-  const ready = p.build.length === DECK_SIZE;
+  const ready = c.deckReady(c.me);
   return (
     <div className="deck-editor">
       <div className="panel deck-owned">
@@ -351,7 +359,7 @@ function DeckEditor({ c, onDone, doneLabel }: { c: Campaign; onDone: () => void;
           <button className="btn small ghost" onClick={() => c.setBuild(c.me, autoBuild(p.deck))}>Suggest</button>
           <button className="btn small ghost" onClick={() => c.setBuild(c.me, [])}>Clear</button>
         </div>
-        <button className="btn primary" disabled={!ready} onClick={onDone}>{ready ? doneLabel : `Choose ${DECK_SIZE - p.build.length} more`}</button>
+        <button className="btn primary" disabled={!ready} onClick={onDone}>{ready ? doneLabel : `Choose ${Math.max(0, Math.min(DECK_SIZE, p.deck.length) - p.build.length)} more`}</button>
       </div>
     </div>
   );
@@ -692,7 +700,7 @@ function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter;
   const cost = c.costNow(c.me, e);
   const [wager, setWager] = useState(Math.max(1, Math.min(p.soul, cost)));
   const after = Math.max(0, cost - wager * WAGER_DISCOUNT);
-  const ready = c.deckReady(c.me);
+  const ready = c.canFight(c.me);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal creature-panel" onClick={(ev) => ev.stopPropagation()}>
@@ -710,7 +718,7 @@ function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter;
               </label>
               <div className="wager-math"><span>Win: <b className="gold">+1 empowerment</b>, keep your soul, bind for <b>{after}</b></span><span>Lose: {c.knows(p, 'warbinding') && !p.run?.warUsed ? 'nothing (War Binding)' : `−${wager} soul`}</span></div>
               <button className="btn danger" disabled={p.soul < 1 || !ready} onClick={() => onBattle(e, wager)}>Battle · {wager} soul</button>
-              {!ready && <span className="small bad">Your deck needs {DECK_SIZE} cards.</span>}
+              {!ready && <span className="small bad">Your deck is empty. Add cards with the Deck button.</span>}
             </div>
           )}
           <button className="btn ghost" onClick={onClose}>Leave</button>
@@ -941,7 +949,7 @@ function Duels({ c, fight }: { c: Campaign; fight: Fight }) {
         {!opp && <p className="muted">{finals ? 'The standoff goes on without you.' : 'No opponent this round: you rest while the others duel.'}</p>}
         {mine && online && <span className="muted">Your duel is about to begin…</span>}
         {mine && !online && <button className="btn primary" disabled={!c.deckReady(c.me)} onClick={() => play(mine)}>Begin the duel</button>}
-        {mine && !c.deckReady(c.me) && <span className="bad small">Your deck needs exactly {DECK_SIZE} cards. Use the Deck button above.</span>}
+        {mine && !c.deckReady(c.me) && <span className="bad small">Your deck needs {Math.min(DECK_SIZE, c.human.deck.length)} cards. Use the Deck button above.</span>}
         {!mine && done && !online && <button className="btn primary" onClick={() => (finals ? c.finishBracketRound() : c.finishDuels())}>Continue</button>}
         {!mine && done && online && <span className="muted">The next round begins…</span>}
         {!mine && !done && <span className="muted">The other duels are still being fought…</span>}

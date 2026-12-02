@@ -1,3 +1,4 @@
+import { readItem, writeItem } from '../storage';
 // The player's Soul Mage: a custom-made, withered sorcerer (see the character creator), kept in the browser.
 // Sprites are layered at runtime from the kit in public/chars (src/ui/character.ts).
 
@@ -61,11 +62,11 @@ export interface Profile { name: string; look: Look; loreSeen: boolean }
 const KEY = 'hollowlands.profile.v2';
 export function loadProfile(): Profile | null {
   try {
-    const p = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const p = JSON.parse(readItem(KEY) ?? 'null');
     return p && p.look ? p : null;
   } catch { return null; }
 }
 export function saveProfile(p: Profile) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage unavailable */ }
+  writeItem(KEY, JSON.stringify(p));
 }
 export const playerLook = () => loadProfile()?.look ?? DEFAULT_LOOK;

@@ -11,3 +11,13 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Google sign-in: the OAuth client id (the same one the Everglades game uses works; add this site's address
+      # to its Authorized JavaScript origins). sync: false means Render asks for the value instead of reading it here.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Accounts storage (Upstash Redis REST). Hollowlands keeps its records under "hl:", so the Everglades
+      # database can be shared.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

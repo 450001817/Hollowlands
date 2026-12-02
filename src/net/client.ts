@@ -4,9 +4,10 @@
 import { useEffect, useState } from 'react';
 import { Game } from '../game/engine';
 import type { Agent, GameState, PlayerId, Pos } from '../game/types';
-import type { Look } from '../campaign/profile';
+import { DEFAULT_LOOK, type Look, loadProfile } from '../campaign/profile';
 import type { ClientMsg, LobbyView, MatchView, ServerMsg } from './protocol';
 import { OnlineCampaign } from './online-campaign';
+import { currentAccount, setAccount } from '../storage';
 import type { Action } from './view';
 
 const NO_AGENT: Agent = { choose: () => new Promise(() => {}) };
@@ -90,6 +91,7 @@ export class Connection {
       // And back into a full game (kept across page reloads: a game lasts a while).
       const gk = localStorage.getItem(GAME_KEY);
       if (gk) ws.send(JSON.stringify({ t: 'rejoinGame', ...JSON.parse(gk) }));
+      for (const m of this.outbox.splice(0)) ws.send(JSON.stringify(m));
     };
     ws.onmessage = (e) => this.onMessage(JSON.parse(String(e.data)) as ServerMsg);
     ws.onclose = () => {
@@ -102,7 +104,18 @@ export class Connection {
     };
   }
   disconnect() { const ws = this.ws; this.ws = null; ws?.close(); this.set({ status: 'offline', queued: false, room: null }); }
-  send(m: ClientMsg) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  /** Messages sent while the connection is still opening go out as soon as it's open. */
+  private outbox: ClientMsg[] = [];
+  send(m: ClientMsg) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+    else if (this.ws?.readyState === WebSocket.CONNECTING) this.outbox.push(m);
+  }
+  /** Connect (as this browser's Soul Mage) if not connected already. */
+  ensureConnected() {
+    if (this.ws && this.ws.readyState <= 1) return;
+    const p = loadProfile();
+    this.connect(p?.name ?? 'Nameless', p?.look ?? DEFAULT_LOOK);
+  }
 
   private onMessage(m: ServerMsg) {
     switch (m.t) {
@@ -117,16 +130,25 @@ export class Connection {
         break;
       case 'lobby': this.set({ lobby: m.lobby, error: null }); break;
       case 'game': {
-        localStorage.setItem(GAME_KEY, JSON.stringify({ gameId: m.gameId, key: m.key }));
+        localStorage.setItem(GAME_KEY, JSON.stringify({ gameId: m.gameId, key: m.key, solo: !!m.solo }));
         let c = this.state.campaign;
         if (!c || c.gameId !== m.gameId) { c = new OnlineCampaign((a) => this.send({ t: 'gameAction', action: a }), m.gameId, m.view, m.me); this.set({ campaign: c, lobby: null }); }
+        c.solo = !!m.solo;
         c.applyView(m.view, m.me, m.timer, m.absent);
+        { const a = currentAccount(); if (m.solo && a && !a.hasSolo) setAccount({ ...a, hasSolo: true }); }
         break;
       }
-      case 'gameOver':
+      case 'gameOver': {
+        // No game to return to: if it was (or we were asking for) the saved solo game, there's no save after all.
+        let wasSolo = true;
+        try { const k = localStorage.getItem(GAME_KEY); if (k) wasSolo = !!JSON.parse(k).solo; } catch { /* none */ }
+        const a = currentAccount();
+        if (a?.hasSolo && wasSolo && !this.state.campaign?.online) setAccount({ ...a, hasSolo: false });
         localStorage.removeItem(GAME_KEY);
         this.set({ campaign: null, lobby: null });
         break;
+      }
+      case 'account': setAccount(m.me); break;
       case 'state': {
         let g = this.state.game;
         if (!g || this.state.ended) { g = new OnlineGame(this, m.s); this.set({ game: g, ended: null }); }
@@ -158,11 +180,26 @@ export class Connection {
   /** Leave the lobby, or leave a game for good (a bot takes your seat). Leaving a finished game just closes it. */
   leaveGame() {
     this.send({ t: 'leaveGame' });
+    // Leaving your solo game gives it up.
+    const a = currentAccount();
+    if (a?.hasSolo && this.state.campaign?.solo) setAccount({ ...a, hasSolo: false });
     localStorage.removeItem(GAME_KEY);
     this.set({ lobby: null, campaign: null });
   }
   /** Is there a game this browser can return to? */
   hasGame() { return !!localStorage.getItem(GAME_KEY); }
+  // ── solo games on the server (signed in) ──
+  soloGame(seats: number) { this.ensureConnected(); this.send({ t: 'soloGame', seats }); }
+  resumeSolo() { this.ensureConnected(); this.send({ t: 'resumeSolo' }); }
+  /** Give up the saved solo game. */
+  abandonSolo() {
+    this.ensureConnected();
+    this.send({ t: 'abandonSolo' });
+    try { if (JSON.parse(localStorage.getItem(GAME_KEY) ?? '{}').solo) localStorage.removeItem(GAME_KEY); } catch { /* none */ }
+    const a = currentAccount();
+    if (a) setAccount({ ...a, hasSolo: false });
+    this.set({ campaign: null });
+  }
 }
 
 export const connection = new Connection();

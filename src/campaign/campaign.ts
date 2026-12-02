@@ -6,6 +6,7 @@ import { Game } from '../game/engine';
 import type { CardDef, PlayerId } from '../game/types';
 import { buildDeck, marginalValue } from '../game/deckcraft';
 import { type Look, DEFAULT_LOOK, lookFor } from './profile';
+import { currentAccount, readItem, writeItem } from '../storage';
 import { Rng } from './rng';
 import { RARITY_WEIGHT, rarityOf } from '../game/power';
 import { BIND_DISCOUNT, OLD_SKILL_COSTS, SKILLS, WELL_BONUS, type SkillId, cannotLearn, conjureCost, getSkill } from './skills';
@@ -303,7 +304,13 @@ export class Campaign {
     this.emit();
     return true;
   }
-  deckReady(seat: number) { return this.player(seat).build.length === DECK_SIZE; }
+  /**
+   * A full deck: 20 cards, or every card they own if a lost wager has left them with fewer than 20.
+   * (Champion duels need it; wild battles only need `canFight`.)
+   */
+  deckReady(seat: number) { const p = this.player(seat); return p.build.length > 0 && p.build.length === Math.min(DECK_SIZE, p.deck.length); }
+  /** Wild hollows can be fought with any deck that isn't empty: a card lost mid-run never locks a player out. */
+  canFight(seat: number) { return this.player(seat).build.length > 0; }
   /** The deck a player fights with. Bots rebuild theirs automatically from what they own. */
   deckFor(seat: number): string[] {
     const p = this.player(seat);
@@ -973,6 +980,12 @@ export class Campaign {
 
 export const regionName = (r: WorldRegion) => ({ Bloodflats: 'The Bloodflats', DarkForest: 'The Dark Forest', Peaks: 'The Frozen Peaks', Vast: 'The Vast' })[r];
 const tick = () => new Promise((r) => setTimeout(r, 0));
+/**
+ * On the server, a simulated match gives way to everything else between turns, so one game's bots never freeze the
+ * live battles and moves of every other game. (In a browser it carries straight on, as it always has.)
+ */
+const nodeImmediate = (globalThis as { setImmediate?: (f: () => void) => void }).setImmediate;
+const yieldTurn: () => Promise<void> = nodeImmediate ? () => new Promise((r) => nodeImmediate(() => r())) : () => Promise.resolve();
 const countOf = (ids: string[]) => { const m = new Map<string, number>(); for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1); return m; };
 /** A bot's deck: its strongest cards, keeping a few spells in the mix. */
 export function autoBuild(owned: string[]): string[] {
@@ -984,7 +997,10 @@ export async function simulateMatch(a: string[], b: string[], seed: number, recy
   const g = Game.create({ decks: [a, b], names: ['A', 'B'], seed, first: (seed & 1) as PlayerId, recycle }, [new BotAgent(), new BotAgent()]);
   await g.startAction();
   let guard = 0;
-  while (g.s.winner === null && guard++ < 220) await runBotTurn(g, g.s.active, 0, 1); // one-ply search: fast enough for background games
+  while (g.s.winner === null && guard++ < 220) {
+    await runBotTurn(g, g.s.active, 0, 1); // one-ply search: fast enough for background games
+    await yieldTurn();
+  }
   return g.s.winner ?? 'draw';
 }
 
@@ -992,11 +1008,15 @@ export async function simulateMatch(a: string[], b: string[], seed: number, recy
 // v2: the collection was wiped (v1 held cards nobody earned); only prize-pack cards count from here on.
 const COLLECTION_KEY = 'hollowlands.collection.v2';
 try { localStorage.removeItem('hollowlands.collection.v1'); } catch { /* no storage (tests) */ }
+/** The cards you own: your account's (signed in), or this browser's. */
 export function loadCollection(): Record<string, number> {
+  const a = currentAccount();
+  if (a) return { ...a.collection };
   try { return JSON.parse(localStorage.getItem(COLLECTION_KEY) ?? '{}'); } catch { return {}; }
 }
+/** A card joins this browser's collection. (An account's collection only ever grows on the server.) */
 export function addToCollection(cardId: string) {
-  if (typeof localStorage === 'undefined') return;
+  if (typeof localStorage === 'undefined' || currentAccount()) return;
   const c = loadCollection();
   c[cardId] = (c[cardId] ?? 0) + 1;
   localStorage.setItem(COLLECTION_KEY, JSON.stringify(c));
@@ -1017,19 +1037,19 @@ const CAREER_KEY = 'hollowlands.career.v1';
 export interface Career { games: number; crowns: number; bestPoints: number; duels: { won: number; lost: number; drawn: number } }
 const NEW_CAREER = (): Career => ({ games: 0, crowns: 0, bestPoints: 0, duels: { won: 0, lost: 0, drawn: 0 } });
 export function loadCareer(): Career {
-  try { const c = { ...NEW_CAREER(), ...JSON.parse(localStorage.getItem(CAREER_KEY) ?? '{}') }; c.duels = { ...NEW_CAREER().duels, ...c.duels }; return c; } catch { return NEW_CAREER(); }
+  try { const c = { ...NEW_CAREER(), ...JSON.parse(readItem(CAREER_KEY) ?? '{}') }; c.duels = { ...NEW_CAREER().duels, ...c.duels }; return c; } catch { return NEW_CAREER(); }
 }
 /** A finished duel from Duel matchmaking. */
 export function recordDuel(result: 'won' | 'lost' | 'drawn') {
   if (typeof localStorage === 'undefined') return;
   const c = loadCareer();
   c.duels[result]++;
-  localStorage.setItem(CAREER_KEY, JSON.stringify(c));
+  writeItem(CAREER_KEY, JSON.stringify(c));
 }
 /** A finished game: was the human crowned, and how many champion points they ended with. */
 export function recordCareer(crowned: boolean, points: number) {
   if (typeof localStorage === 'undefined') return;
   const c = loadCareer();
   c.games++; if (crowned) c.crowns++; c.bestPoints = Math.max(c.bestPoints, points);
-  localStorage.setItem(CAREER_KEY, JSON.stringify(c));
+  writeItem(CAREER_KEY, JSON.stringify(c));
 }

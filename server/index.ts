@@ -15,8 +15,12 @@ import { DEFAULT_LOOK } from '../src/campaign/profile';
 import { ROOM_CODE_LETTERS, type ClientMsg } from '../src/net/protocol';
 import { type Client, log, send } from './common';
 import { NetMatch, matches, validAnswer, RECONNECT_SECONDS } from './match';
-import { GameLobby, MAX_SEATS, MIN_SEATS, games, lobbies, newLobbyCode, timing } from './game-host';
+import { GameHost, GameLobby, MAX_SEATS, MIN_SEATS, games, lobbies, newLobbyCode, soloGames, timing } from './game-host';
+import { canPlayDeck, flushAccounts, loadAccounts, loadSolo, meView, saveSolo } from './accounts';
+import { accountOf, handleApi } from './http-api';
 
+// On your own computer, settings can live in a private .env file (on Render, set them under Environment).
+try { if (fs.existsSync('.env')) process.loadEnvFile('.env'); } catch (e) { console.error('Could not read .env:', (e as Error).message); }
 const PORT = Number(process.env.PORT ?? 8787);
 const DIST = path.resolve(process.env.DIST_DIR ?? 'dist');
 
@@ -26,6 +30,10 @@ const rooms = new Map<string, Client>();
 const newCode = () => { for (;;) { const c = Array.from({ length: 5 }, () => ROOM_CODE_LETTERS[crypto.randomInt(ROOM_CODE_LETTERS.length)]).join(''); if (!rooms.has(c) && !lobbies.has(c)) return c; } };
 function deckOk(c: Client, deck: unknown): deck is string[] {
   const errs = Array.isArray(deck) && deck.every((x) => typeof x === 'string') ? validateDeck(deck) : ['That deck is not readable.'];
+  // Online, a deck must be one of the ready-made decks or made from cards the player's account owns.
+  if (!errs.length && !canPlayDeck(c.account, deck as string[])) {
+    errs.push(c.account ? 'your account does not own every card in it.' : 'sign in to play your own decks online (without an account, only the ready-made decks).');
+  }
   if (errs.length) send(c, { t: 'error', msg: `That deck can't be used online: ${errs[0]}` });
   return !errs.length;
 }
@@ -121,18 +129,52 @@ function onMessage(c: Client, m: ClientMsg) {
     case 'rejoinGame': {
       const g = games.get(String(m.gameId));
       const seat = g ? g.keys.indexOf(String(m.key)) : -1;
-      if (!g || seat < 0) { send(c, { t: 'gameOver' }); return; }
-      g.rejoin(seat, c);
+      if (g && seat >= 0) { g.rejoin(seat, c); return; }
+      // A solo game that was put away while its player was gone picks up again from its save.
+      if (m.solo && c.account && resumeSolo(c)) return;
+      send(c, { t: 'gameOver' });
+      return;
+    }
+    // ── solo games (signed in) ──
+    case 'soloGame': {
+      if (busy(c)) return;
+      if (!c.account) { send(c, { t: 'error', msg: 'Sign in to play a game on your account.' }); return; }
+      leaveAll(c);
+      soloGames.get(c.account.id)?.leave(0); // a new game replaces the old one
+      const seats = Math.min(MAX_SEATS, Math.max(4, Math.floor(Number(m.seats) || 6)));
+      new GameHost([c], seats, { solo: true });
+      return;
+    }
+    case 'resumeSolo': if (!busy(c) && c.account && !resumeSolo(c)) send(c, { t: 'gameOver' }); return;
+    case 'abandonSolo': {
+      if (!c.account) return;
+      const g = soloGames.get(c.account.id);
+      if (g) g.leave(0); else saveSolo(c.account, null);
+      if (c.game === g) { c.game = undefined; c.gameSeat = undefined; }
+      send(c, { t: 'account', me: meView(c.account) });
       return;
     }
   }
 }
 function leaveAll(c: Client) { leaveDuelLobby(c); if (c.lobby) c.lobby.remove(c); }
+/** Back into this account's solo game: the running one, or its save. */
+function resumeSolo(c: Client): boolean {
+  const a = c.account!;
+  const running = soloGames.get(a.id);
+  if (running) { running.rejoin(0, c); return true; }
+  const saved = loadSolo(a);
+  if (!saved) return false;
+  try { new GameHost([c], 0, { solo: true, state: JSON.parse(saved) }); return true; } catch (e) { log('could not resume a solo game', e); saveSolo(a, null); return false; }
+}
 
 // ───── HTTP (the built game) and the WebSocket endpoint ─────
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
+  if (req.url?.startsWith('/api/') || req.url?.startsWith('/auth/')) {
+    handleApi(req, res).then((done) => { if (!done) { res.writeHead(404); res.end(); } }).catch((e) => { log('api failed', e); if (!res.headersSent) res.writeHead(500); res.end(); });
+    return;
+  }
   const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
   let file = path.join(DIST, url);
   if (!file.startsWith(DIST)) { res.writeHead(403); res.end(); return; }
@@ -142,8 +184,8 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
-wss.on('connection', (ws) => {
-  const c: Client = { ws, name: 'Nameless', look: DEFAULT_LOOK };
+wss.on('connection', (ws, req) => {
+  const c: Client = { ws, name: 'Nameless', look: DEFAULT_LOOK, account: accountOf(req) };
   ws.on('message', (data) => {
     let m: ClientMsg;
     try { m = JSON.parse(String(data)); } catch { return; }
@@ -163,5 +205,17 @@ process.on('uncaughtException', (e) => log('uncaught exception', e));
 
 // Failing to start (the port is taken, say) must stop the process loudly, not leave a server that does nothing.
 server.on('error', (e) => { console.error('Server failed to start:', e.message); process.exit(1); });
-if (process.env.NO_LISTEN !== '1') server.listen(PORT, () => log(`Hollowlands server on :${PORT}`));
+// Accounts are loaded before anyone is let in. If storage can't be reached, the server refuses to start rather than
+// run with empty accounts and overwrite everyone's cards.
+if (process.env.NO_LISTEN !== '1') {
+  loadAccounts().then(() => server.listen(PORT, () => log(`Hollowlands server on :${PORT}`)), (e) => { console.error('Could not load accounts:', e.message); process.exit(1); });
+}
+// On shutdown (a redeploy), solo games are saved and every account change is stored first.
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(sig, () => {
+    for (const g of soloGames.values()) g.keepSolo(true);
+    flushAccounts().finally(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  });
+}
 export { server, matches, validAnswer, games, timing, RECONNECT_SECONDS };

@@ -84,4 +84,21 @@ describe('a game with several real players', () => {
     c.openPrize('Vast', 1); c.openPrize('Vast', 1); c.finishPrizes(1);
     expect(c.s.phase).toBe('over');
   });
+  it('lets a player who has lost cards below 20 still fight, and counts every card they own as a full deck', () => {
+    const c = three();
+    while (c.s.phase === 'draft') for (const seat of [0, 1, 2]) c.draftPick(0, seat);
+    const p = c.player(0);
+    c.setBuild(0, autoBuild(p.deck));
+    expect(c.deckReady(0)).toBe(true);
+    // A wager lost mid-run takes a card from the deck: 19 cards can still fight a wild hollow.
+    c.setBuild(0, p.build.slice(1));
+    expect(c.deckReady(0)).toBe(false);
+    expect(c.canFight(0)).toBe(true);
+    // With fewer than 20 cards owned, all of them is a full deck.
+    p.deck = p.deck.slice(0, 15);
+    c.setBuild(0, [...p.deck]);
+    expect(c.deckReady(0)).toBe(true);
+    c.setBuild(0, []);
+    expect(c.canFight(0)).toBe(false);
+  });
 });

@@ -18,10 +18,13 @@ function useOnlineCampaign(c: OnlineCampaign | null) {
 }
 
 /** An online game: the lobby while players gather, then the game (and its battles) as the server runs it. */
-export function OnlineGameScreen({ onMatchChange }: { onMatchChange: (b: boolean) => void }) {
+export function OnlineGameScreen({ onMatchChange, resume }: { onMatchChange: (b: boolean) => void; resume?: boolean }) {
   const on = useOnline();
   const c = on.campaign;
-  useOnlineCampaign(c);
+  // Your saved solo game (signed in): ask the server to pick it up.
+  useEffect(() => { if (resume && !connection.hasGame()) connection.resumeSolo(); }, [resume]);
+  // During a battle the game screen is hidden, so other players' moves needn't redraw the battle.
+  useOnlineCampaign(on.game ? null : c);
   useEffect(() => { if (on.status === 'offline') connect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const inMatch = !!on.game;
   useEffect(() => { onMatchChange(inMatch); }, [inMatch]); // eslint-disable-line react-hooks/exhaustive-deps

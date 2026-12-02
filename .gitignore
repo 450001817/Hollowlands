@@ -5,4 +5,7 @@ dist-server
 scripts/out
 # Private settings (Render: set these under Environment instead).
 .env
+# Accounts saved locally when Upstash isn't set up.
+data
 *.local
+*.tsbuildinfo

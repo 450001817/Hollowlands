@@ -4,6 +4,7 @@ import type { ServerMsg } from '../src/net/protocol';
 import type { NetMatch } from './match';
 import type { GameHost, GameLobby } from './game-host';
 import type { PlayerId } from '../src/game/types';
+import type { Account } from './accounts';
 
 /** One connected browser. */
 export interface Client {
@@ -20,6 +21,8 @@ export interface Client {
   lobby?: GameLobby;
   game?: GameHost;
   gameSeat?: number;
+  /** The signed-in account (from the session cookie the connection was opened with). */
+  account?: Account | null;
 }
 
 export const send = (c: Client | null | undefined, m: ServerMsg) => { if (c && c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(m)); };

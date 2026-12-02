@@ -5,6 +5,7 @@ import { Campaign, type CampaignState, type EngageOpts, type OpenedPack, type Pa
 import type { WorldRegion, Exit } from '../campaign/world';
 import type { SkillId } from '../campaign/skills';
 import type { GameAction } from './campaign-view';
+import { signedIn } from '../storage';
 
 const PRIZES_KEY = 'hollowlands.online.prizes';
 
@@ -12,6 +13,8 @@ export class OnlineCampaign extends Campaign {
   readonly online = true;
   /** A bot has taken this player's seat (they timed out three times). */
   absent = false;
+  /** This is the player's own solo game (on their account). */
+  solo = false;
   constructor(private sendAction: (a: GameAction) => void, public gameId: string, view: CampaignState, me: number) {
     super(view);
     this.me = me;
@@ -31,6 +34,7 @@ export class OnlineCampaign extends Campaign {
    * browser; the server decides what's in each pack.)
    */
   private keepPrizes() {
+    if (signedIn()) return; // signed in, the server adds them to the account
     const opened = this.human.prizes?.opened ?? [];
     let seen: Record<string, number> = {};
     try { seen = JSON.parse(localStorage.getItem(PRIZES_KEY) ?? '{}'); } catch { /* fresh */ }

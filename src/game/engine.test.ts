@@ -371,6 +371,22 @@ describe('Undead Skeleton revive inside a Horde', () => {
   }
   const make = () => Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('Drake')], names: ['A', 'B'], seed: 12, first: 0 }, [new Reviver(), new HeuristicAgent()]);
 
+  it('Vampire Deathlord never rises off its own death, only when another hollow dies', async () => {
+    const g = make();
+    await g.startAction();
+    // A tie: the Deathlord and a 5-Power enemy die together. Its Bloodlust must not answer that.
+    const lord = await (async () => { await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'VampireDeathlord' }, { r: 1, c: 1 }); }); return g.unitAt({ r: 1, c: 1 })!; })();
+    await g.run(async () => { await g.summonCard(1, { iid: g.newIid(), cardId: 'Bludwurm' }, { r: 0, c: 1 }); });
+    expect(g.power(lord)).toBe(g.power(g.unitAt({ r: 0, c: 1 })!));
+    await g.moveAction(0, lord.uid, { r: 0, c: 1 });
+    expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'VampireDeathlord')).toBe(false);
+    expect(g.pl(0).purgatory.some((i) => i.cardId === 'VampireDeathlord')).toBe(true);
+    // Later, another enemy hollow dies: now the Deathlord may rise from Purgatory.
+    await g.run(async () => { await g.summonCard(1, { iid: g.newIid(), cardId: 'Drake' }, { r: 0, c: 2 }); });
+    await g.run(() => g.kill(g.unitAt({ r: 0, c: 2 })!));
+    expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'VampireDeathlord')).toBe(true);
+  });
+
   it('every Skeleton in a dying Horde may rise, and they can stack into a new Horde', async () => {
     const g = make();
     await g.startAction();

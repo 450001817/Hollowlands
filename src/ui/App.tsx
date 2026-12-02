@@ -11,6 +11,8 @@ import { loadKit } from './character';
 import { SoundToggle } from './SoundToggle';
 import { sfx } from './sound';
 import { useMusic } from './music';
+import { useAccount } from '../net/account';
+import { connection } from '../net/client';
 
 /** Where the player is: the front (landing → lore/creator → main menu) or one of the game screens. */
 type Screen = 'front' | 'game' | 'collection' | 'duel';
@@ -23,6 +25,7 @@ export function App() {
   /** The next screen flashes in out of the orb's light only straight after the landing; later returns just fade in. */
   const [fromOrb, setFromOrb] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
+  const me = useAccount();
   const [collectionTab, setCollectionTab] = useState<'decks' | 'pool'>('decks');
   const [userDecks, setUserDecks] = useState<DeckList[]>(() => loadDecks());
   const [inMatch, setInMatch] = useState(false);
@@ -65,9 +68,9 @@ export function App() {
           <div className={`front-layer ${fromOrb ? 'orb-flash-in' : 'fade-in'}`}>
             <MainMenu
               profile={profile}
-              hasSave={!!loadCampaign()}
+              hasSave={me ? me.hasSolo : !!loadCampaign()}
               onContinue={() => setScreen('game')}
-              onNewGame={() => { saveCampaign(null); setGameKey((k) => k + 1); setScreen('game'); }}
+              onNewGame={() => { if (me) { if (me.hasSolo) connection.abandonSolo(); } else saveCampaign(null); setGameKey((k) => k + 1); setScreen('game'); }}
               onCollection={() => setScreen('collection')}
               onDuel={() => setScreen('duel')}
               onEditCharacter={() => setStage('edit')}

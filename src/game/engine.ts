@@ -597,6 +597,8 @@ export class Game {
     u.attachments.push({ iid: inst.iid, cardId: inst.cardId, owner, kind, expiresTurn });
   }
 
+  /** Cards dying at the same moment (both sides of a tied battle), which can't trigger each other's Bloodlust. */
+  private dyingTogether: Set<number> | null = null;
   /** Kill a unit. In battle the whole Horde dies; otherwise only the top card. */
   async kill(u: Unit, opts: { battle?: boolean; drown?: boolean } = {}) {
     if (!this.alive(u)) return;
@@ -661,7 +663,8 @@ export class Game {
     const o = other(p);
     for (const src of this.activeUnits()) if (src.owner === o) await this.topDef(src).onBloodlust?.(this, src);
     for (const i of [...this.pl(o).purgatory]) {
-      if (!i.faceDown && this.def(i).purgatoryBloodlust && this.pl(o).purgatory.includes(i) && this.summonSpaces(o, i).length) {
+      // Bloodlust answers other hollows' deaths: never the card's own (a Deathlord that died in the same battle).
+      if (!i.faceDown && this.def(i).purgatoryBloodlust && !this.dyingTogether?.has(i.iid) && this.pl(o).purgatory.includes(i) && this.summonSpaces(o, i).length) {
         if (await this.choose(o, { kind: 'yesno', text: `Bloodlust: summon ${this.def(i).name} from your Purgatory?` })) {
           this.flash(this.def(i).name, 'Bloodlust — summoned from Purgatory');
           await this.effectSummon(o, i, this.pl(o).purgatory);
@@ -810,11 +813,15 @@ export class Game {
     const pa = this.power(a), pd = this.power(d);
     this.log(`${this.topDef(a).name} (${pa}) vs ${this.topDef(d).name} (${pd}).`);
     const losers = pa < pd ? [a] : pd < pa ? [d] : [a, d];
-    for (const l of losers) {
-      const winner = l === a ? d : a;
-      const drown = b.drownIfKilled.includes(l.uid) || (this.alive(winner) && this.active(winner) && !!this.topDef(winner).drownsVictims);
-      await this.kill(l, { battle: true, drown });
-    }
+    // Both sides of a tie die together: neither one's death is "another hollow dying" for the other.
+    this.dyingTogether = new Set(losers.flatMap((l) => l.stack.map((i) => i.iid)));
+    try {
+      for (const l of losers) {
+        const winner = l === a ? d : a;
+        const drown = b.drownIfKilled.includes(l.uid) || (this.alive(winner) && this.active(winner) && !!this.topDef(winner).drownsVictims);
+        await this.kill(l, { battle: true, drown });
+      }
+    } finally { this.dyingTogether = null; }
     const aliveA = this.alive(a), aliveD = this.alive(d);
     if (aliveA && !aliveD && !this.unitAt(b.at)) a.pos = { ...b.at };
     await this.afterBattle(aliveA ? a : undefined, aliveD ? d : undefined, aliveA && !aliveD, aliveD && !aliveA);

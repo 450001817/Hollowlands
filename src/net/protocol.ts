@@ -31,7 +31,18 @@ export type ClientMsg =
   | { t: 'startGame' }
   | { t: 'leaveGame' }
   | { t: 'gameAction'; action: GameAction }
-  | { t: 'rejoinGame'; gameId: string; key: string };
+  /** Back into a game after a reload. `solo`: it was your solo game (if it has been put away, it's picked up again). */
+  | { t: 'rejoinGame'; gameId: string; key: string; solo?: boolean }
+  // ── Solo games (signed in): run on the server like any game, so their prizes are real ──
+  /** A new solo game: you and bots, this many seats in all. */
+  | { t: 'soloGame'; seats: number }
+  /** Back to your saved solo game. */
+  | { t: 'resumeSolo' }
+  /** Give up your saved solo game. */
+  | { t: 'abandonSolo' };
+
+/** What the browser knows of its own account. */
+export interface AccountView { id: string; data: Record<string, string>; collection: Record<string, number>; hasSolo: boolean }
 
 /** A game being gathered: who has joined so far. */
 export interface LobbyView { code: string; seats: number; members: { name: string; look: Look; host: boolean }[]; youHost: boolean; quick: boolean }
@@ -66,9 +77,11 @@ export type ServerMsg =
   | { t: 'ended'; winner: PlayerId | 'draw' | null; reason: string }
   | { t: 'lobby'; lobby: LobbyView | null }
   /** A full game: this player's view of it, their seat, and the key to rejoin it later. */
-  | { t: 'game'; gameId: string; key: string; me: number; view: CampaignState;
+  | { t: 'game'; gameId: string; key: string; me: number; view: CampaignState; solo?: boolean;
       /** The clock running on this player now (seconds left), and whether a bot has taken their seat. */
       timer: { label: string; left: number } | null; absent: boolean }
-  | { t: 'gameOver' };
+  | { t: 'gameOver' }
+  /** The signed-in account changed on the server (prize cards, career): the browser's copy. */
+  | { t: 'account'; me: AccountView };
 
 export const ROOM_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I

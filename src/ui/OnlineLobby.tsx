@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { type DeckList, validateDeck } from '../game/decks';
+import { type DeckList, countCards, validateDeck } from '../game/decks';
+import { useAccount } from '../net/account';
 import { DEFAULT_LOOK, loadProfile } from '../campaign/profile';
 import { recordDuel } from '../campaign/campaign';
 import { connection, useOnline } from '../net/client';
@@ -12,7 +13,11 @@ import { Match } from './Match';
  */
 export function OnlineLobby({ decks, onMatchChange }: { decks: DeckList[]; onMatchChange: (b: boolean) => void }) {
   const on = useOnline();
-  const legal = decks.filter((d) => validateDeck(d.cards).length === 0);
+  // Online, a deck must be a ready-made one or built from cards your account owns (the server checks this too).
+  const me = useAccount();
+  const owned = me?.collection ?? {};
+  const playable = (d: DeckList) => d.preset || (!!me && Object.entries(countCards(d.cards)).every(([id, n]) => (owned[id] ?? 0) >= n));
+  const legal = decks.filter((d) => validateDeck(d.cards).length === 0 && playable(d));
   const [mine, setMine] = useState(legal[0]?.id ?? '');
   const [code, setCode] = useState('');
   const profile = loadProfile();
@@ -47,6 +52,7 @@ export function OnlineLobby({ decks, onMatchChange }: { decks: DeckList[]; onMat
       </div>
       {on.error && <p className="bad">{on.error}</p>}
       {!legal.length && <p className="bad">You have no legal decks yet: build one first.</p>}
+      {!me && <p className="muted small">Without signing in, only the ready-made decks can be played online. Sign in from the main menu to play your own.</p>}
       <label className="field">Your deck
         <select value={mine} disabled={waiting} onChange={(e) => setMine(e.target.value)}>
           {legal.map((d) => <option key={d.id} value={d.id}>{d.name}{d.preset ? ' (starter)' : ''}</option>)}

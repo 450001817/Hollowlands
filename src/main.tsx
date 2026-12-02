@@ -4,8 +4,13 @@ import { App } from './ui/App';
 import './styles.css';
 import './themes.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+import { initAccount } from './net/account';
+
+// Signed in or not decides where the player's cards and decks are read from, so find out before the game draws.
+void initAccount().then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

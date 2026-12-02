@@ -18,12 +18,16 @@ function otherPlayer(p: CPlayer): CPlayer {
   return { ...p, deck: hideAll(p.deck), build: hideAll(p.build), run: otherRun(p.run), skills: [], soul: 0 };
 }
 
-/** The game as one seat may see it. */
-export function campaignViewFor(s: CampaignState, seat: number): CampaignState {
+/** How much of the game's log a player is sent (the latest lines). */
+const LOG_LINES = 120;
+
+/** The game as one seat may see it. `copy`: false shares unchanged parts with the game, for a view that is only encoded. */
+export function campaignViewFor(s: CampaignState, seat: number, copy = true): CampaignState {
   const v: CampaignState = {
     ...s,
     seed: 0,
     rng: 0,
+    log: s.log.length > LOG_LINES ? s.log.slice(-LOG_LINES) : s.log,
     players: s.players.map((p) => (p.seat === seat ? p : otherPlayer(p))),
     draft: s.draft && {
       ...s.draft,
@@ -34,7 +38,7 @@ export function campaignViewFor(s: CampaignState, seat: number): CampaignState {
     },
     prizes: s.players[seat]?.prizes,
   };
-  return structuredClone(v);
+  return copy ? structuredClone(v) : v;
 }
 
 /** Everything a player can ask the game to do (always for their own seat; the server checks each one). */

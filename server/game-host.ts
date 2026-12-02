@@ -9,7 +9,10 @@
 // - Deck building after the draft and before each champion match has a 5-minute limit. Players home early from a run
 //   build with no limit; the 5 minutes start when the last player is home.
 import crypto from 'node:crypto';
-import { Campaign, autoBuild, type Duel, PACK_SETS } from '../src/campaign/campaign';
+import { WebSocket } from 'ws';
+import { Campaign, type CampaignState, type Career, autoBuild, type Duel, PACK_SETS } from '../src/campaign/campaign';
+import { type Account, grantCards, meView, saveSolo, setData } from './accounts';
+import { lookFor } from '../src/campaign/profile';
 import { creatureDeck } from '../src/campaign/regions';
 import { WORLD, WORLD_REGIONS, type Exit } from '../src/campaign/world';
 import { Rng } from '../src/campaign/rng';
@@ -30,6 +33,10 @@ export const timing = { action: ACTION_SECONDS * 1000, build: BUILD_SECONDS * 10
 // ───── lobbies: gathering players for a game ─────
 export const lobbies = new Map<string, GameLobby>();
 export const games = new Map<string, GameHost>();
+/** Each account's solo game while it's running (by account id). */
+export const soloGames = new Map<string, GameHost>();
+/** How long a solo game stays running with no one connected before it's saved and put away. */
+export const SOLO_IDLE_MS = 15 * 60_000;
 
 export class GameLobby {
   members: Client[] = [];
@@ -95,15 +102,39 @@ export class GameHost {
   private finishing = '';
   private rng = new Rng(crypto.randomInt(2 ** 31));
 
-  constructor(members: Client[], seatCount: number) {
-    // Names must tell players apart.
-    const names: string[] = [];
-    for (const m of members) { let n = m.name, k = 2; while (names.includes(n)) n = `${m.name} ${k++}`; names.push(n); }
-    this.c = Campaign.create({ players: Math.max(seatCount, members.length), humans: members.map((m, i) => ({ name: names[i], look: m.look })) });
-    // Prize cards are recorded by the server, never by a browser (until accounts exist, each player's browser keeps
-    // its own copy of what it was sent).
-    this.c.onPrize = () => {};
-    this.c.onFinished = () => {};
+  /** A solo game: one player and bots, with no clocks, saved to the player's account as it goes. */
+  readonly solo: boolean;
+  /** Each seat's account (a player who isn't signed in has none: their prizes stay in their own browser). */
+  accounts: (Account | null)[];
+  constructor(members: Client[], seatCount: number, opts: { solo?: boolean; state?: CampaignState } = {}) {
+    this.solo = !!opts.solo;
+    this.accounts = members.map((m) => m.account ?? null);
+    if (opts.state) {
+      this.c = new Campaign(opts.state);
+    } else {
+      // Names must tell players apart.
+      const names: string[] = [];
+      for (const m of members) { let n = m.name, k = 2; while (names.includes(n)) n = `${m.name} ${k++}`; names.push(n); }
+      this.c = Campaign.create({ players: Math.max(seatCount, members.length), humans: members.map((m, i) => ({ name: names[i], look: m.look })) });
+    }
+    // Prize cards are recorded by the server, never by a browser: they join the player's account.
+    this.c.onPrize = (seat, pack) => {
+      const a = this.accounts[seat];
+      if (!a) return;
+      pack.fresh = pack.cards.flatMap((id, k) => ((a.collection[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
+      grantCards(a, pack.cards);
+      send(this.seats[seat], { t: 'account', me: meView(a) });
+    };
+    this.c.onFinished = (seat) => {
+      const a = this.accounts[seat];
+      if (!a) return;
+      // The game goes on the player's career record.
+      let car: Career = { games: 0, crowns: 0, bestPoints: 0, duels: { won: 0, lost: 0, drawn: 0 } };
+      try { car = { ...car, ...JSON.parse(a.data['hollowlands.career.v1'] ?? '{}') }; } catch { /* a fresh record */ }
+      car.games++; if (this.c.s.champion === seat) car.crowns++; car.bestPoints = Math.max(car.bestPoints, this.c.player(seat).champ);
+      setData(a, 'hollowlands.career.v1', JSON.stringify(car));
+      send(this.seats[seat], { t: 'account', me: meView(a) });
+    };
     this.seats = members.map((m) => m);
     this.keys = members.map(() => crypto.randomBytes(16).toString('hex'));
     this.strikes = members.map(() => 0);
@@ -113,11 +144,41 @@ export class GameHost {
     this.c.subscribe(() => this.changed());
     games.set(this.id, this);
     this.ticker = setInterval(() => this.tick(), timing.tick);
-    log('game', this.id.slice(0, 8), `${members.length} players + ${this.c.s.players.length - members.length} bots`);
+    if (this.solo && this.accounts[0]) soloGames.set(this.accounts[0].id, this);
+    log(this.solo ? 'solo game' : 'game', this.id.slice(0, 8), `${members.length} players + ${this.c.s.players.length - members.length} bots`);
     this.changed();
   }
 
   get over() { return this.c.s.phase === 'over'; }
+
+  // ───── solo games: saved to the account as they go ─────
+  private soloSavedAt = 0;
+  private soloSavedPhase = '';
+  /** Save a solo game: at once when its phase changes, otherwise at most every 20 seconds. */
+  keepSolo(now = false) {
+    const a = this.accounts[0];
+    if (!a) return;
+    if (this.over) { saveSolo(a, null); return; }
+    if (this.ended) return;
+    const phase = `${this.c.s.round}:${this.c.s.phase}`;
+    if (!now && phase === this.soloSavedPhase && Date.now() - this.soloSavedAt < 20_000) {
+      if (!this.soloTimer) this.soloTimer = setTimeout(() => { this.soloTimer = null; this.keepSolo(true); }, 20_000);
+      return;
+    }
+    this.soloSavedAt = Date.now(); this.soloSavedPhase = phase;
+    saveSolo(a, JSON.stringify(this.c.s));
+  }
+  private soloTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Put a solo game away (it's saved, and picks up from there when its player comes back). */
+  putAway() {
+    this.keepSolo(true);
+    for (const cl of this.seats) if (cl && cl.game === this) { cl.game = undefined; cl.gameSeat = undefined; }
+    for (const m of [...this.battles.values(), ...this.duelMatches.values()]) m.finishQuietly();
+    this.end();
+    games.delete(this.id);
+    if (this.accounts[0] && soloGames.get(this.accounts[0].id) === this) soloGames.delete(this.accounts[0].id);
+  }
   isHumanSeat(seat: number) { return seat >= 0 && seat < this.seats.length; }
 
   /** Something changed: tell everyone, then do whatever the game needs next (bots, matches, clocks). */
@@ -128,19 +189,32 @@ export class GameHost {
       this.flushQueued = false;
       try { this.drive(); } catch (e) { log('game drive failed', e); }
       this.flush();
+      if (this.solo) this.keepSolo();
     });
   }
+  /**
+   * Send each player their view of the game, but only when it has changed for them: with 8 players, most moves
+   * change nothing another player can see. (A clock counts down in the browser, so it's only sent when it starts.)
+   */
   flush() {
     const now = Date.now();
     this.seats.forEach((cl, seat) => {
-      if (!cl) return;
+      if (!cl || cl.ws.readyState !== WebSocket.OPEN) return;
       const w = this.waits.get(seat);
       const prep = this.prepUntil && (this.c.s.phase === 'prep' || this.c.s.phase === 'build') && !this.c.player(seat).ready;
+      const view = JSON.stringify(campaignViewFor(this.c.s, seat, false));
+      const sig = `${w ? `w${w.until}` : prep ? `p${this.prepUntil}` : '-'}|${this.absent[seat]}|${view}`;
+      if (this.sent[seat] === sig) return;
+      this.sent[seat] = sig;
       const timer = w ? { label: w.label, left: Math.max(0, Math.ceil((w.until - now) / 1000)) }
         : prep ? { label: 'Deck building', left: Math.max(0, Math.ceil((this.prepUntil - now) / 1000)) } : null;
-      send(cl, { t: 'game', gameId: this.id, key: this.keys[seat], me: seat, view: campaignViewFor(this.c.s, seat), timer, absent: this.absent[seat] });
+      // The view is already JSON: splice it in rather than encode it twice.
+      const head = JSON.stringify({ t: 'game', gameId: this.id, key: this.keys[seat], me: seat, solo: this.solo, timer, absent: this.absent[seat] });
+      cl.ws.send(`${head.slice(0, -1)},"view":${view}}`);
     });
   }
+  /** What each seat was last sent (so an unchanged view isn't sent again). */
+  private sent: string[] = [];
 
   // ───── what each player may do ─────
   act(seat: number, a: GameAction) {
@@ -184,12 +258,12 @@ export class GameHost {
   /** Battle a wild hollow: the player against a bot playing the hollow's deck. */
   startBattle(seat: number, key: number, wager: number) {
     const c = this.c, p = c.player(seat);
-    if (this.battles.has(seat) || !p.run || p.recalled || !c.deckReady(seat)) return;
+    if (this.battles.has(seat) || !p.run || p.recalled || !c.canFight(seat)) return;
     const e = c.here(p).creatures.find((x) => x.key === key);
     const b = e && c.startBattle(seat, key, wager);
     if (!e || !b) return;
     const scene = WORLD[p.run.scene];
-    const m = this.newMatch([seat, 'bot'], [c.deckFor(seat), b.deck], [p.name, b.name], `Battle: ${getCard(e.cardId).name} · ${wager} soul wagered`, scene.region, `sprites/${e.cardId}.png`, (w) => {
+    const m = this.newMatch([seat, 'bot'], [seat, seat], [c.deckFor(seat), b.deck], [p.name, b.name], `Battle: ${getCard(e.cardId).name} · ${wager} soul wagered`, scene.region, `sprites/${e.cardId}.png`, (w) => {
       this.battles.delete(seat);
       c.endBattle(seat, key, wager, w === 'draw' || w === null ? 'draw' : w === 0);
       this.changed();
@@ -197,16 +271,21 @@ export class GameHost {
     this.battles.set(seat, m);
   }
 
-  private newMatch(sides: [number, number | 'bot'], decks: [string[], string[]], names: [string, string], title: string, theme: string | undefined, oppSprite: string | undefined, onEnd: (w: PlayerId | 'draw' | null) => void) {
+  /**
+   * A match inside the game. `sides` are the seats playing (or 'bot' for a seat no player sits in), and `lookSeats`
+   * whose Soul Mage each side shows: a bot opponent in a champion duel still shows that bot's own mage. Looks must be
+   * right here, because the match is announced to both players as soon as it's made.
+   */
+  private newMatch(sides: [number, number | 'bot'], lookSeats: [number, number], decks: [string[], string[]], names: [string, string], title: string, theme: string | undefined, oppSprite: string | undefined, onEnd: (w: PlayerId | 'draw' | null) => void) {
     const seatOf = (x: number | 'bot'): Client | 'bot' => (x === 'bot' || this.absent[x] ? 'bot' : this.seats[x] ?? 'bot');
-    const look = (x: number | 'bot') => (x === 'bot' ? this.c.player(0).look! : this.c.player(x).look!);
+    const look = (x: number) => this.c.player(x).look ?? lookFor(x);
     const m = new NetMatch({
-      seats: [seatOf(sides[0]), seatOf(sides[1])], decks, names, looks: [look(sides[0]), sides[1] === 'bot' ? look(sides[0]) : look(sides[1])],
+      seats: [seatOf(sides[0]), seatOf(sides[1])], decks, names, looks: [look(lookSeats[0]), look(lookSeats[1])],
       extras: [{ title, theme, oppSprite }, { title, theme }],
       // A dropped player's turns run on the 1-minute clock like anyone's; after 3 strikes a bot finishes for them.
       onAbandon: 'bot',
-      actionMs: timing.action,
-      onTimeout: (p) => this.strike(sides[p] as number),
+      actionMs: this.solo ? undefined : timing.action,
+      onTimeout: this.solo ? undefined : (p) => this.strike(sides[p] as number),
       onEnd,
     });
     // A disconnected player's seat in this match waits for them (and their clock keeps running).
@@ -239,7 +318,7 @@ export class GameHost {
     const c = this.c, s = c.s;
     // Deck building's 5 minutes: after the draft, and once the last player is home before a champion match.
     const pk = s.phase === 'build' ? `build` : s.phase === 'prep' ? `prep:${s.round}:${s.prepFor}:${s.bracket.length}:${s.finalists.length}` : '';
-    if (pk !== this.prepKey) { this.prepKey = pk; this.prepUntil = pk ? Date.now() + timing.build : 0; }
+    if (pk !== this.prepKey) { this.prepKey = pk; this.prepUntil = pk && !this.solo ? Date.now() + timing.build : 0; }
     // Players a bot has replaced are ready at once.
     if (s.phase === 'build' || s.phase === 'prep') for (const p of c.humans) if (this.absent[p.seat] && !p.ready) { if (!c.deckReady(p.seat)) p.build = autoBuild(p.deck); c.finishBuild(p.seat); }
     // The bots' runs, while the humans build.
@@ -257,17 +336,13 @@ export class GameHost {
       if (d.winner !== null || !d.human || d.b === null || this.duelMatches.has(d)) continue;
       const a = d.a, b = d.b;
       const human = (x: number) => c.player(x).human;
-      const m = this.newMatch([a, human(b) ? b : 'bot'], [c.deckFor(a), c.deckFor(b)], [c.player(a).name, c.player(b).name],
+      const m = this.newMatch([a, human(b) ? b : 'bot'], [a, b], [c.deckFor(a), c.deckFor(b)], [c.player(a).name, c.player(b).name],
         `${finals ? 'Standoff' : `Round ${c.s.round} champion duel`}: ${c.player(a).name} vs ${c.player(b).name}`, undefined, undefined, (w) => {
           this.duelMatches.delete(d);
           if (finals && (w === 'draw' || w === null)) { this.changed(); return; } // a standoff can't end in a draw: fight again
           c.recordHumanDuel(list, w === 'draw' || w === null ? 'draw' : w === 0 ? a : b, a);
           this.changed();
         });
-      if (!human(b)) {
-        // A human against a bot: the bot's side shows the bot's own Soul Mage.
-        m.o.looks[1] = c.player(b).look ?? m.o.looks[1];
-      }
       this.duelMatches.set(d, m);
     }
     // Everyone has fought: on to the next round (or the next standoff round).
@@ -282,6 +357,7 @@ export class GameHost {
   /** The decisions each player owes right now, each on a 1-minute clock (at once for a seat a bot has taken). */
   private updateWaits() {
     const c = this.c, s = c.s;
+    if (this.solo) { this.waits.clear(); return; } // a solo game waits for its player as long as they like
     for (let seat = 0; seat < this.seats.length; seat++) {
       const p = c.player(seat);
       let w: Omit<Wait, 'until'> | null = null;
@@ -324,13 +400,16 @@ export class GameHost {
       this.c.forceReady();
       this.changed();
     }
-    // Keep everyone's clocks fresh once a second while one is running.
-    if (this.waits.size || this.prepUntil) this.flush();
   }
 
   // ───── players coming and going ─────
   drop(seat: number) {
     this.seats[seat] = null;
+    if (this.solo) {
+      this.keepSolo(true);
+      if (this.idleTimer) clearTimeout(this.idleTimer);
+      this.idleTimer = setTimeout(() => { if (!this.seats[0]) this.putAway(); }, SOLO_IDLE_MS);
+    }
     // Their seat stays theirs: the clocks keep running, and three strikes hand it to a bot.
     for (const m of [this.battles.get(seat), ...this.duelMatches.values()]) {
       const k = m?.o.names.indexOf(this.c.player(seat).name) ?? -1;
@@ -339,6 +418,8 @@ export class GameHost {
   }
   rejoin(seat: number, cl: Client) {
     this.seats[seat] = cl; cl.game = this; cl.gameSeat = seat;
+    this.sent[seat] = ''; // a returning player needs the whole game again
+    if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
     for (const m of [this.battles.get(seat), ...this.duelMatches.values()]) {
       const k = m?.o.names.indexOf(this.c.player(seat).name) ?? -1;
       if (m && k >= 0 && !m.over) m.rejoin(k as PlayerId, cl);
@@ -349,6 +430,16 @@ export class GameHost {
   leave(seat: number) {
     const cl = this.seats[seat];
     if (cl) { cl.game = undefined; cl.gameSeat = undefined; }
+    if (this.solo) {
+      // Leaving a solo game gives it up.
+      if (this.accounts[0]) saveSolo(this.accounts[0], null);
+      this.seats[0] = null;
+      for (const m of [...this.battles.values(), ...this.duelMatches.values()]) m.finishQuietly();
+      this.end();
+      games.delete(this.id);
+      if (this.accounts[0] && soloGames.get(this.accounts[0].id) === this) soloGames.delete(this.accounts[0].id);
+      return;
+    }
     this.seats[seat] = null;
     this.strikes[seat] = STRIKES - 1;
     this.strike(seat);
@@ -358,6 +449,8 @@ export class GameHost {
     if (this.ended) return;
     this.ended = true;
     clearInterval(this.ticker);
+    if (this.soloTimer) clearTimeout(this.soloTimer);
+    if (this.idleTimer) clearTimeout(this.idleTimer);
     log('game over', this.id.slice(0, 8));
     setTimeout(() => games.delete(this.id), 30 * 60_000);
   }

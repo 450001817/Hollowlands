@@ -175,6 +175,20 @@ export class NetMatch {
     try { this.o.onEnd?.(w); } catch (e) { log('onEnd failed', e); }
   }
 
+  /** Stop this match without a result (its game is being put away or given up). */
+  finishQuietly() {
+    if (this.over) return;
+    this.over = true;
+    if (this.ticker) clearInterval(this.ticker);
+    for (const p of [0, 1] as PlayerId[]) {
+      const c = this.seats[p];
+      if (c && c.match === this) { send(c, { t: 'ended', winner: null, reason: 'closed' }); c.match = undefined; c.seat = undefined; }
+      if (this.away[p]) clearTimeout(this.away[p]!);
+    }
+    this.pending = [null, null];
+    matches.delete(this.id);
+  }
+
   act(p: PlayerId, raw: Action) {
     const g = this.g;
     if (this.over || this.bots[p]) return;
