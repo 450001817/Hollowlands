@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { Campaign, DRAFT_TOTAL, autoBuild } from './campaign';
+import { DEFAULT_LOOK } from './profile';
+
+const three = () => {
+  const c = Campaign.create({ players: 8, seed: 21, humans: ['Ana', 'Bo', 'Cy'].map((name) => ({ name, look: DEFAULT_LOOK })) });
+  c.onPrize = () => {}; c.onFinished = () => {}; // no browser storage in tests
+  return c;
+};
+
+describe('a game with several real players', () => {
+  it('seats the humans first and fills the rest with bots', () => {
+    const c = three();
+    expect(c.s.players.map((p) => p.human)).toEqual([true, true, true, false, false, false, false, false]);
+    expect(c.s.players.slice(0, 3).map((p) => p.name)).toEqual(['Ana', 'Bo', 'Cy']);
+  });
+
+  it('passes the draft packs only once every human has picked', () => {
+    const c = three();
+    const before = c.s.draft!.packs.map((p) => [...p]);
+    c.draftPick(0, 0);
+    c.draftPick(0, 1);
+    expect(c.s.draft!.picks[0]).toHaveLength(0); // still waiting on Cy
+    expect(c.s.draft!.packs[0]).toEqual(before[0]);
+    c.draftPick(2, 2);
+    expect(c.s.draft!.picks.every((p) => p.length === 1)).toBe(true);
+    expect(c.s.draft!.picks[2][0]).toBe(before[2][2]);
+    // A player can't pick out of turn, from a card that isn't there, or for someone else's (bot) seat.
+    c.draftPick(99, 0); c.draftPick(0, 5);
+    expect(c.s.draft!.chosen![0]).toBeNull();
+  });
+
+  it('starts the first run when every human is ready, and the duels when every soul is home', () => {
+    const c = three();
+    while (c.s.phase === 'draft') for (const seat of [0, 1, 2]) c.draftPick(0, seat);
+    expect(c.player(0).deck).toHaveLength(DRAFT_TOTAL);
+    for (const seat of [0, 1]) { c.setBuild(seat, autoBuild(c.player(seat).deck)); c.finishBuild(seat); }
+    expect(c.s.phase).toBe('build');
+    c.setBuild(2, autoBuild(c.player(2).deck)); c.finishBuild(2);
+    expect(c.s.phase).toBe('region');
+    for (const seat of [0, 1, 2]) c.chooseRegion(seat, 'Peaks');
+    for (const seat of [0, 1]) c.returnHome(seat);
+    expect(c.s.phase).toBe('explore'); // Cy is still out in the wilds
+    expect(c.player(0).recalled).toBe(true);
+    // Ana and Bo came home early: they can already build (and get ready) while Cy is out.
+    expect(c.canBuild(0)).toBe(true);
+    expect(c.canBuild(2)).toBe(false);
+    c.finishBuild(0);
+    expect(c.player(0).ready).toBe(true);
+    c.returnHome(2);
+    expect(c.s.phase).toBe('prep'); // home: deck building before the duels
+  });
+
+  it('starts the duels when everyone is ready and the bots are back, or when time runs out', async () => {
+    const c = three();
+    while (c.s.phase === 'draft') for (const seat of [0, 1, 2]) c.draftPick(0, seat);
+    for (const seat of [0, 1, 2]) { c.setBuild(seat, autoBuild(c.player(seat).deck)); c.finishBuild(seat); }
+    for (const seat of [0, 1, 2]) { c.chooseRegion(seat, 'Vast'); c.returnHome(seat); }
+    await c.runBots();
+    expect(c.s.phase).toBe('prep');
+    c.finishBuild(0);
+    c.forceReady(); // the 5 minutes are up: Bo and Cy play the decks they have
+    expect(c.s.phase).toBe('duels');
+  }, 60000);
+
+  it('finds each player their own duel, and gives every human their own prize packs', () => {
+    const c = three();
+    c.s.duels = c.pair(c.s.players.map((p) => p.seat), true);
+    for (const seat of [0, 1, 2]) {
+      const d = c.humanDuel(c.s.duels, seat)!;
+      expect(d.a === seat || d.b === seat).toBe(true);
+      expect(d.human).toBe(true);
+      expect(c.opponentOf(d, seat)).not.toBe(seat);
+    }
+    c.player(1).champ = 2;
+    c.crown(0);
+    expect(c.player(0).prizes!.left).toBe(3);
+    expect(c.player(1).prizes!.left).toBe(2);
+    expect(c.player(2).prizesDone).toBe(true); // no champion points: nothing to open
+    expect(c.s.phase).toBe('reward');
+    for (let k = 0; k < 3; k++) expect(c.openPrize('Peaks', 0)).not.toBeNull();
+    c.finishPrizes(0);
+    expect(c.s.phase).toBe('reward'); // Bo still has packs
+    c.openPrize('Vast', 1); c.openPrize('Vast', 1); c.finishPrizes(1);
+    expect(c.s.phase).toBe('over');
+  });
+});

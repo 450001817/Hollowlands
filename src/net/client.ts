@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { Game } from '../game/engine';
 import type { Agent, GameState, PlayerId, Pos } from '../game/types';
 import type { Look } from '../campaign/profile';
-import type { ClientMsg, MatchView, ServerMsg } from './protocol';
+import type { ClientMsg, LobbyView, MatchView, ServerMsg } from './protocol';
+import { OnlineCampaign } from './online-campaign';
 import type { Action } from './view';
 
 const NO_AGENT: Agent = { choose: () => new Promise(() => {}) };
@@ -53,7 +54,13 @@ export interface OnlineState {
   you: { name: string; look: Look } | null;
   opp: { name: string; look: Look } | null;
   ended: { winner: PlayerId | 'draw' | null; reason: string } | null;
+  /** A full game being gathered, and the game itself once it starts. */
+  lobby: LobbyView | null;
+  campaign: OnlineCampaign | null;
+  /** The current battle's title, region and the wild hollow's sprite (in a full game). */
+  matchInfo: { title?: string; theme?: string; oppSprite?: string } | null;
 }
+const GAME_KEY = 'hollowlands.online.game';
 const REJOIN_KEY = 'hollowlands.online.rejoin';
 
 /** The one connection to the game server (reconnects, and rejoins a running match after a dropped connection). */
@@ -62,7 +69,7 @@ export class Connection {
   private listeners = new Set<() => void>();
   private hello: { name: string; look: Look } | null = null;
   private retry = 0;
-  state: OnlineState = { status: 'offline', queued: false, room: null, error: null, game: null, you: null, opp: null, ended: null };
+  state: OnlineState = { status: 'offline', queued: false, room: null, error: null, game: null, you: null, opp: null, ended: null, lobby: null, campaign: null, matchInfo: null };
 
   subscribe(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
   private set(p: Partial<OnlineState>) { this.state = { ...this.state, ...p }; this.listeners.forEach((f) => f()); }
@@ -80,12 +87,15 @@ export class Connection {
       // Back into a match we dropped out of (the server holds our seat for a minute).
       const rj = sessionStorage.getItem(REJOIN_KEY);
       if (rj) ws.send(JSON.stringify({ t: 'rejoin', ...JSON.parse(rj) }));
+      // And back into a full game (kept across page reloads: a game lasts a while).
+      const gk = localStorage.getItem(GAME_KEY);
+      if (gk) ws.send(JSON.stringify({ t: 'rejoinGame', ...JSON.parse(gk) }));
     };
     ws.onmessage = (e) => this.onMessage(JSON.parse(String(e.data)) as ServerMsg);
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      const inMatch = !!this.state.game && !this.state.ended;
+      const inMatch = (!!this.state.game && !this.state.ended) || !!this.state.campaign;
       this.set({ status: 'offline', queued: false, room: null, error: inMatch ? 'Connection lost: reconnecting…' : this.state.error });
       // Keep trying while a match is on (our seat is held for a minute); otherwise wait to be asked.
       if (inMatch && this.hello && this.retry++ < 20) setTimeout(() => this.connect(this.hello!.name, this.hello!.look), 1500);
@@ -102,7 +112,20 @@ export class Connection {
       case 'error': this.set({ error: m.msg }); break;
       case 'match':
         sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ matchId: m.matchId, seatKey: m.seatKey }));
-        this.set({ queued: false, room: null, error: null, you: m.you, opp: m.opp, ended: null, game: this.state.game && !this.state.ended ? this.state.game : null });
+        this.set({ queued: false, room: null, error: null, you: m.you, opp: m.opp, ended: null, game: this.state.game && !this.state.ended ? this.state.game : null,
+          matchInfo: m.title || m.theme || m.oppSprite ? { title: m.title, theme: m.theme, oppSprite: m.oppSprite } : null });
+        break;
+      case 'lobby': this.set({ lobby: m.lobby, error: null }); break;
+      case 'game': {
+        localStorage.setItem(GAME_KEY, JSON.stringify({ gameId: m.gameId, key: m.key }));
+        let c = this.state.campaign;
+        if (!c || c.gameId !== m.gameId) { c = new OnlineCampaign((a) => this.send({ t: 'gameAction', action: a }), m.gameId, m.view, m.me); this.set({ campaign: c, lobby: null }); }
+        c.applyView(m.view, m.me, m.timer, m.absent);
+        break;
+      }
+      case 'gameOver':
+        localStorage.removeItem(GAME_KEY);
+        this.set({ campaign: null, lobby: null });
         break;
       case 'state': {
         let g = this.state.game;
@@ -121,12 +144,25 @@ export class Connection {
   hostRoom(deck: string[]) { this.send({ t: 'createRoom', deck }); }
   joinRoom(code: string, deck: string[]) { this.send({ t: 'joinRoom', code, deck }); }
   cancel() { this.send({ t: this.state.room ? 'cancelRoom' : 'cancelQueue' }); this.set({ queued: false, room: null }); }
-  /** Back to the lobby after a match. */
+  /** Back to the lobby (or the game) after a match. */
   leaveMatch() {
     if (this.state.game && !this.state.ended) this.send({ t: 'leave' });
     sessionStorage.removeItem(REJOIN_KEY);
-    this.set({ game: null, ended: null, opp: null });
+    this.set({ game: null, ended: null, opp: null, matchInfo: null });
   }
+  // ── full games ──
+  hostGame(seats: number) { this.send({ t: 'hostGame', seats }); }
+  joinGame(code: string) { this.send({ t: 'joinGame', code }); }
+  quickGame() { this.send({ t: 'quickGame' }); }
+  startGame() { this.send({ t: 'startGame' }); }
+  /** Leave the lobby, or leave a game for good (a bot takes your seat). Leaving a finished game just closes it. */
+  leaveGame() {
+    this.send({ t: 'leaveGame' });
+    localStorage.removeItem(GAME_KEY);
+    this.set({ lobby: null, campaign: null });
+  }
+  /** Is there a game this browser can return to? */
+  hasGame() { return !!localStorage.getItem(GAME_KEY); }
 }
 
 export const connection = new Connection();

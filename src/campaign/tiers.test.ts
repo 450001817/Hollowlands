@@ -68,12 +68,12 @@ describe('running out of soul energy', () => {
     expect(c.s.phase).toBe('explore'); // the result is shown first
     expect(c.travel(0, 'left')).toBe(false); // nothing more can be done
     c.recall(0);
-    expect(c.s.phase).toBe('others');
+    expect(c.s.phase).toBe('prep'); // home: deck building before the duels
   });
   it('returning early by choice goes straight back', () => {
     const c = ready(64);
     c.returnHome(0);
-    expect(c.s.phase).toBe('others');
+    expect(c.s.phase).toBe('prep'); // home: deck building before the duels
   });
 });
 

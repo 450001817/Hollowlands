@@ -94,14 +94,31 @@ export interface CPlayer {
   skillsV2?: boolean;
   /** How this player's Soul Mage looks (cosmetic). */
   look?: Look;
+  /** Multiplayer: the deck is built and this player is ready for the first run. */
+  ready?: boolean;
+  /** Multiplayer: this player's soul is back at the Acropolis for the round (others may still be out). */
+  recalled?: boolean;
+  /** Prize packs this player has left to open, and what they opened (humans only). */
+  prizes?: { left: number; opened: OpenedPack[] };
+  /** Done opening prize packs. */
+  prizesDone?: boolean;
 }
 export interface Duel { a: number; b: number | null; winner: number | null | 'draw'; human: boolean }
-export interface DraftState { round: number; packs: string[][]; picks: string[][] }
-export type Phase = 'draft' | 'build' | 'region' | 'explore' | 'others' | 'duels' | 'finals' | 'reward' | 'over';
+/** `chosen`: each human's pick from their current pack, once made (packs pass when every human has picked). */
+export interface DraftState { round: number; packs: string[][]; picks: string[][]; chosen?: (number | null)[] }
+/**
+ * 'prep': deck building before a champion match (the round's duels, or a standoff round). Players who come home early
+ * build while the others are still out; it closes when everyone is ready (online: 5 minutes after the last returns).
+ * 'others' is from older saves (the bots' runs used to have a phase of their own).
+ */
+export type Phase = 'draft' | 'build' | 'region' | 'explore' | 'others' | 'prep' | 'duels' | 'finals' | 'reward' | 'over';
 
 export interface CampaignState {
   seed: number; rng: number; phase: Phase; round: number; players: CPlayer[];
   draft: DraftState | null; duels: Duel[]; finalists: number[]; bracket: Duel[]; champion: number | null;
+  /** What the deck-building phase leads to, and the round whose bots have finished their runs. */
+  prepFor?: 'duels' | 'finals';
+  botsDone?: number;
   reward: string | null; log: string[]; nextKey: number;
   /** Prize packs the human has left to open, and what they opened. */
   prizes?: { left: number; opened: OpenedPack[] };
@@ -160,10 +177,27 @@ export class Campaign {
   private listeners = new Set<() => void>();
   /** Guards against starting the same async work twice (React StrictMode runs effects twice in dev). */
   private busy = new Set<string>();
+  /** The seat this copy of the game is shown for (always 0 in a solo game; each player's own seat online). */
+  me = 0;
+  /** Online: the clock running on this player now (an action, or deck building), as a local time it runs out. */
+  timer: { label: string; until: number } | null = null;
+  /**
+   * A prize pack was opened for this seat. By default its cards join this browser's collection (solo play); the online
+   * server replaces this with its own record, so the browser never decides what anyone earned.
+   */
+  onPrize: (seat: number, pack: OpenedPack) => void = (_seat, pack) => {
+    const before = loadCollection();
+    pack.fresh = pack.cards.flatMap((id, k) => ((before[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
+    for (const id of pack.cards) addToCollection(id);
+  };
+  /** The game is over for this seat (solo play: record it in this browser's career). */
+  onFinished: (seat: number) => void = (seat) => { recordCareer(this.s.champion === seat, this.player(seat).champ); };
 
   constructor(s: CampaignState) {
     this.s = s;
     this.rng = new Rng(s.rng);
+    // Games saved before prize packs were per player.
+    if (s.prizes && s.players[0] && !s.players[0].prizes) s.players[0].prizes = s.prizes;
     // Games saved under the old skill tree: refund what was spent and clear it, so it can be re-learned.
     for (const p of s.players) {
       if (p.skillsV2) continue;
@@ -173,14 +207,18 @@ export class Campaign {
     }
   }
 
-  static create(opts: { players: number; name?: string; seed?: number; look?: Look }): Campaign {
+  /** `humans`: the real players (online), who take the first seats; the rest are bots. A solo game has one human. */
+  static create(opts: { players: number; name?: string; seed?: number; look?: Look; humans?: { name: string; look: Look }[] }): Campaign {
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     const rng = new Rng(seed);
     const names = rng.shuffled(BOT_NAMES);
-    const players: CPlayer[] = Array.from({ length: opts.players }, (_, i) => ({
-      seat: i, name: i === 0 ? (opts.name ?? 'You') : names[i - 1], human: i === 0, deck: [], build: [], champ: 0, faced: [], byes: 0,
+    const humans = opts.humans ?? [{ name: opts.name ?? 'You', look: opts.look ?? DEFAULT_LOOK }];
+    const botNames = names.filter((n) => !humans.some((h) => h.name === n));
+    const players: CPlayer[] = Array.from({ length: Math.max(opts.players, humans.length) }, (_, i) => ({
+      seat: i, name: i < humans.length ? humans[i].name : botNames[(i - humans.length) % botNames.length], human: i < humans.length,
+      deck: [], build: [], champ: 0, faced: [], byes: 0,
       soul: 0, skill: 0, drainedNext: false, run: null, skills: [], skillsV2: true,
-      look: i === 0 ? (opts.look ?? DEFAULT_LOOK) : lookFor(seed + i),
+      look: i < humans.length ? humans[i].look : lookFor(seed + i),
     }));
     const s: CampaignState = {
       seed, rng: rng.state, phase: 'draft', round: 0, players, draft: null, duels: [], finalists: [], bracket: [],
@@ -195,7 +233,9 @@ export class Campaign {
   subscribe(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
   emit() { this.s.rng = this.rng.state; for (const f of this.listeners) f(); }
   log(t: string) { this.s.log.push(t); }
-  get human() { return this.s.players[0]; }
+  /** The player this copy of the game is shown for. */
+  get human() { return this.s.players[this.me]; }
+  get humans() { return this.s.players.filter((p) => p.human); }
   player(seat: number) { return this.s.players[seat]; }
 
   // ───────────── Draft ─────────────
@@ -210,7 +250,7 @@ export class Campaign {
     return this.rng.shuffled([rareSlot, ...spells, ...creatures]);
   }
   startDraft() {
-    this.s.draft = { round: 0, packs: this.s.players.map(() => this.makePack()), picks: this.s.players.map(() => []) };
+    this.s.draft = { round: 0, packs: this.s.players.map(() => this.makePack()), picks: this.s.players.map(() => []), chosen: this.s.players.map(() => null) };
     this.log(`The draft begins: 3 packs of ${PACK_SIZE} from the Acropolis.`);
   }
   /** A bot's pick: the card that most improves what it has drafted so far (strength + synergy), with a little noise. */
@@ -219,13 +259,22 @@ export class Campaign {
     pack.forEach((id, i) => { const v = marginalValue(id, picks, DRAFT_TOTAL) + this.rng.next() * 0.8; if (v > bv) { bv = v; best = i; } });
     return best;
   }
-  /** The human picks card `idx` from their current pack; bots pick at the same time, then packs pass. */
-  draftPick(idx: number) {
-    const d = this.s.draft!;
-    d.packs.forEach((pack, seat) => {
-      const k = seat === 0 ? idx : this.botPick(pack, d.picks[seat]);
-      d.picks[seat].push(pack.splice(k, 1)[0]);
+  /**
+   * A human picks card `idx` from their current pack. Once every human has picked, the bots pick too and the packs pass
+   * (solo play: at once).
+   */
+  draftPick(idx: number, seat = this.me) {
+    const d = this.s.draft;
+    if (this.s.phase !== 'draft' || !d || !this.player(seat)?.human) return;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= d.packs[seat].length) return;
+    d.chosen ??= this.s.players.map(() => null);
+    d.chosen[seat] = idx;
+    if (this.humans.some((p) => d.chosen![p.seat] === null)) { this.emit(); return; }
+    d.packs.forEach((pack, k) => {
+      const at = this.player(k).human ? d.chosen![k]! : this.botPick(pack, d.picks[k]);
+      d.picks[k].push(pack.splice(at, 1)[0]);
     });
+    d.chosen = this.s.players.map(() => null);
     // Pass left on packs 1 and 3, right on pack 2.
     const n = d.packs.length;
     const dir = d.round % 2 === 0 ? 1 : -1;
@@ -272,10 +321,43 @@ export class Campaign {
     }
     p.build = keep;
   }
-  /** Leave the deck-building screen after the draft and start the first run. */
-  finishBuild() {
-    if (this.s.phase !== 'build' || !this.deckReady(0)) return;
-    this.startRound();
+  /** Can this player build their deck right now? After the draft, before each champion match, and once home from a run. */
+  canBuild(seat = this.me) {
+    const ph = this.s.phase, p = this.player(seat);
+    return ph === 'build' || ph === 'prep' || ((ph === 'explore' || ph === 'region' || ph === 'others') && !!p.recalled);
+  }
+  /**
+   * A player's deck is built and they're ready. After the draft: once every human is ready, the first run starts.
+   * Before a champion match: once every human is ready (and the bots are back), the match begins.
+   */
+  finishBuild(seat = this.me) {
+    if (!this.canBuild(seat) || !this.deckReady(seat)) return;
+    this.player(seat).ready = true;
+    if (this.s.phase === 'build') { if (this.humans.every((p) => p.ready)) this.startRound(); }
+    else this.maybeEndPrep();
+    this.emit();
+  }
+  /** Deck building before a champion match: everyone must be ready (a time limit online fills in the rest). */
+  startPrep(kind: 'duels' | 'finals') {
+    this.s.phase = 'prep';
+    this.s.prepFor = kind;
+    // Before a standoff round, everyone builds again; before the round's duels, those already home may be ready.
+    if (kind === 'finals') for (const p of this.humans) p.ready = false;
+    this.maybeEndPrep();
+  }
+  maybeEndPrep() {
+    if (this.s.phase !== 'prep' || !this.humans.every((p) => p.ready)) return;
+    if (this.s.prepFor === 'finals') { this.s.phase = 'finals'; return; }
+    if (this.s.botsDone === this.s.round) this.startDuels();
+  }
+  /** Time's up (online): anyone not ready plays the deck they have, filled in automatically if it isn't complete. */
+  forceReady() {
+    for (const p of this.humans) {
+      if (p.ready) continue;
+      if (!this.deckReady(p.seat)) p.build = autoBuild(p.deck);
+      p.ready = true;
+    }
+    if (this.s.phase === 'build') this.startRound(); else this.maybeEndPrep();
     this.emit();
   }
 
@@ -288,6 +370,8 @@ export class Campaign {
       p.soul = START_SOUL - (p.drainedNext ? 2 : 0) + this.wellBonus(p);
       p.drainedNext = false;
       p.run = null;
+      p.recalled = false;
+      p.ready = false;
     }
     this.s.phase = 'region';
     this.log(`— Round ${this.s.round}: the souls go out into the wilds —`);
@@ -630,31 +714,44 @@ export class Campaign {
     }
     this.emit();
   }
-  /** The human's spent soul arrives back at the Acropolis: the others finish their runs, then the duels begin. */
+  /** A human's spent soul arrives back at the Acropolis. When every human is back, the bots finish their runs, then the duels begin. */
   recall(seat: number) {
     const p = this.player(seat);
     if (!p.human || !p.run?.done || this.s.phase !== 'explore') return;
-    this.s.phase = 'others';
+    p.recalled = true;
+    // Home early: build your deck while the others finish. When the last soul is home, deck building begins for real.
+    if (this.humans.every((h) => h.recalled)) this.startPrep('duels');
     this.emit();
   }
 
   // ───────────── Bot players ─────────────
   async botRun(seat: number) {
     const p = this.player(seat);
-    this.chooseRegion(seat, this.rng.pick(WORLD_REGIONS));
-    for (let guard = 0; guard < 80 && !p.run!.done; guard++) {
-      const here = this.here(p);
-      if (await this.botCreatures(p)) continue;
-      if (this.botScenario(p, here)) continue;
-      // Only exits it can afford; climbing only with soul to spare for what waits higher up.
-      const exits = (Object.entries(this.scene(p).exits) as [Exit, string][])
-        .filter(([x]) => this.travelCost(p, x) <= p.soul && (x !== 'up' || p.soul >= this.travelCost(p, x) + 4));
-      if (!exits.length) break;
-      const fresh = exits.filter(([, to]) => !p.run!.scenes[to]);
-      const [exit] = this.rng.pick(fresh.length ? fresh : exits);
-      if (!this.travel(seat, exit)) break;
-    }
-    if (!p.run!.done) this.returnHome(seat);
+    p.run = null;
+    for (let guard = 0; guard < 80; guard++) if (!(await this.botStep(seat))) break;
+    const run = this.player(seat).run as RunState | null; // the steps above set it
+    if (run && !run.done) this.returnHome(seat);
+  }
+  /**
+   * One decision of a run, made the way a bot would: pick a region, settle a pending choice, bind or battle a hollow,
+   * try a scenario, or take a path. Online, this plays for a player whose time ran out. False when the run is over.
+   */
+  async botStep(seat: number): Promise<boolean> {
+    const p = this.player(seat);
+    if (!p.run) { this.chooseRegion(seat, this.rng.pick(WORLD_REGIONS)); return true; }
+    const run = p.run;
+    if (run.done) return false;
+    const pend = run.pending[0];
+    if (pend?.kind === 'spellChoice') { this.pickSpell(seat, pend.options[0]); return true; }
+    if (pend?.kind === 'purge') { const worst = [...p.deck].sort((a, b) => cardWorth(a) - cardWorth(b))[0]; this.removeCard(seat, worst); return true; }
+    if (await this.botCreatures(p)) return true;
+    if (this.botScenario(p, this.here(p))) return true;
+    // Only exits it can afford; climbing only with soul to spare for what waits higher up.
+    const exits = (Object.entries(this.scene(p).exits) as [Exit, string][])
+      .filter(([x]) => this.travelCost(p, x) <= p.soul && (x !== 'up' || p.soul >= this.travelCost(p, x) + 4));
+    const fresh = exits.filter(([, to]) => !run.scenes[to]);
+    if (!exits.length || !this.travel(seat, this.rng.pick(fresh.length ? fresh : exits)[0])) { run.pending = []; this.returnHome(seat); return false; }
+    return true;
   }
   private async botCreatures(p: CPlayer): Promise<boolean> {
     const live = this.here(p).creatures.filter((e) => !e.bound);
@@ -693,12 +790,16 @@ export class Campaign {
     return false;
   }
 
+  /** The bots go out on their runs (while the humans build their decks), then the duels can begin. */
   async runBots(onProgress?: (seat: number) => void) {
     const key = `bots-${this.s.round}`;
-    if (this.busy.has(key) || (this.s.phase !== 'others' && this.s.phase !== 'region')) return;
+    const legacy = this.s.phase === 'others';
+    if (this.busy.has(key) || this.s.botsDone === this.s.round || (this.s.phase !== 'prep' && !legacy)) return;
     this.busy.add(key);
     for (const p of this.s.players) if (!p.human) { onProgress?.(p.seat); await this.botRun(p.seat); await tick(); }
-    this.startDuels();
+    this.s.botsDone = this.s.round;
+    if (legacy) this.startDuels(); else this.maybeEndPrep();
+    this.emit();
   }
 
   // ───────────── Duels ─────────────
@@ -718,7 +819,7 @@ export class Campaign {
       const opts = this.options(a, pool, avoidRepeats);
       const b = opts.length ? opts[0] : pool.sort((x, y) => this.timesFaced(a, x) - this.timesFaced(a, y))[0];
       pool = pool.filter((x) => x !== b);
-      duels.push({ a, b, winner: null, human: a === 0 || b === 0 });
+      duels.push({ a, b, winner: null, human: this.player(a).human || this.player(b).human });
     }
     return duels;
   }
@@ -751,9 +852,10 @@ export class Campaign {
     }
     return this.rng.chance(0.5) ? a : b;
   }
-  humanDuel(list: Duel[]) { return list.find((d) => d.human && d.winner === null) ?? null; }
-  opponentOf(d: Duel) { return d.a === 0 ? d.b! : d.a; }
-  recordHumanDuel(list: Duel[], winner: number | 'draw') { const d = this.humanDuel(list)!; d.winner = winner; this.emit(); }
+  /** This seat's duel still to be fought, if any. */
+  humanDuel(list: Duel[], seat = this.me) { return list.find((d) => (d.a === seat || d.b === seat) && d.b !== null && d.winner === null) ?? null; }
+  opponentOf(d: Duel, seat = this.me) { return d.a === seat ? d.b! : d.a; }
+  recordHumanDuel(list: Duel[], winner: number | 'draw', seat = this.me) { const d = this.humanDuel(list, seat); if (!d) return; d.winner = winner; this.emit(); }
 
   /** All duels are decided: award champion points and move on. */
   finishDuels() {
@@ -771,8 +873,8 @@ export class Campaign {
     if (top.length === 1) this.crown(top[0]);
     else if (top.length > 1) {
       this.s.finalists = top;
-      this.s.phase = 'finals';
       this.s.bracket = this.pair(top, false);
+      this.startPrep('finals');
       this.log(`${top.map((x) => this.player(x).name).join(', ')} all reach ${CHAMPION_POINTS} points: a standoff for the crown!`);
     } else this.startRound();
     this.emit();
@@ -784,7 +886,7 @@ export class Campaign {
     for (const d of this.s.bracket) if (typeof d.winner === 'number' && d.b !== null) this.empowerLoser(d.winner === d.a ? d.b : d.a);
     this.log(`Standoff: ${winners.map((w) => this.player(w).name).join(', ')} advance${winners.length === 1 ? 's' : ''}.`);
     if (winners.length === 1) this.crown(winners[0]);
-    else this.s.bracket = this.pair(winners, false);
+    else { this.s.bracket = this.pair(winners, false); this.startPrep('finals'); }
     this.emit();
   }
 
@@ -801,7 +903,7 @@ export class Campaign {
   empowerLoser(seat: number) {
     const p = this.player(seat);
     p.skill += EMPOWER_PER_DUEL_LOSS;
-    if (p.human) this.log(`You gain ${EMPOWER_PER_DUEL_LOSS} empowerment from the defeat.`);
+    if (p.human) this.log(`${p.name} gain${p.name === 'You' ? '' : 's'} ${EMPOWER_PER_DUEL_LOSS} empowerment from the defeat.`);
   }
 
   /** Spend empowerment equal to the copies you own of a card to conjure one more. */
@@ -830,9 +932,13 @@ export class Campaign {
         this.log(`${p.name} opens ${PACK_SET_NAMES[pack.set]} pack: ${pack.cards.map((id) => getCard(id).name).join(', ')}.`);
       }
     }
-    const mine = packsFor(this.human);
-    this.s.prizes = { left: mine, opened: [] };
-    this.s.phase = mine > 0 ? 'reward' : 'over';
+    for (const p of this.humans) {
+      p.prizes = { left: packsFor(p), opened: [] };
+      p.prizesDone = packsFor(p) === 0;
+      if (p.prizesDone) this.onFinished(p.seat); // nothing to open: done already
+    }
+    this.s.prizes = this.human.prizes;
+    this.s.phase = this.humans.every((p) => p.prizesDone) ? 'over' : 'reward';
   }
   /** A bot opens packs from the set it drew most of its deck from. */
   private botPackChoice(p: CPlayer): PackSet {
@@ -841,25 +947,26 @@ export class Campaign {
     const sets = [...counts].sort((a, b) => b[1] - a[1]).map(([r]) => r);
     return this.rng.chance(0.6) && sets.length ? sets[0] : this.rng.pick(PACK_SETS);
   }
-  /** The human opens one of their prize packs; its cards join the permanent collection. */
-  openPrize(set: PackSet): OpenedPack | null {
-    const pr = this.s.prizes;
-    if (this.s.phase !== 'reward' || !pr || pr.left <= 0) return null;
+  /** A human opens one of their prize packs; its cards join their permanent collection. */
+  openPrize(set: PackSet, seat = this.me): OpenedPack | null {
+    const p = this.player(seat);
+    const pr = p?.prizes;
+    if (this.s.phase !== 'reward' || !pr || pr.left <= 0 || !PACK_SETS.includes(set)) return null;
     const pack = openPrizePack(set, this.rng);
     pr.left--;
-    const before = loadCollection();
-    pack.fresh = pack.cards.flatMap((id, k) => ((before[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
+    this.onPrize(seat, pack);
     pr.opened.push(pack);
-    for (const id of pack.cards) addToCollection(id);
-    this.log(`You open ${PACK_SET_NAMES[set]} pack: ${pack.cards.map((id) => getCard(id).name).join(', ')}. They join your permanent collection.`);
+    this.log(`${p.name} open${p.name === 'You' ? '' : 's'} ${PACK_SET_NAMES[set]} pack: ${pack.cards.map((id) => getCard(id).name).join(', ')}.`);
     this.emit();
     return pack;
   }
-  /** Done opening packs. */
-  finishPrizes() {
-    if (this.s.phase !== 'reward' || (this.s.prizes?.left ?? 0) > 0) return;
-    this.s.phase = 'over';
-    recordCareer(this.s.champion === 0, this.human.champ);
+  /** Done opening packs. The game is over once every human is done. */
+  finishPrizes(seat = this.me) {
+    const p = this.player(seat);
+    if (this.s.phase !== 'reward' || !p?.prizes || p.prizes.left > 0 || p.prizesDone) return;
+    p.prizesDone = true;
+    this.onFinished(seat);
+    if (this.humans.every((h) => h.prizesDone)) this.s.phase = 'over';
     this.emit();
   }
 }

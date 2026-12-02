@@ -385,3 +385,20 @@
 
 .owned-card .owned-art { display: block; width: 100%; background: none; border: 0; padding: 0; cursor: copy; }
 .owned-card:hover .owned-art img { filter: drop-shadow(0 0 6px var(--gold)); }
+
+/* Deck building before a champion match, and online timers. */
+.prep { display: flex; flex-direction: column; gap: 12px; }
+.prep-head h2 { margin: 0 0 4px; }
+.countdown { display: inline-block; margin-left: 6px; padding: 1px 8px; color: var(--gold); background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px var(--soul-deep); white-space: nowrap; }
+.countdown.urgent { color: #ff8a7a; box-shadow: 0 0 0 2px #a03030; }
+.deck-readonly p { margin: 0 0 10px; }
+
+/* Online games: the New Game page's two ways to play, the lobby, and banners. */
+.page.setup.new-game { grid-template-columns: minmax(340px, 480px) minmax(340px, 480px); }
+.online-games h2 { margin-top: 0; }
+.game-lobby .lobby-members { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.lobby-member { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; background: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 2px var(--soul-deep); min-height: 120px; justify-content: flex-end; }
+.lobby-member img { height: 90px; image-rendering: pixelated; }
+.lobby-member.empty { color: var(--muted); justify-content: center; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08); }
+.online-banner { position: sticky; top: 0; z-index: 40; padding: 8px 14px; text-align: center; background: rgba(20, 8, 30, 0.95); color: var(--gold); box-shadow: 0 2px 0 #000; }
+.online-banner.bad { color: #ff9a8a; }

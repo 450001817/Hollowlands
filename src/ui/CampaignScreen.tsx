@@ -8,6 +8,11 @@ import { type Look, loadProfile, lookFor, playerLook } from '../campaign/profile
 import { characterUrl, useCharacter } from './character';
 import { PackOpening } from './PackOpening';
 import { sfx } from './sound';
+import { connection, useOnline } from '../net/client';
+import type { OnlineCampaign } from '../net/online-campaign';
+import { OnlineGameMenu, OnlineGameScreen } from './OnlineGame';
+/** Is this an online game (run by the server)? */
+const isOnline = (c: Campaign): c is OnlineCampaign => (c as unknown as { online?: boolean }).online === true;
 import { useMusic } from './music';
 import { DEBUFFS, SCHOOLS, describeReward, getScenario, schoolSpells } from '../campaign/scenarios';
 import { BRANCHES, SKILLS, type SkillId, cannotLearn, conjureCost } from '../campaign/skills';
@@ -34,22 +39,27 @@ type Fight = (deck: string[], name: string, title: string, onDone: (w: PlayerId 
 type Battle = { game: Game; title: string; onDone: (winner: PlayerId | 'draw') => void; theme?: WorldRegion; duelists?: Duelists };
 
 /** Puts a region's look (themes.css) on the whole page while it's set. */
-function useRegionTheme(region: WorldRegion | undefined) {
+export function useRegionTheme(region: WorldRegion | undefined) {
   useEffect(() => {
     if (region) document.body.dataset.theme = region; else delete document.body.dataset.theme;
     return () => { delete document.body.dataset.theme; };
   }, [region]);
 }
 
+/** A game: online (run by the server) when one is under way or gathering, otherwise a solo game in this browser. */
 export function CampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) => void }) {
+  const on = useOnline();
+  return on.campaign || on.lobby || connection.hasGame() ? <OnlineGameScreen onMatchChange={onMatchChange} /> : <LocalCampaignScreen onMatchChange={onMatchChange} />;
+}
+
+function LocalCampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) => void }) {
   const [c, setC] = useState<Campaign | null>(() => loadCampaign());
   const [battle, setBattle] = useState<Battle | null>(null);
-  const [editing, setEditing] = useState<false | Tab>(false);
   useCampaign(c);
   // A creature battle takes its region's look; so does exploring. Duels in the Acropolis keep the marble.
-  useRegionTheme(battle ? battle.theme : c?.s.phase === 'explore' && c.human.run ? WORLD[c.human.run.scene].region : undefined);
+  useRegionTheme(battle ? battle.theme : c?.s.phase === 'explore' && c.human.run && !c.human.recalled ? WORLD[c.human.run.scene].region : undefined);
   // Exploring plays the region's theme; the rest of a game (draft, map, duels lobby, prizes) the Acropolis's.
-  const exploring = c?.s.phase === 'explore' && c.human.run ? WORLD[c.human.run.scene].region : undefined;
+  const exploring = c?.s.phase === 'explore' && c.human.run && !c.human.recalled ? WORLD[c.human.run.scene].region : undefined;
   useMusic(exploring ? 'explore' : 'acropolis', exploring ?? 'Acropolis');
 
   const fight: Fight = (deck, name, title, onDone, theme, duelists) => {
@@ -73,16 +83,25 @@ export function CampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) 
   if (!c) return <NewGame onStart={(n) => { const g = Campaign.create({ players: n, look: playerLook() }); saveCampaign(g); setC(g); }} />;
   if (import.meta.env.DEV) (window as unknown as { __campaign: Campaign }).__campaign = c;
 
+  return <CampaignBody c={c} fight={fight} quit={() => { saveCampaign(null); setC(null); }} onNew={() => { saveCampaign(null); setC(null); }} />;
+}
+
+/**
+ * The game itself (draft, deck building, runs, duels, prizes), for a local game or an online one. `quit` leaves it;
+ * `onNew` starts another once it's over.
+ */
+export function CampaignBody({ c, fight, quit, onNew }: { c: Campaign; fight: Fight; quit: () => void; onNew: () => void }) {
+  const [editing, setEditing] = useState<false | Tab>(false);
   const s = c.s;
-  const quit = () => { saveCampaign(null); setC(null); };
   return (
     <div className="page campaign">
       <div className="campaign-head">
         <h1>{s.phase === 'draft' ? 'The Draft' : s.phase === 'build' ? 'Build your deck' : s.phase === 'reward' ? 'Prizes' : s.phase === 'over' ? 'The Champion' : `Round ${s.round}`}</h1>
         <span className="muted">{phaseHint(c)}</span>
-        {s.phase !== 'draft' && s.phase !== 'build' && s.phase !== 'reward' && s.phase !== 'over' && (
+        {c.timer && s.phase !== 'prep' && !c.human.recalled && <Countdown until={c.timer.until} label={c.timer.label} />}
+        {s.phase !== 'draft' && s.phase !== 'build' && s.phase !== 'prep' && !c.human.recalled && s.phase !== 'reward' && s.phase !== 'over' && (
           <>
-            <button className={`btn small ${c.deckReady(0) ? '' : 'danger'}`} onClick={() => setEditing('deck')}>Deck {c.human.build.length}/{DECK_SIZE}</button>
+            <button className={`btn small ${c.deckReady(c.me) ? '' : 'danger'}`} onClick={() => setEditing('deck')}>Deck {c.human.build.length}/{DECK_SIZE}</button>
             <button className="btn small" onClick={() => setEditing('skills')}>Character{c.human.skill ? ` · ${c.human.skill} empowerment${c.human.skill > 1 ? "s" : ""}` : ''}</button>
           </>
         )}
@@ -91,13 +110,16 @@ export function CampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) 
       <div className="campaign-body">
         <div className="campaign-main">
           {s.phase === 'draft' && <DraftView c={c} />}
-          {s.phase === 'build' && <DeckEditor c={c} onDone={() => c.finishBuild()} doneLabel="Start the first run" />}
-          {s.phase === 'region' && <RegionSelect c={c} />}
-          {s.phase === 'explore' && <Explore c={c} fight={fight} />}
+          {s.phase === 'build' && (c.human.ready
+            ? <div className="panel others"><h2>Ready</h2><p className="muted">Waiting for {c.humans.filter((p) => !p.ready).map((p) => p.name).join(', ')} to finish their decks…</p></div>
+            : <DeckEditor c={c} onDone={() => c.finishBuild()} doneLabel={c.humans.length > 1 ? 'Ready' : 'Start the first run'} />)}
+          {(s.phase === 'region' || s.phase === 'explore') && !c.human.run && <RegionSelect c={c} />}
+          {(s.phase === 'region' || s.phase === 'explore') && c.human.run && !c.human.recalled && <Explore c={c} fight={fight} />}
           {s.phase === 'others' && <Others c={c} />}
+          {(s.phase === 'prep' || ((s.phase === 'region' || s.phase === 'explore') && c.human.recalled)) && <PrepView c={c} />}
           {(s.phase === 'duels' || s.phase === 'finals') && <Duels c={c} fight={fight} />}
           {s.phase === 'reward' && <Reward c={c} />}
-          {s.phase === 'over' && <Over c={c} onNew={() => { saveCampaign(null); setC(null); }} />}
+          {s.phase === 'over' && <Over c={c} onNew={onNew} />}
         </div>
         {s.phase !== 'draft' && s.phase !== 'build' && s.phase !== 'explore' && s.phase !== 'duels' && s.phase !== 'finals' && <Standings c={c} />}
       </div>
@@ -118,8 +140,9 @@ function phaseHint(c: Campaign) {
     case 'draft': { const d = c.s.draft!; return `Pack ${d.round + 1} of 3 · pick ${PACK_SIZE - d.packs[0].length + 1} of ${PACK_SIZE}`; }
     case 'build': return `Build a ${DECK_SIZE}-card deck from the cards you drafted.`;
     case 'region': return 'Choose where to send your soul.';
-    case 'explore': { const sc = WORLD[c.human.run!.scene]; return `${regionName(sc.region)} · ${TIER_NAMES[sc.tier]} · ${sc.subject}`; }
+    case 'explore': { if (!c.human.run || c.human.recalled) return c.human.recalled ? 'Your soul is home. Waiting for the others…' : 'Choose where to send your soul.'; const sc = WORLD[c.human.run.scene]; return `${regionName(sc.region)} · ${TIER_NAMES[sc.tier]} · ${sc.subject}`; }
     case 'others': return 'The other souls are still out in the wilds…';
+    case 'prep': return c.s.prepFor === 'finals' ? 'Build your deck for the standoff.' : 'Build your deck for the champion duel.';
     case 'duels': return 'The souls return. Duel in the Acropolis.';
     case 'finals': return 'A standoff for the crown.';
     case 'reward': return 'Open your prize packs.';
@@ -130,7 +153,7 @@ function phaseHint(c: Campaign) {
 function NewGame({ onStart }: { onStart: (players: number) => void }) {
   const [n, setN] = useState(6);
   return (
-    <div className="page setup single">
+    <div className="page setup new-game">
       <div className="setup-card panel">
         <h1>A New Game</h1>
         <p>Draft a deck from the Acropolis, then send your soul into the wilds each round to bind hollows and unearth spells while your body duels in the Acropolis.
@@ -138,9 +161,10 @@ function NewGame({ onStart }: { onStart: (players: number) => void }) {
         <label className="field">Players
           <div className="seg">{[4, 5, 6, 7, 8].map((k) => <button key={k} className={k === n ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}</div>
         </label>
-        <p className="muted small">You and {n - 1} bots. Online play comes later.</p>
+        <p className="muted small">You and {n - 1} bots, in this browser.</p>
         <div className="setup-actions"><button className="btn primary" onClick={() => onStart(n)}>Begin the draft</button></div>
       </div>
+      <OnlineGameMenu />
     </div>
   );
 }
@@ -148,15 +172,17 @@ function NewGame({ onStart }: { onStart: (players: number) => void }) {
 // ───────────── Draft ─────────────
 function DraftView({ c }: { c: Campaign }) {
   const d = c.s.draft!;
-  const pack = d.packs[0];
-  const picks = d.picks[0];
+  const pack = d.packs[c.me];
+  const picks = d.picks[c.me];
+  const picked = d.chosen?.[c.me] ?? null;
+  const waitingOn = c.humans.filter((p) => d.chosen && d.chosen[p.seat] === null && p.seat !== c.me).map((p) => p.name);
   return (
     <div className="draft">
       <div className="panel draft-pack">
-        <div className="panel-head"><h2>Choose a card</h2><span className="muted small">The rest of the pack passes {d.round % 2 ? 'right' : 'left'}.</span></div>
+        <div className="panel-head"><h2>{picked === null ? 'Choose a card' : `Waiting for ${waitingOn.join(', ') || 'the others'} to pick…`}</h2><span className="muted small">The rest of the pack passes {d.round % 2 ? 'right' : 'left'}.</span></div>
         <div className="draft-grid">
           {pack.map((id, i) => (
-            <button key={i} className="draft-card" onClick={() => c.draftPick(i)}>
+            <button key={i} className={`draft-card${picked === i ? ' picked' : ''}`} disabled={picked !== null} onClick={() => c.draftPick(i)}>
               <CardImg card={getCard(id)} />
             </button>
           ))}
@@ -220,7 +246,9 @@ function CharacterScreen({ c, tab, onTab, onClose }: { c: Campaign; tab: Tab; on
             ))}
             <button className="btn small ghost close" onClick={onClose}>Close</button>
           </div>
-          {tab === 'deck' && <DeckEditor c={c} onDone={onClose} doneLabel="Done" />}
+          {tab === 'deck' && (c.canBuild()
+            ? <DeckEditor c={c} onDone={onClose} doneLabel="Done" />
+            : <div className="deck-readonly"><p className="muted">Decks are built after the draft and before each champion match. Cards you bind or find now join your collection, ready for then.</p><DeckList cards={p.build} /></div>)}
           {tab === 'skills' && <SkillTree c={c} />}
           {tab === 'conjure' && <Conjure c={c} />}
         </div>
@@ -244,7 +272,7 @@ function Conjure({ c }: { c: Campaign }) {
       <p className="muted small">Spend empowerment to conjure another copy of a card you own. It costs one empowerment for each copy you already have (the second copy costs 1, the third 2), or three for a rare (3, then 6).</p>
       <div className="conjure-grid">
         {list.map(({ c: card, n, rare, cost }) => (
-          <button key={card.id} className="conjure-card" disabled={p.skill < cost} onClick={() => c.conjure(0, card.id)} title={p.skill < cost ? `Needs ${cost} empowerment` : `Conjure another ${card.name}`}>
+          <button key={card.id} className="conjure-card" disabled={p.skill < cost} onClick={() => c.conjure(c.me, card.id)} title={p.skill < cost ? `Needs ${cost} empowerment` : `Conjure another ${card.name}`}>
             <CardImg card={card} />
             <span className="conjure-info"><span>Own {n}{rare && <em className="conjure-rare"> · Rare</em>}</span><b className={p.skill >= cost ? 'gold' : 'bad'}>Cost {cost}</b></span>
           </button>
@@ -269,7 +297,7 @@ function SkillTree({ c }: { c: Campaign }) {
               const why = cannotLearn(k.id as SkillId, known, p.skill);
               const learned = known.includes(k.id);
               return (
-                <button key={k.id} className={`skill-node${learned ? ' learned' : why ? ' locked' : ' ready'}`} disabled={!!why} onClick={() => c.learn(0, k.id)} title={why ?? 'Learn it'}>
+                <button key={k.id} className={`skill-node${learned ? ' learned' : why ? ' locked' : ' ready'}`} disabled={!!why} onClick={() => c.learn(c.me, k.id)} title={why ?? 'Learn it'}>
                   <span className="skill-icon">{k.icon}</span>
                   <span className="skill-body"><b>{k.name}</b><span className="small">{k.text}</span></span>
                   <span className="skill-cost">{learned ? '✓' : k.cost}</span>
@@ -295,8 +323,8 @@ function DeckEditor({ c, onDone, doneLabel }: { c: Campaign; onDone: () => void;
     if (A.type !== B.type) return A.type === 'creature' ? -1 : 1;
     return (A.power ?? A.cost ?? 0) - (B.power ?? B.cost ?? 0) || A.name.localeCompare(B.name);
   });
-  const add = (id: string) => { if (p.build.length < DECK_SIZE && inDeck(id) < owned.get(id)!) c.setBuild(0, [...p.build, id]); };
-  const remove = (id: string) => { const k = p.build.lastIndexOf(id); if (k >= 0) c.setBuild(0, p.build.filter((_, i) => i !== k)); };
+  const add = (id: string) => { if (p.build.length < DECK_SIZE && inDeck(id) < owned.get(id)!) c.setBuild(c.me, [...p.build, id]); };
+  const remove = (id: string) => { const k = p.build.lastIndexOf(id); if (k >= 0) c.setBuild(c.me, p.build.filter((_, i) => i !== k)); };
   const ready = p.build.length === DECK_SIZE;
   return (
     <div className="deck-editor">
@@ -320,8 +348,8 @@ function DeckEditor({ c, onDone, doneLabel }: { c: Campaign; onDone: () => void;
         <p className="muted small">Click a card to take it out.</p>
         <DeckList cards={p.build} onPick={remove} />
         <div className="setup-actions">
-          <button className="btn small ghost" onClick={() => c.setBuild(0, autoBuild(p.deck))}>Suggest</button>
-          <button className="btn small ghost" onClick={() => c.setBuild(0, [])}>Clear</button>
+          <button className="btn small ghost" onClick={() => c.setBuild(c.me, autoBuild(p.deck))}>Suggest</button>
+          <button className="btn small ghost" onClick={() => c.setBuild(c.me, [])}>Clear</button>
         </div>
         <button className="btn primary" disabled={!ready} onClick={onDone}>{ready ? doneLabel : `Choose ${DECK_SIZE - p.build.length} more`}</button>
       </div>
@@ -358,7 +386,7 @@ function RegionSelect({ c }: { c: Campaign }) {
         <svg className="island-zones" viewBox="0 0 100 100" preserveAspectRatio="none">
           {WORLD_REGIONS.map((r) => (
             <path key={r} d={wedge(ISLAND[r].from, ISLAND[r].to)} className={`zone${hover === r ? ' hover' : ''}`}
-              onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} onClick={() => c.chooseRegion(0, r)}>
+              onMouseEnter={() => setHover(r)} onMouseLeave={() => setHover(null)} onClick={() => c.chooseRegion(c.me, r)}>
               <title>{REGION_INFO[r].name}</title>
             </path>
           ))}
@@ -403,7 +431,7 @@ function RegionTiles({ c }: { c: Campaign }) {
       {WORLD_REGIONS.map((r) => {
         const info = REGION_INFO[r];
         return (
-          <button key={r} className="region-tile" onClick={() => c.chooseRegion(0, r)}>
+          <button key={r} className="region-tile" onClick={() => c.chooseRegion(c.me, r)}>
             <SceneImg src={WORLD[sceneId(r, ENTRY_SCENE)].img} tint={info.tint} />
             <div className="region-tile-text"><h2>{info.name}</h2><p>{info.blurb}</p></div>
           </button>
@@ -561,11 +589,13 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
   const pending = run.pending[0];
 
   const battleCreature = (e: Encounter, wager: number) => {
-    const b = c.startBattle(0, e.key, wager);
+    // Online, the server runs the battle and sends it here.
+    if (isOnline(c)) { c.requestBattle(e.key, wager); setSel(null); return; }
+    const b = c.startBattle(c.me, e.key, wager);
     if (!b) return;
     setSel(null);
     fight(b.deck, b.name, `Battle in ${regionName(scene.region)}: ${getCard(e.cardId).name} · ${wager} soul wagered`,
-      (w) => c.endBattle(0, e.key, wager, w === 'draw' ? 'draw' : w === 0), scene.region, { left: characterUrl(playerLook(), true), right: `sprites/${e.cardId}.png` });
+      (w) => c.endBattle(c.me, e.key, wager, w === 'draw' ? 'draw' : w === 0), scene.region, { left: characterUrl(playerLook(), true), right: `sprites/${e.cardId}.png` });
   };
   const exitLabel = (exit: Exit) => {
     const to = WORLD[scene.exits[exit]!];
@@ -581,7 +611,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
         <div className="scene">
           <SceneImg src={scene.img} tint={REGION_INFO[scene.region].tint} />
           {(Object.keys(scene.exits) as Exit[]).map((exit) => (
-            <button key={exit} className={`pathway path-${exit}`} disabled={p.soul < c.travelCost(p, exit) || !!pending} onClick={() => { lastExit.current = exit; c.travel(0, exit); }}>
+            <button key={exit} className={`pathway path-${exit}`} disabled={p.soul < c.travelCost(p, exit) || !!pending} onClick={() => { lastExit.current = exit; c.travel(c.me, exit); }}>
               <span className="path-arrow">{exit === 'left' ? '◀' : exit === 'right' ? '▶' : exit === 'up' ? '▲' : '▼'}</span>
               <span className="path-label">{exitLabel(exit)}</span>
             </button>
@@ -607,7 +637,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
                 <Sprite src={`sprites/${card.id}.png`} fallback={<CardImg card={card} className="wild-card" />} />
                 <span className="sprite-name">{card.name} · Power {card.power}</span>
                 {/* Always visible: what it costs to bind, and whether you've beaten it. */}
-                <span className={`sprite-chip${e.beaten ? ' beaten' : ''}${c.costNow(0, e) > p.soul ? ' dear' : ''}${e.cardId === run.bounty && !run.bountyClaimed ? ' bounty' : ''}`}>{e.cardId === run.bounty && !run.bountyClaimed ? '★ ' : ''}{e.beaten ? '✓ ' : ''}◆{c.costNow(0, e)}</span>
+                <span className={`sprite-chip${e.beaten ? ' beaten' : ''}${c.costNow(c.me, e) > p.soul ? ' dear' : ''}${e.cardId === run.bounty && !run.bountyClaimed ? ' bounty' : ''}`}>{e.cardId === run.bounty && !run.bountyClaimed ? '★ ' : ''}{e.beaten ? '✓ ' : ''}◆{c.costNow(c.me, e)}</span>
               </Placed>
             );
           })}
@@ -620,7 +650,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
             <div className="modal spell-choice">
               <h2>Choose a spell to add to your deck</h2>
               <div className="draft-grid">
-                {pending.options.map((id) => <button key={id} className="draft-card" onClick={() => c.pickSpell(0, id)}><CardImg card={getCard(id)} /></button>)}
+                {pending.options.map((id) => <button key={id} className="draft-card" onClick={() => c.pickSpell(c.me, id)}><CardImg card={getCard(id)} /></button>)}
               </div>
             </div>
           </div>
@@ -632,7 +662,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
             <div className="modal">
               <h2>Remove a card from your deck</h2>
               <p className="muted small">Click a card to remove one copy of it.</p>
-              <div className="remove-list"><DeckList cards={p.deck} onPick={(id) => c.removeCard(0, id)} /></div>
+              <div className="remove-list"><DeckList cards={p.deck} onPick={(id) => c.removeCard(c.me, id)} /></div>
             </div>
           </div>
         )}
@@ -659,10 +689,10 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
 function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter; onClose: () => void; onBattle: (e: Encounter, wager: number) => void }) {
   const p = c.human;
   const card = getCard(e.cardId);
-  const cost = c.costNow(0, e);
+  const cost = c.costNow(c.me, e);
   const [wager, setWager] = useState(Math.max(1, Math.min(p.soul, cost)));
   const after = Math.max(0, cost - wager * WAGER_DISCOUNT);
-  const ready = c.deckReady(0);
+  const ready = c.deckReady(c.me);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal creature-panel" onClick={(ev) => ev.stopPropagation()}>
@@ -670,7 +700,7 @@ function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter;
         <div className="creature-panel-body">
           <div className="choice">
             <h3>Bind</h3>
-            <button className="btn primary" disabled={cost > p.soul} onClick={() => { c.bind(0, e.key); onClose(); }}>Bind · {cost} soul</button>
+            <button className="btn primary" disabled={cost > p.soul} onClick={() => { c.bind(c.me, e.key); onClose(); }}>Bind · {cost} soul</button>
           </div>
           {!e.fought && (
             <div className="choice">
@@ -747,8 +777,8 @@ function ScenarioPanel({ c, idx, onClose }: { c: Campaign; idx: number; onClose:
   const k = def.kind;
   const [result, setResult] = useState<ScenarioResult | null>(null);
   const [stake, setStake] = useState(Math.min(2, p.soul));
-  const go = (o: EngageOpts = {}) => setResult(c.engage(0, idx, o));
-  const why = (o: EngageOpts = {}) => c.canEngage(0, idx, o);
+  const go = (o: EngageOpts = {}) => setResult(c.engage(c.me, idx, o));
+  const why = (o: EngageOpts = {}) => c.canEngage(c.me, idx, o);
   const Rewards = ({ list }: { list: Parameters<typeof describeReward>[0][] }) => <span>{list.map(describeReward).join(', ')}</span>;
 
   let body: React.ReactNode = null;
@@ -805,10 +835,50 @@ function ScenarioPanel({ c, idx, onClose }: { c: Campaign; idx: number; onClose:
   );
 }
 
-// ───────────── Waiting for the bots ─────────────
+// ───────────── Deck building before a champion match ─────────────
+/** A clock counting down to a local time (online timers). */
+export function Countdown({ until, label }: { until: number; label: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  return <span className={`countdown${left <= 15 ? ' urgent' : ''}`} title={label}>⏳ {label} {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>;
+}
+/**
+ * Home from your run: build your deck for the coming champion match. While others are still out there's no hurry;
+ * once the last soul is home, the clock starts (online: 5 minutes).
+ */
+function PrepView({ c }: { c: Campaign }) {
+  // Solo: the bots go out while you build (online the server sends them).
+  useEffect(() => { if (c.s.phase === 'prep') void c.runBots(); }, [c, c.s.phase]);
+  const run = c.human.run;
+  const stillOut = c.humans.filter((p) => !p.recalled && p.seat !== c.me).map((p) => p.name);
+  const notReady = c.humans.filter((p) => !p.ready && p.seat !== c.me).map((p) => p.name);
+  const names = (ids: string[]) => ids.map((id) => getCard(id).name).join(', ');
+  const finals = c.s.prepFor === 'finals' && c.s.phase === 'prep';
+  return (
+    <div className="prep">
+      <div className="panel prep-head">
+        <h2>{finals ? 'Prepare for the standoff' : 'Prepare for the champion duel'}</h2>
+        {run && !finals && (
+          <p className="small muted">This run: bound {run.bound.length ? names(run.bound) : 'nothing'}; found {run.gained.length ? names(run.gained) : 'nothing'}{run.lost.length ? `; lost ${names(run.lost)}` : ''}.</p>
+        )}
+        <p className="muted">
+          {stillOut.length ? `${stillOut.join(', ')} ${stillOut.length > 1 ? 'are' : 'is'} still out in the wilds: take your time.`
+            : c.human.ready ? (notReady.length ? `Ready. Waiting for ${notReady.join(', ')}…` : 'Ready. The others are on their way back…')
+            : 'Everyone is home. Finish your deck.'}
+          {' '}{c.timer && <Countdown until={c.timer.until} label={c.timer.label} />}
+        </p>
+      </div>
+      {!c.human.ready && <DeckEditor c={c} onDone={() => c.finishBuild()} doneLabel="Ready" />}
+    </div>
+  );
+}
+
+// ───────────── Waiting for the bots (older saves) ─────────────
 function Others({ c }: { c: Campaign }) {
   const [who, setWho] = useState<string>('');
-  useEffect(() => { void c.runBots((seat) => setWho(c.player(seat).name)); }, [c]);
+  useEffect(() => { if (c.s.phase === 'others') void c.runBots((seat) => setWho(c.player(seat).name)); }, [c, c.s.phase]);
+  const stillOut = c.humans.filter((p) => !p.recalled && p.seat !== c.me).map((p) => p.name);
   const run = c.human.run!;
   const names = (ids: string[]) => ids.map((id) => getCard(id).name).join(', ');
   return (
@@ -821,7 +891,7 @@ function Others({ c }: { c: Campaign }) {
         {run.lost.length > 0 && <li className="bad">Lost: {names(run.lost)}</li>}
         <li>Empowerments: {c.human.skill}</li>
       </ul>
-      <p className="muted">{who ? `${who}'s soul is still exploring…` : 'Waiting for the others…'}</p>
+      <p className="muted">{stillOut.length ? `${stillOut.join(', ')} ${stillOut.length > 1 ? 'are' : 'is'} still out in the wilds…` : who ? `${who}'s soul is still exploring…` : 'Waiting for the others…'}</p>
     </div>
   );
 }
@@ -831,6 +901,7 @@ function Duels({ c, fight }: { c: Campaign; fight: Fight }) {
   const finals = c.s.phase === 'finals';
   const list = finals ? c.s.bracket : c.s.duels;
   const mine = c.humanDuel(list);
+  const online = !!isOnline(c);
   const [simming, setSimming] = useState(false);
   const pending = list.some((d) => d.winner === null && !d.human && d.b !== null);
   const done = list.every((d) => d.winner !== null && (!finals || d.winner !== 'draw'));
@@ -846,15 +917,15 @@ function Duels({ c, fight }: { c: Campaign; fight: Fight }) {
     const duelists = { left: characterUrl(playerLook()), right: characterUrl(opp.look ?? lookFor(opp.seat)) };
     fight(c.deckFor(opp.seat), opp.name, `${finals ? 'Standoff' : `Round ${c.s.round} duel`} vs ${opp.name}`, (w) => {
       if (finals && w === 'draw') return; // a standoff can't end in a draw: fight again
-      c.recordHumanDuel(list, w === 'draw' ? 'draw' : w === 0 ? 0 : opp.seat);
+      c.recordHumanDuel(list, w === 'draw' ? 'draw' : w === 0 ? c.me : opp.seat);
     }, undefined, duelists);
   };
 
   // Only your own pairing is shown: you and your opponent facing off in the Acropolis.
-  const yours = list.find((d) => d.a === 0 || d.b === 0);
-  const oppSeat = yours && yours.b !== null ? (yours.a === 0 ? yours.b : yours.a) : null;
+  const yours = list.find((d) => d.a === c.me || d.b === c.me);
+  const oppSeat = yours && yours.b !== null ? (yours.a === c.me ? yours.b : yours.a) : null;
   const opp = oppSeat !== null ? c.player(oppSeat) : null;
-  const result = yours && yours.winner !== null && opp ? (yours.winner === 'draw' ? 'draw' : yours.winner === 0 ? 'won' : 'lost') : null;
+  const result = yours && yours.winner !== null && opp ? (yours.winner === 'draw' ? 'draw' : yours.winner === c.me ? 'won' : 'lost') : null;
   return (
     <div className="duel-lobby">
       <img className="duel-lobby-bg" src="front/landing.png" alt="" />
@@ -868,9 +939,11 @@ function Duels({ c, fight }: { c: Campaign; fight: Fight }) {
       <div className="duel-lobby-foot">
         {result && <p className={`faceoff-result ${result}`}>{result === 'won' ? 'Victory' : result === 'lost' ? 'Defeat' : 'A draw'}</p>}
         {!opp && <p className="muted">{finals ? 'The standoff goes on without you.' : 'No opponent this round: you rest while the others duel.'}</p>}
-        {mine && <button className="btn primary" disabled={!c.deckReady(0)} onClick={() => play(mine)}>Begin the duel</button>}
-        {mine && !c.deckReady(0) && <span className="bad small">Your deck needs exactly {DECK_SIZE} cards. Use the Deck button above.</span>}
-        {!mine && done && <button className="btn primary" onClick={() => (finals ? c.finishBracketRound() : c.finishDuels())}>Continue</button>}
+        {mine && online && <span className="muted">Your duel is about to begin…</span>}
+        {mine && !online && <button className="btn primary" disabled={!c.deckReady(c.me)} onClick={() => play(mine)}>Begin the duel</button>}
+        {mine && !c.deckReady(c.me) && <span className="bad small">Your deck needs exactly {DECK_SIZE} cards. Use the Deck button above.</span>}
+        {!mine && done && !online && <button className="btn primary" onClick={() => (finals ? c.finishBracketRound() : c.finishDuels())}>Continue</button>}
+        {!mine && done && online && <span className="muted">The next round begins…</span>}
         {!mine && !done && <span className="muted">The other duels are still being fought…</span>}
       </div>
     </div>
@@ -919,11 +992,19 @@ function PackImg({ set, className = '' }: { set: PackSet; className?: string }) 
 
 /** Prize packs: pick a set, watch it open, and the cards join your permanent collection. */
 function Reward({ c }: { c: Campaign }) {
-  const champ = c.s.champion === 0;
-  const pr = c.s.prizes ?? { left: 0, opened: [] };
+  const champ = c.s.champion === c.me;
+  const pr = c.human.prizes ?? c.s.prizes ?? { left: 0, opened: [] };
+  const doneHere = !!c.human.prizesDone;
   const [opening, setOpening] = useState<{ pack: OpenedPack; n: number; revealed: boolean } | null>(null);
   const busy = !!opening && !opening.revealed;
   const open = (set: PackSet) => { if (busy) return; const pack = c.openPrize(set); if (pack) setOpening((o) => ({ pack, n: (o?.n ?? 0) + 1, revealed: false })); };
+  // Online, the server opens the pack: show it opening when it arrives.
+  const shown = useRef(pr.opened.length);
+  useEffect(() => {
+    if (pr.opened.length <= shown.current) return;
+    shown.current = pr.opened.length;
+    if (isOnline(c)) { const pack = pr.opened[pr.opened.length - 1]; setOpening((o) => ({ pack, n: (o?.n ?? 0) + 1, revealed: false })); }
+  }, [pr.opened.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = pr.left + pr.opened.length;
   return (
     <div className="panel reward">
@@ -944,7 +1025,9 @@ function Reward({ c }: { c: Campaign }) {
           </div>
         </>
       ) : (
-        <div className="setup-actions"><button className="btn primary" disabled={busy} onClick={() => c.finishPrizes()}>Continue</button></div>
+        doneHere
+          ? <p className="muted">Waiting for {c.humans.filter((p) => !p.prizesDone).map((p) => p.name).join(', ')} to open their packs…</p>
+          : <div className="setup-actions"><button className="btn primary" disabled={busy} onClick={() => c.finishPrizes()}>Continue</button></div>
       )}
     </div>
   );
@@ -954,12 +1037,12 @@ function Over({ c, onNew }: { c: Campaign; onNew: () => void }) {
   const champ = c.player(c.s.champion!);
   return (
     <div className="panel over">
-      <h2>{champ.human ? 'Victory' : `${champ.name} is Champion`}</h2>
-      {!!c.s.prizes?.opened.length && (
+      <h2>{champ.seat === c.me ? 'Victory' : `${champ.name} is Champion`}</h2>
+      {!!(c.human.prizes ?? c.s.prizes)?.opened.length && (
         <>
           <p>Added to your permanent collection:</p>
           <div className="prize-summary">
-            {c.s.prizes.opened.flatMap((pk, n) => pk.cards.map((id, k) => <CardImg key={`${n}-${k}`} card={getCard(id)} className={pk.rares.includes(k) ? 'rare' : ''} />))}
+            {(c.human.prizes ?? c.s.prizes)!.opened.flatMap((pk, n) => pk.cards.map((id, k) => <CardImg key={`${n}-${k}`} card={getCard(id)} className={pk.rares.includes(k) ? 'rare' : ''} />))}
           </div>
         </>
       )}

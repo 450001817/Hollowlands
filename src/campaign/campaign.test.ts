@@ -129,7 +129,7 @@ describe('run', () => {
     expect(p.soul).toBe(soulBefore);
     expect(p.deck.length).toBe(deckBefore + 1);
     c.returnHome(0);
-    expect(c.s.phase).toBe('others');
+    expect(c.s.phase).toBe('prep'); // home: deck building before the duels
   });
 
   it('wagers: lost only on a loss, a win lowers the binding cost by the wager, one battle per hollow', () => {
@@ -210,14 +210,18 @@ describe('whole game', () => {
       expect(c.s.phase).toBe('region');
       c.chooseRegion(0, 'Vast');
       c.returnHome(0);
+      expect(c.s.phase).toBe('prep');
       await c.runBots();
+      expect(c.s.phase).toBe('prep'); // the bots are back, but you haven't finished your deck yet
+      c.finishBuild();
       expect(c.s.phase).toBe('duels');
       for (const p of c.s.players) if (!p.human) expect(p.run?.done).toBe(true);
       const mine = c.humanDuel(c.s.duels);
       if (mine) c.recordHumanDuel(c.s.duels, await c.simulateDuel(mine.a, mine.b!));
       await c.simulateDuels(c.s.duels);
       c.finishDuels();
-      while (c.s.phase === 'finals') {
+      while (c.s.phase === 'prep' || c.s.phase === 'finals') {
+        if (c.s.phase === 'prep') { c.finishBuild(); continue; } // deck building before each standoff round
         const m = c.humanDuel(c.s.bracket);
         if (m) c.recordHumanDuel(c.s.bracket, await c.simulateDuel(m.a, m.b!));
         await c.simulateDuels(c.s.bracket);

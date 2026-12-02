@@ -14,6 +14,20 @@ The online server (`server/index.ts`) is **authoritative**: every match runs the
 - **Dropped connections:** a dropped player has 60 seconds to reconnect (the browser rejoins automatically) before forfeiting.
 - **Tests:** `server/server.test.ts` plays real duels between two WebSocket clients and checks that no hidden card ever reaches the other player.
 
+### Full online games (2 to 8 players)
+
+From **New game → Play online**: *Host a game* (choose 2 to 8 seats and share the 5-letter code), *Join* with a friend's code, or *Quick game* (joins an open game; it starts when full, or 30 seconds after a second player arrives). Bots fill the empty seats. The whole game runs on the server (`server/game-host.ts`):
+- **What players see:** each player sees only their own cards and draft pack, never the seed (`src/net/campaign-view.ts`).
+- **What players can do:** only whitelisted actions for their own seat.
+- **Battles:** every battle (wild hollows, champion duels, standoffs) is a server match.
+
+Keeping the game moving:
+- **Action clock:** every decision a player owes (a draft pick, a step in a run, a turn or choice in a match, opening a pack) has a **1-minute clock**. When it runs out, a bot makes that one decision and the player gets a strike. After **3 strikes** a bot takes their seat for the rest of the game.
+- **Deck building:** decks are built only after the draft and before each champion match (the round's duels and each standoff round), with a **5-minute limit**. Unfinished decks are completed automatically when time runs out. A player home early from a run builds with no limit; the 5 minutes start when the last player is home. Solo games use the same phases without the clocks.
+- **Reconnecting:** reloading the page drops you back into your game.
+
+**Not yet secure:** prize-pack cards are decided by the server, but are still added to each browser's own collection until accounts arrive.
+
 ### Hosting on Render
 
 `render.yaml` describes one free web service. It builds the game and the server (`npm run build && npm run build:server`), then runs `npm start`, which serves the game and the online server (WebSockets at `/ws`) on Render's port.

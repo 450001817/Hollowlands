@@ -2,6 +2,8 @@
 import type { Choice, Fx, GameState, PlayerId } from '../game/types';
 import type { Look } from '../campaign/profile';
 import type { Action } from './view';
+import type { CampaignState } from '../campaign/campaign';
+import type { GameAction } from './campaign-view';
 
 /** Browser → server. */
 export type ClientMsg =
@@ -18,7 +20,21 @@ export type ClientMsg =
   | { t: 'answer'; v: unknown }
   /** Back in the match after a dropped connection. */
   | { t: 'rejoin'; matchId: string; seatKey: string }
-  | { t: 'leave' };
+  | { t: 'leave' }
+  // ── Full games (the campaign), 2 to 8 players ──
+  /** Host a game with this many seats (empty seats are filled with bots when it starts). */
+  | { t: 'hostGame'; seats: number }
+  | { t: 'joinGame'; code: string }
+  /** Join any open game that's waiting for players (or host a new one if there's none). */
+  | { t: 'quickGame' }
+  /** The host starts the game (bots take the empty seats). */
+  | { t: 'startGame' }
+  | { t: 'leaveGame' }
+  | { t: 'gameAction'; action: GameAction }
+  | { t: 'rejoinGame'; gameId: string; key: string };
+
+/** A game being gathered: who has joined so far. */
+export interface LobbyView { code: string; seats: number; members: { name: string; look: Look; host: boolean }[]; youHost: boolean; quick: boolean }
 
 /** What a player sees of the match right now (their own view: they are always player 0). */
 export interface MatchView {
@@ -32,6 +48,8 @@ export interface MatchView {
   draw: 'none' | 'sent' | 'received';
   /** The opponent has dropped and has this many seconds left to come back before forfeiting. */
   oppAway?: number;
+  /** Seconds left on this player's move (online matches have a 1-minute clock per decision). */
+  timeLeft?: number;
 }
 
 /** Server → browser. */
@@ -41,8 +59,16 @@ export type ServerMsg =
   | { t: 'room'; code: string }
   | { t: 'error'; msg: string }
   /** A match has started. Keep matchId and seatKey to rejoin after a dropped connection. */
-  | { t: 'match'; matchId: string; seatKey: string; you: { name: string; look: Look }; opp: { name: string; look: Look } }
+  | { t: 'match'; matchId: string; seatKey: string; you: { name: string; look: Look }; opp: { name: string; look: Look };
+      /** In a full game: what the battle is, the region it's fought in (for its look and music), and the wild hollow's sprite. */
+      title?: string; theme?: string; oppSprite?: string }
   | ({ t: 'state' } & MatchView)
-  | { t: 'ended'; winner: PlayerId | 'draw' | null; reason: string };
+  | { t: 'ended'; winner: PlayerId | 'draw' | null; reason: string }
+  | { t: 'lobby'; lobby: LobbyView | null }
+  /** A full game: this player's view of it, their seat, and the key to rejoin it later. */
+  | { t: 'game'; gameId: string; key: string; me: number; view: CampaignState;
+      /** The clock running on this player now (seconds left), and whether a bot has taken their seat. */
+      timer: { label: string; left: number } | null; absent: boolean }
+  | { t: 'gameOver' };
 
 export const ROOM_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
