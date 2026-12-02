@@ -247,6 +247,7 @@ export class GameHost {
       case 'learn': c.learn(seat, str(a.id) as never); break;
       case 'conjure': c.conjure(seat, str(a.cardId)); break;
       case 'battle': this.startBattle(seat, int(a.key), int(a.wager)); break;
+      case 'challenge': this.startChallenge(seat, int(a.target), int(a.wager)); break;
       case 'duel': break; // duels start by themselves once deck building is over
       case 'openPrize': if (PACK_SETS.includes(a.set)) c.openPrize(a.set, seat); break;
       case 'finishPrizes': c.finishPrizes(seat); break;
@@ -276,12 +277,31 @@ export class GameHost {
    * whose Soul Mage each side shows: a bot opponent in a champion duel still shows that bot's own mage. Looks must be
    * right here, because the match is announced to both players as soon as it's made.
    */
-  private newMatch(sides: [number, number | 'bot'], lookSeats: [number, number], decks: [string[], string[]], names: [string, string], title: string, theme: string | undefined, oppSprite: string | undefined, onEnd: (w: PlayerId | 'draw' | null) => void) {
+  /**
+   * Challenge another player's shade in this scene. The challenged player is never asked anything: a bot plays their
+   * deck, so they carry on exploring undisturbed.
+   */
+  startChallenge(seat: number, target: number, wager: number) {
+    const c = this.c, p = c.player(seat);
+    if (this.battles.has(seat) || !p.run || p.recalled) return;
+    const t = c.player(target);
+    const b = c.startChallenge(seat, target, wager);
+    if (!t || !b) return;
+    const scene = WORLD[p.run.scene];
+    const m = this.newMatch([seat, 'bot'], [seat, target], [c.deckFor(seat), b.deck], [p.name, b.name], `Challenge: ${t.name}'s shade · ${wager} soul wagered`, scene.region, undefined, (w) => {
+      this.battles.delete(seat);
+      c.endChallenge(seat, target, wager, w === 'draw' || w === null ? 'draw' : w === 0);
+      this.changed();
+    }, true);
+    this.battles.set(seat, m);
+  }
+
+  private newMatch(sides: [number, number | 'bot'], lookSeats: [number, number], decks: [string[], string[]], names: [string, string], title: string, theme: string | undefined, oppSprite: string | undefined, onEnd: (w: PlayerId | 'draw' | null) => void, souls = false) {
     const seatOf = (x: number | 'bot'): Client | 'bot' => (x === 'bot' || this.absent[x] ? 'bot' : this.seats[x] ?? 'bot');
     const look = (x: number) => this.c.player(x).look ?? lookFor(x);
     const m = new NetMatch({
       seats: [seatOf(sides[0]), seatOf(sides[1])], decks, names, looks: [look(lookSeats[0]), look(lookSeats[1])],
-      extras: [{ title, theme, oppSprite }, { title, theme }],
+      extras: [{ title, theme, oppSprite, souls }, { title, theme, souls }],
       // A dropped player's turns run on the 1-minute clock like anyone's; after 3 strikes a bot finishes for them.
       onAbandon: 'bot',
       actionMs: this.solo ? undefined : timing.action,

@@ -115,3 +115,33 @@ describe('online games', () => {
     a.ws.close(); b.ws.close();
   }, 90000);
 });
+
+describe('challenging a shade', () => {
+  it("starts a match for the challenger only: a bot plays the challenged player's deck and they are never asked anything", async () => {
+    const { GameHost } = await import('./game-host');
+    const sent: [string, unknown][] = [];
+    const fake = (name: string) => ({ ws: { readyState: WebSocket.OPEN, send: (d: string) => sent.push([name, JSON.parse(d)]) }, name, look }) as never;
+    const ana = fake('Ana'), bo = fake('Bo');
+    const host = new GameHost([ana, bo], 4);
+    const c = host.c;
+    while (c.s.phase === 'draft') for (const seat of [0, 1]) c.draftPick(0, seat);
+    for (const seat of [0, 1]) { c.setBuild(seat, autoBuild(c.player(seat).deck)); c.finishBuild(seat); }
+    c.chooseRegion(0, 'Vast'); c.chooseRegion(1, 'Vast');
+    c.player(0).soul = 9;
+    host.act(0, { fn: 'challenge', target: 1, wager: 6 });
+    const m = host.battles.get(0)!;
+    expect(m).toBeTruthy();
+    expect(m.o.names).toEqual(['Ana', "Bo's shade"]);
+    expect(m.bots).toEqual([false, true]);
+    expect(m.o.extras?.[0]).toMatchObject({ souls: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent.some(([to, msg]) => to === 'Bo' && (msg as { t: string }).t === 'match')).toBe(false);
+    expect(sent.some(([to, msg]) => to === 'Ana' && (msg as { t: string }).t === 'match')).toBe(true);
+    // Ana concedes: she pays her wager; Bo is untouched.
+    m.g.concede(0); m.flush();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(host.battles.has(0)).toBe(false);
+    expect(c.player(0).soul).toBe(3);
+    host.end();
+  });
+});

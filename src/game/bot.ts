@@ -6,6 +6,7 @@
 // Kill Zone: a creature that can cross on its next turn is a decisive threat, so the bot races its own threats and
 // answers the opponent's. Choices inside effects ("pick a creature", "pick a space") use quick rules of thumb.
 import { Game, GameOver, other, scoreRow } from './engine';
+import { breathe } from './breathe';
 import type { Agent, Choice, Inst, PlayerId, Pos, Unit } from './types';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -223,6 +224,7 @@ export async function applyAction(g: Game, p: PlayerId, a: BotAction) {
 
 /** A copy of g with action a played (or null if it failed). */
 async function after(g: Game, p: PlayerId, a: BotAction | null): Promise<Game | null> {
+  await breathe(); // on the server, let other games' messages out between candidates
   const sim = g.clone(simAgents);
   if (!a) return sim;
   try { await applyAction(sim, p, a); return sim; } catch { return null; }

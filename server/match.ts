@@ -22,7 +22,7 @@ export interface MatchOpts {
   names: [string, string];
   looks: [Look, Look];
   /** Per seat: the battle's title, the region it's fought in, and the opponent's sprite (a wild hollow). */
-  extras?: [{ title?: string; theme?: string; oppSprite?: string }, { title?: string; theme?: string; oppSprite?: string }];
+  extras?: [MatchExtras, MatchExtras];
   /** When a dropped player doesn't come back: 'concede' (duels) or 'bot' (a full game: a bot plays on for them). */
   onAbandon?: 'concede' | 'bot';
   /** The result, from the server's seats (0 = seats[0]). */
@@ -32,6 +32,7 @@ export interface MatchOpts {
   /** A player's clock ran out. Returns true if they've now struck out (a bot takes over, or they concede). */
   onTimeout?: (p: PlayerId) => boolean;
 }
+type MatchExtras = { title?: string; theme?: string; oppSprite?: string; souls?: boolean };
 /** Timeouts before a player in a plain duel concedes. */
 const DUEL_STRIKES = 3;
 

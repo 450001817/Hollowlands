@@ -403,3 +403,60 @@
 .online-banner { position: sticky; top: 0; z-index: 40; padding: 8px 14px; text-align: center; background: rgba(20, 8, 30, 0.95); color: var(--gold); box-shadow: 0 2px 0 #000; }
 .online-banner.bad { color: #ff9a8a; }
 .campaign-head .btn.glow { border-color: var(--gold); box-shadow: 0 0 8px rgba(242, 201, 76, 0.35); }
+
+/* ───── Other players in the wilds: their shades ───── */
+.player-shade {
+  position: absolute; transform: translateX(-50%); background: none; border: 0; padding: 0; cursor: pointer;
+  display: flex; flex-direction: column-reverse; align-items: center;
+  animation: shade-arrive 0.7s ease-out both;
+}
+.player-shade .shade-sprite { opacity: 0.86; filter: drop-shadow(0 0 4px rgba(167, 125, 224, 0.55)) drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.35)); transition: filter 0.15s; }
+.player-shade:hover .shade-sprite, .player-shade:focus-visible .shade-sprite { opacity: 1; filter: drop-shadow(0 0 7px rgba(190, 140, 255, 0.95)); }
+.player-shade:hover { z-index: 800 !important; }
+.shade-sprite.blank { display: block; width: 100%; aspect-ratio: 78 / 128; }
+/* The name floats above the head, in soul purple, only while pointed at. */
+.shade-name {
+  position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -4px); white-space: nowrap; pointer-events: none;
+  font-size: 13px; color: #c9a2ff; text-shadow: 0 0 6px rgba(150, 90, 255, 0.9), 1px 1px 0 #000;
+  opacity: 0; transition: opacity 0.15s, transform 0.15s;
+}
+.player-shade:hover .shade-name, .player-shade:focus-visible .shade-name { opacity: 1; transform: translate(-50%, -8px); }
+@keyframes shade-arrive { from { opacity: 0; filter: blur(4px) brightness(1.8); } to { opacity: 1; filter: none; } }
+
+/* A departing shade: it dissolves, a puff of purple mist blooms, and a trail drifts off the way they went. */
+.shade-vanish { position: absolute; transform: translateX(-50%); pointer-events: none; --dx: 0%; --dy: -420%; }
+.shade-vanish.to-right { --dx: 900%; --dy: -50%; }
+.shade-vanish.to-left { --dx: -900%; --dy: -50%; }
+.shade-vanish.to-up { --dx: 0%; --dy: -650%; }
+.shade-vanish.to-down { --dx: 0%; --dy: 220%; }
+.shade-vanish .shade-sprite { animation: shade-dissolve 0.75s ease-in forwards; }
+@keyframes shade-dissolve {
+  0% { opacity: 0.9; filter: brightness(1) blur(0); }
+  40% { opacity: 0.8; filter: brightness(1.9) hue-rotate(-20deg) blur(1px); }
+  100% { opacity: 0; filter: brightness(2.4) blur(6px); transform: translate(calc(var(--dx) * 0.04), -6%) scaleY(1.08); }
+}
+.mist-puff {
+  position: absolute; left: 50%; top: 45%; width: 130%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(0.3);
+  background: radial-gradient(circle, rgba(196, 150, 255, 0.85) 0%, rgba(140, 80, 230, 0.55) 35%, rgba(90, 40, 170, 0) 70%);
+  filter: blur(3px); animation: mist-puff 1s ease-out forwards;
+}
+@keyframes mist-puff { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); } }
+.mist-wisp {
+  position: absolute; left: 30%; top: calc(30% + var(--j) * 22%); width: 42%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(215, 180, 255, 0.95) 0%, rgba(150, 90, 240, 0.6) 40%, rgba(90, 40, 170, 0) 72%);
+  filter: blur(2px); animation: mist-trail 1.6s cubic-bezier(0.25, 0.6, 0.35, 1) forwards;
+}
+@keyframes mist-trail {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  18% { opacity: 1; }
+  60% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * var(--k)), calc(var(--dy) * var(--k) + var(--j) * 60%)) scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) { .mist-wisp, .mist-puff { display: none; } .player-shade { animation: none; } }
+
+/* Challenging a shade */
+.challenge-panel { display: flex; gap: 20px; align-items: center; max-width: 620px; }
+.challenge-shade { width: 150px; flex: none; display: grid; place-items: center; filter: drop-shadow(0 0 10px rgba(167, 125, 224, 0.7)); }
+.challenge-shade img { width: 100%; image-rendering: pixelated; }
+.challenge-body { display: flex; flex-direction: column; gap: 10px; }
+.shade-title { color: #c9a2ff; text-shadow: 0 0 8px rgba(150, 90, 255, 0.7); margin: 0; }

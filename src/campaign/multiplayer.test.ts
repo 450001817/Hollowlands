@@ -101,4 +101,30 @@ describe('a game with several real players', () => {
     c.setBuild(0, []);
     expect(c.canFight(0)).toBe(false);
   });
+  it("lets a player challenge another player's shade in the same scene, once a run, for empowerment at 3 soul : 1", () => {
+    const c = three();
+    while (c.s.phase === 'draft') for (const seat of [0, 1, 2]) c.draftPick(0, seat);
+    for (const seat of [0, 1, 2]) { c.setBuild(seat, autoBuild(c.player(seat).deck)); c.finishBuild(seat); }
+    c.chooseRegion(0, 'Peaks'); c.chooseRegion(1, 'Peaks'); c.chooseRegion(2, 'Vast');
+    const ana = c.player(0), bo = c.player(1);
+    ana.soul = 10;
+    expect(c.cannotChallenge(0, 2, 3)).toMatch(/not here/); // Cy is in another region
+    expect(c.cannotChallenge(0, 1, 2)).toMatch(/at least 3/);
+    expect(c.cannotChallenge(0, 1, 11)).toMatch(/that much/);
+    const boSkill = bo.skill, boSoul = bo.soul;
+    const b = c.startChallenge(0, 1, 7)!;
+    expect(b.deck).toEqual(bo.build); // the shade fights with Bo's own deck
+    expect(c.cannotChallenge(0, 1, 3)).toMatch(/already challenged/);
+    const skill = ana.skill;
+    c.endChallenge(0, 1, 7, true);
+    expect(ana.skill).toBe(skill + 2); // 7 soul: two empowerments
+    expect(ana.soul).toBe(10); // a win keeps the wager
+    expect(bo.skill).toBe(boSkill); expect(bo.soul).toBe(boSoul); // Bo risked nothing
+    expect(bo.run!.log.at(-1)).toMatch(/challenged your shade and won/);
+    // Bo challenges Ana back and loses: the wager is paid.
+    bo.soul = 9;
+    c.startChallenge(1, 0, 6);
+    c.endChallenge(1, 0, 6, false);
+    expect(bo.soul).toBe(3);
+  });
 });

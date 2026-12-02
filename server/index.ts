@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { WebSocket, WebSocketServer } from 'ws';
 import { validateDeck } from '../src/game/decks';
 import type { PlayerId } from '../src/game/types';
@@ -168,21 +169,51 @@ function resumeSolo(c: Client): boolean {
 }
 
 // ───── HTTP (the built game) and the WebSocket endpoint ─────
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.otf': 'font/otf', '.ttf': 'font/ttf', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
   if (req.url?.startsWith('/api/') || req.url?.startsWith('/auth/')) {
     handleApi(req, res).then((done) => { if (!done) { res.writeHead(404); res.end(); } }).catch((e) => { log('api failed', e); if (!res.headersSent) res.writeHead(500); res.end(); });
     return;
   }
-  const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  serveStatic(req, res);
+});
+
+// ───── the built game: cached by browsers (and Cloudflare, in front of Render) so art loads once ─────
+// Files with a content hash in their name (dist/assets) never change: cached for a year. Art and other files are
+// cached for a week and checked by ETag after that (a redeploy with new art gives new ETags). index.html is always
+// checked, so a new build is picked up at once. Text files are gzipped once and kept in memory.
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const gzipped = new Map<string, { etag: string; body: Buffer }>();
+function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
+  let url: string;
+  try { url = decodeURIComponent((req.url ?? '/').split('?')[0]); } catch { res.writeHead(400); res.end(); return; }
   let file = path.join(DIST, url);
   if (!file.startsWith(DIST)) { res.writeHead(403); res.end(); return; }
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
-  if (!fs.existsSync(file)) { res.writeHead(404); res.end('Build the game first (npm run build).'); return; }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+  let st = fs.statSync(file, { throwIfNoEntry: false });
+  if (!st || st.isDirectory()) { file = path.join(DIST, 'index.html'); st = fs.statSync(file, { throwIfNoEntry: false }); }
+  if (!st) { res.writeHead(404); res.end('Build the game first (npm run build).'); return; }
+  const ext = path.extname(file);
+  const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  const rel = path.relative(DIST, file).split(path.sep).join('/');
+  const headers: Record<string, string> = {
+    'Content-Type': TYPES[ext] ?? 'application/octet-stream',
+    ETag: etag,
+    'Cache-Control': rel === 'index.html' ? 'no-cache' : rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=604800',
+    Vary: 'Accept-Encoding',
+  };
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return; }
+  if (COMPRESSIBLE.has(ext) && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+    let gz = gzipped.get(file);
+    if (!gz || gz.etag !== etag) { gz = { etag, body: zlib.gzipSync(fs.readFileSync(file), { level: 9 }) }; gzipped.set(file, gz); }
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': String(gz.body.length) });
+    res.end(req.method === 'HEAD' ? undefined : gz.body);
+    return;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': String(st.size) });
+  if (req.method === 'HEAD') { res.end(); return; }
   fs.createReadStream(file).pipe(res);
-});
+}
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 const clients = new WeakMap<WebSocket, Client>();
 wss.on('connection', (ws, req) => {

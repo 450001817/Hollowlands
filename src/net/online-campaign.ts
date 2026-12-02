@@ -73,6 +73,8 @@ export class OnlineCampaign extends Campaign {
   override finishPrizes() { this.sendAction({ fn: 'finishPrizes' }); }
   /** Battle a wild hollow: the server starts the match. */
   requestBattle(key: number, wager: number) { this.sendAction({ fn: 'battle', key, wager }); }
+  /** Challenge another player's shade here: the server starts the match (a bot plays their deck). */
+  requestChallenge(target: number, wager: number) { this.sendAction({ fn: 'challenge', target, wager }); }
   // The server runs the bots and the other duels.
   override async runBots() {}
   override async simulateDuels() {}

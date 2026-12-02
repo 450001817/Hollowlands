@@ -59,9 +59,13 @@ export interface OnlineState {
   lobby: LobbyView | null;
   campaign: OnlineCampaign | null;
   /** The current battle's title, region and the wild hollow's sprite (in a full game). */
-  matchInfo: { title?: string; theme?: string; oppSprite?: string } | null;
+  matchInfo: { title?: string; theme?: string; oppSprite?: string; souls?: boolean } | null;
 }
 const GAME_KEY = 'hollowlands.online.game';
+/** Battle steps with animations are shown at least this far apart (ms)… */
+const STEADY_MS = 200;
+/** …or this far apart while catching up on several. */
+const CATCH_UP_MS = 70;
 const REJOIN_KEY = 'hollowlands.online.rejoin';
 
 /** The one connection to the game server (reconnects, and rejoins a running match after a dropped connection). */
@@ -117,7 +121,39 @@ export class Connection {
     this.connect(p?.name ?? 'Nameless', p?.look ?? DEFAULT_LOOK);
   }
 
-  private onMessage(m: ServerMsg) {
+  // ── Smooth playback of battles ──
+  // The server sends a battle step by step at its own pace, but the network (and a busy server) can bunch the steps
+  // up. Steps that carry animations are played back at least STEADY_MS apart, so they never pile onto each other;
+  // if several are waiting, they're played faster to catch up. Steps without animations go straight through.
+  private playQueue: ServerMsg[] = [];
+  private playTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastPlayed = 0;
+  private lastHadFx = false;
+  /** The player has left the match on screen: ignore its stragglers until the next match starts. */
+  private leftMatch = false;
+  private playback(m: ServerMsg) { this.playQueue.push(m); this.pump(); }
+  private pump() {
+    if (this.playTimer) return;
+    while (this.playQueue.length) {
+      const gap = this.playQueue.length > 4 ? CATCH_UP_MS : STEADY_MS;
+      const wait = this.lastHadFx ? this.lastPlayed + gap - performance.now() : 0;
+      if (wait > 0) { this.playTimer = setTimeout(() => { this.playTimer = null; this.pump(); }, wait); return; }
+      const m = this.playQueue.shift()!;
+      this.lastPlayed = performance.now();
+      this.lastHadFx = m.t === 'state' && m.fx.length > 0;
+      this.onMessage(m, true);
+    }
+  }
+  /** Play everything still waiting at once (a new match is starting). */
+  private drain() {
+    if (this.playTimer) { clearTimeout(this.playTimer); this.playTimer = null; }
+    for (const m of this.playQueue.splice(0)) this.onMessage(m, true);
+    this.lastHadFx = false;
+  }
+
+  private onMessage(m: ServerMsg, played = false) {
+    if (!played && (m.t === 'state' || m.t === 'ended')) { this.playback(m); return; }
+    if (m.t === 'match') { this.drain(); this.leftMatch = false; }
     switch (m.t) {
       case 'welcome': this.set({ status: 'online', error: null }); break;
       case 'queued': this.set({ queued: true, room: null, error: null }); break;
@@ -126,7 +162,7 @@ export class Connection {
       case 'match':
         sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ matchId: m.matchId, seatKey: m.seatKey }));
         this.set({ queued: false, room: null, error: null, you: m.you, opp: m.opp, ended: null, game: this.state.game && !this.state.ended ? this.state.game : null,
-          matchInfo: m.title || m.theme || m.oppSprite ? { title: m.title, theme: m.theme, oppSprite: m.oppSprite } : null });
+          matchInfo: m.title || m.theme || m.oppSprite ? { title: m.title, theme: m.theme, oppSprite: m.oppSprite, souls: m.souls } : null });
         break;
       case 'lobby': this.set({ lobby: m.lobby, error: null }); break;
       case 'game': {
@@ -150,6 +186,7 @@ export class Connection {
       }
       case 'account': setAccount(m.me); break;
       case 'state': {
+        if (this.leftMatch) break;
         let g = this.state.game;
         if (!g || this.state.ended) { g = new OnlineGame(this, m.s); this.set({ game: g, ended: null }); }
         g.apply(m);
@@ -157,6 +194,7 @@ export class Connection {
       }
       case 'ended':
         sessionStorage.removeItem(REJOIN_KEY);
+        if (this.leftMatch) break;
         this.set({ ended: { winner: m.winner, reason: m.reason } });
         break;
     }
@@ -170,6 +208,10 @@ export class Connection {
   leaveMatch() {
     if (this.state.game && !this.state.ended) this.send({ t: 'leave' });
     sessionStorage.removeItem(REJOIN_KEY);
+    // The match's last updates (and its result) may still be on their way: they must not bring it back on screen.
+    this.leftMatch = true;
+    if (this.playTimer) { clearTimeout(this.playTimer); this.playTimer = null; }
+    this.playQueue = [];
     this.set({ game: null, ended: null, opp: null, matchInfo: null });
   }
   // ── full games ──

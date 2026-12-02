@@ -35,11 +35,13 @@ export function OnlineGameScreen({ onMatchChange, resume }: { onMatchChange: (b:
   useMusic(exploring && !on.game ? 'explore' : 'acropolis', exploring ?? 'Acropolis');
 
   if (on.game) {
-    const wild = !!on.matchInfo?.oppSprite;
+    // In the wilds you fight as a soul: against a wild hollow, or another player's shade.
+    const souls = !!on.matchInfo?.souls;
+    const wild = !!on.matchInfo?.oppSprite || souls;
     return (
       <Match key={on.game.s.players[1].name + on.game.s.first} game={on.game} title={on.matchInfo?.title ?? `${on.game.s.players[0].name} vs ${on.game.s.players[1].name}`}
         musicPlace={(on.matchInfo?.theme as MusicPlace | undefined) ?? 'Acropolis'}
-        duelists={{ left: on.you ? characterUrl(on.you.look, wild) : undefined, right: on.matchInfo?.oppSprite ?? (on.opp ? characterUrl(on.opp.look) : undefined) }}
+        duelists={{ left: on.you ? characterUrl(on.you.look, wild) : undefined, right: on.matchInfo?.oppSprite ?? (on.opp ? characterUrl(on.opp.look, souls) : undefined) }}
         onExit={() => connection.leaveMatch()} />
     );
   }

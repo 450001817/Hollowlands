@@ -58,6 +58,8 @@ export type GameAction =
   | { fn: 'conjure'; cardId: string }
   /** Battle a wild hollow in this scene, wagering soul. */
   | { fn: 'battle'; key: number; wager: number }
+  /** Challenge the shade of another player in this scene (a bot plays their deck; they're never interrupted). */
+  | { fn: 'challenge'; target: number; wager: number }
   /** Ready for this round's duel (or standoff): it starts when both duelists are ready. */
   | { fn: 'duel' }
   | { fn: 'openPrize'; set: PackSet }

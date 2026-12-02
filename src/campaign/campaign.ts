@@ -58,6 +58,8 @@ export const PACK_SIZE = 7;
 export const DRAFT_TOTAL = PACK_SIZE * 3;
 /** Decks are built to exactly this many cards from everything a player owns. */
 export const DECK_SIZE = 20;
+/** Challenging another player's shade: +1 empowerment on a win for every CHALLENGE_RATE soul wagered. */
+export const CHALLENGE_RATE = 3;
 /** Chance that a pack's rare slot actually holds a rare. */
 export const RARE_CHANCE = 0.25;
 export const SPELL_SLOTS = 2;
@@ -80,6 +82,8 @@ export interface RunState {
   /** This run's bounty: a hollow of the region worth extra empowerment when beaten or bound; and whether it's been claimed. */
   bounty?: string;
   bountyClaimed?: boolean;
+  /** Players (by seat) whose shade this player has challenged this run: each can be challenged once a run. */
+  challenged?: number[];
 }
 export interface CPlayer {
   seat: number; name: string; human: boolean;
@@ -556,6 +560,53 @@ export class Campaign {
       }
     }
     this.afterSpend(p);
+  }
+
+  // ───────────── Challenging another player's shade ─────────────
+  // Players exploring the same scene can see each other. One may challenge another's shade: the challenged player is
+  // never interrupted (a bot plays their deck), and only the challenger has anything at stake.
+  /** Why this challenge can't be made now (or null if it can). */
+  cannotChallenge(seat: number, target: number, wager: number): string | null {
+    const p = this.player(seat), t = this.player(target);
+    if (!p?.run || p.recalled || p.run.done) return 'Your soul is not out in the wilds.';
+    if (!t || target === seat || !t.run || t.recalled || t.run.scene !== p.run.scene) return 'They are not here.';
+    if (p.run.pending.length) return 'Finish your current choice first.';
+    if (p.run.challenged?.includes(target)) return `You have already challenged ${t.name} this run.`;
+    if (!Number.isInteger(wager) || wager < CHALLENGE_RATE) return `Wager at least ${CHALLENGE_RATE} soul.`;
+    if (wager > p.soul) return "You don't have that much soul energy.";
+    if (!this.deckFor(target).length) return 'Their shade has no deck to fight with.';
+    return null;
+  }
+  /** Start a challenge (nothing is paid now: the wager is lost only if the challenger loses). Returns the shade's deck. */
+  startChallenge(seat: number, target: number, wager: number): { deck: string[]; name: string } | null {
+    if (this.cannotChallenge(seat, target, wager)) return null;
+    const p = this.player(seat), t = this.player(target);
+    (p.run!.challenged ??= []).push(target);
+    p.run!.log.push(`You wager ${wager} soul and challenge ${t.name}'s shade.`);
+    this.emit();
+    return { deck: [...this.deckFor(target)], name: `${t.name}'s shade` };
+  }
+  /** A challenge is over. Win: +1 empowerment for every ${CHALLENGE_RATE} soul wagered. Lose: the wager is paid. */
+  endChallenge(seat: number, target: number, wager: number, won: boolean | 'draw') {
+    const p = this.player(seat), t = this.player(target);
+    const run = p.run;
+    if (!run) return;
+    const gain = Math.floor(wager / CHALLENGE_RATE);
+    if (won === 'draw') run.log.push(`You and ${t.name}'s shade fight to a standstill. You keep your ${wager} soul wager.`);
+    else if (won) {
+      p.skill += gain;
+      run.log.push(`You defeat ${t.name}'s shade (+${gain} empowerment${gain === 1 ? '' : 's'}).`);
+    } else if (this.knows(p, 'warbinding') && !run.warUsed) {
+      run.warUsed = true;
+      run.log.push(`${t.name}'s shade beats you, but War Binding holds: your ${wager} soul wager is not paid.`);
+    } else {
+      this.spend(p, wager);
+      run.log.push(`${t.name}'s shade beats you. You lose your ${wager} soul wager.`);
+    }
+    // The challenged player hears about it afterwards.
+    t.run?.log.push(won === 'draw' ? `${p.name} challenged your shade to a standstill.` : won ? `${p.name} challenged your shade and won.` : `${p.name} challenged your shade and lost ${wager} soul.`);
+    this.afterSpend(p);
+    this.emit();
   }
 
   // ───────────── Scenarios ─────────────

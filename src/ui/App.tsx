@@ -8,6 +8,7 @@ import { CampaignScreen } from './CampaignScreen';
 import { PlayScreen } from './PlayScreen';
 import { CharacterCreator, Landing, Lore, MainMenu } from './Front';
 import { loadKit } from './character';
+import { warmCardArt } from './preload';
 import { SoundToggle } from './SoundToggle';
 import { sfx } from './sound';
 import { useMusic } from './music';
@@ -33,6 +34,8 @@ export function App() {
   const [gameKey, setGameKey] = useState(0);
   useEffect(() => saveDecks(userDecks), [userDecks]);
   useEffect(() => { void loadKit(); }, []);
+  // Card art downloads quietly in the background, so cards show at once wherever they appear.
+  useEffect(() => { warmCardArt(); }, []);
   // The landing and main menu are tense and mystical; everywhere else in the Acropolis is calmer (runs and battles ask for their own).
   useMusic(screen === 'front' ? 'menu' : 'acropolis');
   // Every button clicks (special moments add their own sounds on top).
@@ -69,7 +72,7 @@ export function App() {
           <div className={`front-layer ${fromOrb ? 'orb-flash-in' : 'fade-in'}`}>
             <MainMenu
               profile={profile}
-              hasSave={me ? me.hasSolo : !!loadCampaign()}
+              hasSave={connection.hasGame() || (me ? me.hasSolo : !!loadCampaign())}
               onContinue={() => setScreen('game')}
               onNewGame={() => { if (me) { if (me.hasSolo) connection.abandonSolo(); } else saveCampaign(null); setGameKey((k) => k + 1); setScreen('game'); }}
               onCollection={() => setScreen('collection')}

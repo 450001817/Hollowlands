@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAMPION_POINTS, Campaign, isRareCard, type CPlayer, DECK_SIZE, DRAFT_TOTAL, type OpenedPack, PACK_SETS, PACK_SET_NAMES, type PackSet, autoBuild, type Duel, type Encounter, type EngageOpts, PACK_SIZE, START_SOUL,
+  CHAMPION_POINTS, CHALLENGE_RATE, Campaign, isRareCard, type CPlayer, DECK_SIZE, DRAFT_TOTAL, type OpenedPack, PACK_SETS, PACK_SET_NAMES, type PackSet, autoBuild, type Duel, type Encounter, type EngageOpts, PACK_SIZE, START_SOUL,
   type ScenarioResult, loadCampaign, regionName, saveCampaign,
 } from '../campaign/campaign';
 import { BODY_HEIGHT, REGION_INFO, WAGER_DISCOUNT, bodySize } from '../campaign/regions';
@@ -562,7 +562,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
   const run = p.run!;
   const scene = WORLD[run.scene];
   const here = run.scenes[run.scene];
-  const [sel, setSel] = useState<{ kind: 'creature'; key: number } | { kind: 'scenario'; idx: number } | null>(null);
+  const [sel, setSel] = useState<{ kind: 'creature'; key: number } | { kind: 'scenario'; idx: number } | { kind: 'shade'; seat: number } | null>(null);
   useEffect(() => setSel(null), [run.scene]);
   const firstScene = useRef(true);
   useEffect(() => { if (firstScene.current) { firstScene.current = false; return; } sfx('travel'); }, [run.scene]);
@@ -581,6 +581,8 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
     return () => clearTimeout(id);
   }, [run.scene]);
   const spots = LAYOUT[run.scene] ?? FALLBACK;
+  // Other players exploring this scene right now, seen as their souls.
+  const shades = c.s.players.filter((o) => o.seat !== c.me && o.human && o.run && !o.recalled && o.run.scene === run.scene);
   // Every creature (bound ones too, so binding one doesn't shuffle the rest) and interactable gets its spot, then
   // sprites that would overlap are nudged apart along the ground.
   const placed = spreadOut([
@@ -592,7 +594,29 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
       const spot = spots.creatures[i % spots.creatures.length];
       return { key: `c${i}`, spot, width: spritePct(e.cardId, BODY_HEIGHT[bodySize(e.cardId)] * spot.scale, 30, 11 * spot.scale), height: (BODY_HEIGHT[bodySize(e.cardId)] * spot.scale / SCENE_H) * 100 };
     }),
+    ...shades.map((o) => ({ key: `p${o.seat}`, spot: SHADE_SPOTS[o.seat % SHADE_SPOTS.length], width: SHADE_W, height: SHADE_H })),
   ]);
+  // When a player leaves this scene, their shade dissolves into purple mist that drifts off the way they went.
+  const [vanishing, setVanishing] = useState<Vanish[]>([]);
+  const seenShades = useRef<{ scene: string; at: Map<number, Omit<Vanish, 'id' | 'dir'>> }>({ scene: run.scene, at: new Map() });
+  const shadeKey = shades.map((o) => o.seat).join(',');
+  useEffect(() => {
+    const now = new Map(shades.map((o) => [o.seat, { name: o.name, look: o.look ?? lookFor(o.seat), spot: placed[`p${o.seat}`].spot, x: placed[`p${o.seat}`].spot.x, width: placed[`p${o.seat}`].width }]));
+    const before = seenShades.current;
+    if (before.scene === run.scene) {
+      for (const [seat, v] of before.at) {
+        if (now.has(seat)) continue;
+        const o = c.player(seat);
+        const dest = o?.run && !o.recalled ? o.run.scene : null;
+        const exit = dest ? (Object.keys(scene.exits) as Exit[]).find((x) => scene.exits[x] === dest) : undefined;
+        const id = Math.random();
+        setVanishing((list) => [...list, { ...v, id, dir: exit ?? 'home' }]);
+        window.setTimeout(() => setVanishing((list) => list.filter((x) => x.id !== id)), VANISH_MS);
+      }
+    } else setVanishing([]);
+    seenShades.current = { scene: run.scene, at: now };
+  }, [shadeKey, run.scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shadeSel = sel?.kind === 'shade' ? c.player(sel.seat) : undefined;
   const enc = sel?.kind === 'creature' ? here.creatures.find((e) => e.key === sel.key) : undefined;
   const pending = run.pending[0];
 
@@ -604,6 +628,11 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
     setSel(null);
     fight(b.deck, b.name, `Battle in ${regionName(scene.region)}: ${getCard(e.cardId).name} · ${wager} soul wagered`,
       (w) => c.endBattle(c.me, e.key, wager, w === 'draw' ? 'draw' : w === 0), scene.region, { left: characterUrl(playerLook(), true), right: `sprites/${e.cardId}.png` });
+  };
+  const challenge = (seat: number, wager: number) => {
+    // Challenges are between players, so they only happen in online games (the server runs the battle).
+    if (isOnline(c)) c.requestChallenge(seat, wager);
+    setSel(null);
   };
   const exitLabel = (exit: Exit) => {
     const to = WORLD[scene.exits[exit]!];
@@ -649,8 +678,19 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
               </Placed>
             );
           })}
+          {shades.map((o) => {
+            const { spot, width } = placed[`p${o.seat}`];
+            return (
+              <Placed key={`p${o.seat}`} spot={spot} width={width} className="player-shade" onClick={() => setSel({ kind: 'shade', seat: o.seat })} title="">
+                <ShadeImg look={o.look ?? lookFor(o.seat)} />
+                <span className="shade-name">{o.name}</span>
+              </Placed>
+            );
+          })}
+          {vanishing.map((v) => <ShadeVanish key={v.id} v={v} />)}
           {trans && <ScenePan key={trans.n} from={trans.from} to={trans.to} dir={trans.dir} />}
         </div>
+        {shadeSel && shadeSel.run?.scene === run.scene && !shadeSel.recalled && <ChallengePanel c={c} target={shadeSel} onClose={() => setSel(null)} onChallenge={challenge} />}
         {enc && <CreaturePanel c={c} e={enc} onClose={() => setSel(null)} onBattle={battleCreature} />}
         {sel?.kind === 'scenario' && !pending && <ScenarioPanel c={c} idx={sel.idx} onClose={() => setSel(null)} />}
         {pending?.kind === 'spellChoice' && (
@@ -688,6 +728,66 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
         <div className="panel run-log">
           <div className="panel-head"><h2>Journey</h2><span className="muted small">{p.deck.length} cards owned</span></div>
           <ul>{[...run.log].reverse().map((l, i) => <li key={i}>{l}</li>)}</ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Other players in the wilds ─────────────
+/** Where other players' shades stand: along the foreground, clear of the exits. */
+const SHADE_SPOTS: Spot[] = [22, 78, 36, 64, 50, 13, 87, 29].map((x) => ({ x, y: 97, scale: 1, depth: 190, layer: null }));
+/** A shade stands as tall as a medium hollow (the character art is 78×128). */
+const SHADE_H = (BODY_HEIGHT.medium / SCENE_H) * 100, SHADE_W = ((BODY_HEIGHT.medium * 78) / 128 / SCENE_W) * 100;
+/** How long a departing shade's mist lingers (matches .shade-vanish in campaign.css). */
+const VANISH_MS = 2100;
+type Vanish = { id: number; name: string; look: Look; spot: Spot; x: number; width: number; dir: Exit | 'home' };
+
+function ShadeImg({ look }: { look: Look }) {
+  const src = useCharacter(look, true);
+  return src ? <img className="sprite shade-sprite" src={src} alt="" /> : <span className="shade-sprite blank" />;
+}
+/** A shade dissolving into purple mist, a trail drifting off the way its player went (or rising, if they went home). */
+function ShadeVanish({ v }: { v: Vanish }) {
+  const src = useCharacter(v.look, true);
+  return (
+    <div className={`shade-vanish to-${v.dir}`} style={{ left: `${v.x}%`, bottom: `${100 - v.spot.y}%`, width: `${v.width}%`, zIndex: zFor(v.spot) }}>
+      {src && <img className="sprite shade-sprite" src={src} alt="" />}
+      <span className="mist-puff" />
+      {Array.from({ length: 10 }, (_, k) => <span key={k} className="mist-wisp" style={{ '--k': (k + 2) / 11, '--j': ((k * 37) % 11) / 10 - 0.5, animationDelay: `${k * 45}ms` } as React.CSSProperties} />)}
+    </div>
+  );
+}
+
+/** Challenge another player's shade: a bot plays their deck, and they're never interrupted. Win: empowerment. */
+function ChallengePanel({ c, target, onClose, onChallenge }: { c: Campaign; target: CPlayer; onClose: () => void; onChallenge: (seat: number, wager: number) => void }) {
+  const p = c.human;
+  const look = target.look ?? lookFor(target.seat);
+  const img = useCharacter(look, true);
+  const max = Math.max(CHALLENGE_RATE, p.soul);
+  const [wager, setWager] = useState(Math.min(p.soul, CHALLENGE_RATE * 2) >= CHALLENGE_RATE ? Math.min(p.soul, CHALLENGE_RATE * 2) : CHALLENGE_RATE);
+  const gain = Math.floor(wager / CHALLENGE_RATE);
+  const why = c.cannotChallenge(c.me, target.seat, wager);
+  const war = c.knows(p, 'warbinding') && !p.run?.warUsed;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal challenge-panel" onClick={(ev) => ev.stopPropagation()}>
+        <div className="challenge-shade">{img && <img src={img} alt="" />}</div>
+        <div className="challenge-body">
+          <h2 className="shade-title">{target.name}</h2>
+          <p className="muted small">Their shade wanders here. Challenge it: a bot plays {target.name}'s deck, and they carry on exploring undisturbed.</p>
+          <label className="wager">Wager
+            <input type="range" min={CHALLENGE_RATE} max={max} value={Math.min(wager, max)} disabled={p.soul < CHALLENGE_RATE} onChange={(ev) => setWager(+ev.target.value)} /> <b>{wager}</b> soul
+          </label>
+          <div className="wager-math">
+            <span>Win: <b className="gold">+{gain} empowerment{gain === 1 ? '' : 's'}</b> ({CHALLENGE_RATE} soul : 1), and keep your soul</span>
+            <span>Lose: {war ? 'nothing (War Binding)' : `−${wager} soul`}</span>
+          </div>
+          <div className="setup-actions">
+            <button className="btn danger" disabled={!!why} onClick={() => onChallenge(target.seat, wager)}>Challenge · {wager} soul</button>
+            <button className="btn ghost" onClick={onClose}>Leave them be</button>
+          </div>
+          {why && <span className="small bad">{why}</span>}
         </div>
       </div>
     </div>
