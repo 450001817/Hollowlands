@@ -36,7 +36,6 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <Orb res={112} className="landing-orb" />
       <div className="title-card">
         <h1 className="title-word">Hollowlands</h1>
-        <p className="title-sub">The souls gather at the Acropolis</p>
       </div>
       <p className={`press-start${ready ? ' on' : ''}`}>Press any button to begin</p>
     </div>
@@ -46,8 +45,8 @@ export function Landing({ onStart }: { onStart: () => void }) {
 // ───────────── Lore ─────────────
 const LORE = [
   'Before the hollowing, the island had a name. Now it is the Hollowlands: four broken lands, the Bloodflats, the Dark Forest, the Frozen Peaks and the drowned Vast, circling the white stone of the Acropolis.',
-  'Something drained the island of its souls. What it left behind are the Hollows: beasts, sirens, goblins and worse, hungry husks that remember only how to fight. Their lingering souls drift through the wilds, waiting to be bound.',
-  'Every age, the last Soul Mages climb the Acropolis to contend for the power at its heart. The body stays on the plateau to duel. The soul goes out into the wilds, to bind Hollows and unearth forgotten spells.',
+  'Something drained the island of its souls. What it left behind are the Husks: beasts, sirens, goblins and worse, hungry husks that remember only how to fight. Their lingering souls drift through the wilds, waiting to be bound.',
+  'Every age, the last Soul Mages climb the Acropolis to contend for the power at its heart. The body stays on the plateau to duel. The soul goes out into the wilds, to bind Husks and unearth forgotten spells.',
   'Win enough duels and you are Champion, and the Acropolis answers to you, for a while. You were human once. Show the island what remains.',
 ];
 /** A short telling of the world, shown once before the first character is made. */

@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { Game } from '../src/game/engine';
 import { BotAgent, runBotTurn } from '../src/game/bot';
-import type { Agent, Choice, PlayerId } from '../src/game/types';
+import type { Agent, Choice, PlayerId, Region } from '../src/game/types';
 import type { Look } from '../src/campaign/profile';
 import { actionFrom, answerFrom, choiceFor, fxFor, viewFor, type Action } from '../src/net/view';
 import { type Client, log, send } from './common';
@@ -21,7 +21,9 @@ export interface MatchOpts {
   decks: [string[], string[]];
   names: [string, string];
   looks: [Look, Look];
-  /** Per seat: the battle's title, the region it's fought in, and the opponent's sprite (a wild hollow). */
+  /** Where the battle is fought: a region (a wild husk, a challenge in the wilds); the Acropolis by default. */
+  arena?: Region;
+  /** Per seat: the battle's title, the region it's fought in, and the opponent's sprite (a wild husk). */
   extras?: [MatchExtras, MatchExtras];
   /** When a dropped player doesn't come back: 'concede' (duels) or 'bot' (a full game: a bot plays on for them). */
   onAbandon?: 'concede' | 'bot';
@@ -63,7 +65,7 @@ export class NetMatch {
       choose: (g, _p, c) => (this.bots[p] ? new BotAgent().choose(g, p, c) : new Promise((resolve) => { this.pending[p] = { choice: c, resolve }; this.flush(); })),
     });
     const first: PlayerId = crypto.randomInt(2) as PlayerId;
-    this.g = Game.create({ decks: o.decks, names: o.names, seed: crypto.randomInt(2 ** 31), first }, [agent(0), agent(1)], PACE);
+    this.g = Game.create({ decks: o.decks, names: o.names, seed: crypto.randomInt(2 ** 31), first, arena: o.arena ?? 'Basics' }, [agent(0), agent(1)], PACE);
     this.g.paceFor = [this.bots[0] ? 1.6 : 1, this.bots[1] ? 1.6 : 1];
     this.g.subscribe(() => this.flush());
     matches.set(this.id, this);

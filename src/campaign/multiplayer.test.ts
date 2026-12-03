@@ -90,7 +90,7 @@ describe('a game with several real players', () => {
     const p = c.player(0);
     c.setBuild(0, autoBuild(p.deck));
     expect(c.deckReady(0)).toBe(true);
-    // A wager lost mid-run takes a card from the deck: 19 cards can still fight a wild hollow.
+    // A wager lost mid-run takes a card from the deck: 19 cards can still fight a wild husk.
     c.setBuild(0, p.build.slice(1));
     expect(c.deckReady(0)).toBe(false);
     expect(c.canFight(0)).toBe(true);

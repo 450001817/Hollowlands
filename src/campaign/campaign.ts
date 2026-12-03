@@ -3,7 +3,7 @@
 import { CARDS, getCard } from '../game/cards';
 import { BotAgent, runBotTurn } from '../game/bot';
 import { Game } from '../game/engine';
-import type { CardDef, PlayerId } from '../game/types';
+import type { Region, CardDef, PlayerId } from '../game/types';
 import { buildDeck, marginalValue } from '../game/deckcraft';
 import { type Look, DEFAULT_LOOK, lookFor } from './profile';
 import { currentAccount, readItem, writeItem } from '../storage';
@@ -30,9 +30,9 @@ function rareSample(rng: Rng, ids: readonly string[], n: number): string[] {
   }
   return out;
 }
-/** Empowerment for winning a battle against a hollow during a run. */
+/** Empowerment for winning a battle against a husk during a run. */
 export const EMPOWER_PER_BATTLE = 1;
-/** Empowerment for beating or binding a run's bounty hollow. */
+/** Empowerment for beating or binding a run's bounty husk. */
 export const BOUNTY_EMPOWER = 2;
 /** Soul energy to move sideways or down, to climb a tier, and the extra per tier above the outer ring. */
 export const TRAVEL_SIDE = 1, TRAVEL_UP = 2, TRAVEL_PER_TIER = 1;
@@ -79,7 +79,7 @@ export interface RunState {
   pending: Pending[]; debuffs: Debuff[];
   /** War Binding: the one free lost wager this run has been used. */
   warUsed?: boolean;
-  /** This run's bounty: a hollow of the region worth extra empowerment when beaten or bound; and whether it's been claimed. */
+  /** This run's bounty: a husk of the region worth extra empowerment when beaten or bound; and whether it's been claimed. */
   bounty?: string;
   bountyClaimed?: boolean;
   /** Players (by seat) whose shade this player has challenged this run: each can be challenged once a run. */
@@ -140,7 +140,7 @@ export interface OpenedPack { set: PackSet; cards: string[]; rares: number[]; fr
 export const CHAMPION_PACKS = 3;
 /** Chance each slot of a prize pack holds a rare. */
 export const PRIZE_RARE_CHANCE = 0.025;
-/** Chance each slot of a prize pack holds a spell: the first is always a hollow, the second is a spell half the time, the third a quarter. */
+/** Chance each slot of a prize pack holds a spell: the first is always a husk, the second is a spell half the time, the third a quarter. */
 export const PRIZE_SPELL_CHANCE = [0, 0.5, 0.25];
 /** A set's rares: the Acropolis's five; in each region, its avatar of despair and its dragon(s). */
 export const setRares = (set: PackSet) => (set === 'Basics' ? RARES
@@ -313,7 +313,7 @@ export class Campaign {
    * (Champion duels need it; wild battles only need `canFight`.)
    */
   deckReady(seat: number) { const p = this.player(seat); return p.build.length > 0 && p.build.length === Math.min(DECK_SIZE, p.deck.length); }
-  /** Wild hollows can be fought with any deck that isn't empty: a card lost mid-run never locks a player out. */
+  /** Wild husks can be fought with any deck that isn't empty: a card lost mid-run never locks a player out. */
   canFight(seat: number) { return this.player(seat).build.length > 0; }
   /** The deck a player fights with. Bots rebuild theirs automatically from what they own. */
   deckFor(seat: number): string[] {
@@ -392,7 +392,7 @@ export class Campaign {
     const p = this.player(seat);
     const start = sceneId(region, ENTRY_SCENE);
     p.run = { start: region, scene: start, scenes: {}, trail: [start], log: [], done: false, bound: [], gained: [], removed: [], lost: [], pending: [], debuffs: [] };
-    // A bounty on one of the region's hollows (not its dragons or demon: those are trophies of their own).
+    // A bounty on one of the region's husks (not its dragons or demon: those are trophies of their own).
     const prey = regionCreatures(region).filter((c) => !isAvatar(c) && !/Dragon/.test(c.name));
     p.run.bounty = this.rng.pick(prey).id;
     this.visit(p);
@@ -407,14 +407,14 @@ export class Campaign {
     const run = p.run!;
     if (run.scenes[run.scene]) return;
     const sc = WORLD[run.scene];
-    // What this run has already shown, so later areas favour hollows and interactables not yet met.
+    // What this run has already shown, so later areas favour husks and interactables not yet met.
     const seenHollows = new Map<string, number>(), seenScenarios = new Map<string, number>();
     for (const s of Object.values(run.scenes)) {
       for (const e of s.creatures) seenHollows.set(e.cardId, (seenHollows.get(e.cardId) ?? 0) + 1);
       for (const x of s.scenarios) seenScenarios.set(x.id, (seenScenarios.get(x.id) ?? 0) + 1);
     }
-    // Hollows come from the scene's own region. A border scene (its art blends into a neighbour) draws each of its
-    // hollows from either region, so a group can be mixed; nowhere else does a hollow stray from home.
+    // Husks come from the scene's own region. A border scene (its art blends into a neighbour) draws each of its
+    // husks from either region, so a group can be mixed; nowhere else does a husk stray from home.
     const border = [sc.borderLeft, sc.borderRight].filter((r): r is WorldRegion => !!r);
     let ids = rollCreatures(sc.region, this.rng, seenHollows, sc.tier);
     if (border.length) {
@@ -536,7 +536,7 @@ export class Campaign {
     this.emit();
     return { deck: creatureDeck(e.cardId, this.rng), name: `${c.name} (wild)` };
   }
-  /** `won`: true, false, or 'draw' (agreed or stalled): a standoff keeps the wager and leaves the hollow unbeaten. */
+  /** `won`: true, false, or 'draw' (agreed or stalled): a standoff keeps the wager and leaves the husk unbeaten. */
   endBattle(seat: number, key: number, wager: number, won: boolean | 'draw') {
     const p = this.player(seat), run = p.run!;
     const e = this.here(p).creatures.find((x) => x.key === key)!;
@@ -622,7 +622,7 @@ export class Campaign {
     if (k.t === 'gamble' && cost < 1) return 'Stake at least 1 soul.';
     if (cost > p.soul) return `Needs ${cost} soul energy.`;
     if (k.t === 'trial' && !o.force && !(o.spell && p.deck.includes(o.spell) && schoolSpells(k.school).includes(o.spell))) return `Needs a ${SCHOOLS[k.school].name} spell in your deck.`;
-    if (k.t === 'champion' && !(o.creature && p.deck.includes(o.creature) && getCard(o.creature).type === 'creature')) return 'Choose a hollow from your deck.';
+    if (k.t === 'champion' && !(o.creature && p.deck.includes(o.creature) && getCard(o.creature).type === 'creature')) return 'Choose a husk from your deck.';
     return null;
   }
 
@@ -791,7 +791,7 @@ export class Campaign {
     if (run && !run.done) this.returnHome(seat);
   }
   /**
-   * One decision of a run, made the way a bot would: pick a region, settle a pending choice, bind or battle a hollow,
+   * One decision of a run, made the way a bot would: pick a region, settle a pending choice, bind or battle a husk,
    * try a scenario, or take a path. Online, this plays for a player whose time ran out. False when the run is over.
    */
   async botStep(seat: number): Promise<boolean> {
@@ -821,7 +821,7 @@ export class Campaign {
       const wager = Math.min(Math.ceil(p.soul / 2), Math.ceil(cost / WAGER_DISCOUNT));
       if (!e.fought && wager >= 1 && cost - wager * WAGER_DISCOUNT <= p.soul && this.rng.chance(0.7)) {
         const b = this.startBattle(p.seat, e.key, wager)!;
-        const won = (await simulateMatch(this.deckFor(p.seat), b.deck, this.rng.int(2 ** 31))) === 0;
+        const won = (await simulateMatch(this.deckFor(p.seat), b.deck, this.rng.int(2 ** 31), undefined, WORLD[p.run!.scene].region)) === 0;
         this.endBattle(p.seat, e.key, wager, won);
         return true;
       }
@@ -905,7 +905,7 @@ export class Campaign {
   }
   async simulateDuel(a: number, b: number): Promise<number> {
     for (let tries = 0; tries < 3; tries++) {
-      const w = await simulateMatch(this.deckFor(a), this.deckFor(b), this.rng.int(2 ** 31));
+      const w = await simulateMatch(this.deckFor(a), this.deckFor(b), this.rng.int(2 ** 31), undefined, 'Basics'); // duels: in the Acropolis
       if (w !== 'draw') return w === 0 ? a : b;
     }
     return this.rng.chance(0.5) ? a : b;
@@ -948,7 +948,7 @@ export class Campaign {
     this.emit();
   }
 
-  /** Beating or binding this run's bounty hollow pays out once. */
+  /** Beating or binding this run's bounty husk pays out once. */
   claimBounty(p: CPlayer, cardId: string) {
     const run = p.run;
     if (!run || run.bountyClaimed || run.bounty !== cardId) return;
@@ -1044,8 +1044,9 @@ export function autoBuild(owned: string[]): string[] {
 }
 
 /** Bot vs bot match (both sides use the bot with one-ply search). Returns 0 / 1 / "draw". */
-export async function simulateMatch(a: string[], b: string[], seed: number, recycle?: [boolean, boolean]): Promise<PlayerId | 'draw'> {
-  const g = Game.create({ decks: [a, b], names: ['A', 'B'], seed, first: (seed & 1) as PlayerId, recycle }, [new BotAgent(), new BotAgent()]);
+/** `arena`: where it's fought (a wild husk's region; the Acropolis for duels). */
+export async function simulateMatch(a: string[], b: string[], seed: number, recycle?: [boolean, boolean], arena?: Region): Promise<PlayerId | 'draw'> {
+  const g = Game.create({ decks: [a, b], names: ['A', 'B'], seed, first: (seed & 1) as PlayerId, recycle, arena }, [new BotAgent(), new BotAgent()]);
   await g.startAction();
   let guard = 0;
   while (g.s.winner === null && guard++ < 220) {

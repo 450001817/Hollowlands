@@ -53,46 +53,37 @@ export class Game {
     this.pace = pace;
   }
 
-/**
-   * Attunement: a deck with at least ATTUNE_AT cards from one region (Acropolis cards are neutral) draws on that
-   * region's strength for the whole match.
+  /** How many cards a player draws up to each turn. */
+  handSize(_p: PlayerId) { return HAND_SIZE; }
+  /**
+   * Home ground: every battle in the game is fought somewhere (the arena: a wild husk's region, or the Acropolis for
+   * champion duels and constructed matches), and creatures from that region fight there at +HOME_BONUS Power.
+   * (A game created without an arena, as in rules tests, has no home ground.)
+   * ('Basics' is the Acropolis: the Acropolis husks are at home there.)
    */
-  /** How many cards a player draws up to each turn (attuned to the Vast: one more). */
-  handSize(p: PlayerId) { return HAND_SIZE + (this.pl(p).attuned === 'Vast' ? 1 : 0); }
-  static ATTUNE_AT = 8;
-  static ATTUNE_PERK: Record<Exclude<Region, 'Basics'>, string> = {
-    Bloodflats: '+1 temporary soul at the start of each of your turns.',
-    DarkForest: 'Your hollows with Stealth have +2 Power.',
-    Peaks: 'Your hollows have +1 Power while defending your back row.',
-    Vast: 'Your hand holds 6 cards instead of 5.',
-  };
-  static attunementOf(deck: string[]): Region | undefined {
-    const n: Partial<Record<Region, number>> = {};
-    for (const id of deck) { const r = getCard(id).region; if (r !== 'Basics') n[r] = (n[r] ?? 0) + 1; }
-    const best = (Object.entries(n) as [Region, number][]).sort((a, b) => b[1] - a[1])[0];
-    return best && best[1] >= Game.ATTUNE_AT ? best[0] : undefined;
-  }
+  static HOME_BONUS = 1;
+  /** Is this creature on its home ground in this battle? */
+  atHome(u: Unit) { return !!this.s.arena && this.topDef(u).region === this.s.arena && this.topDef(u).type === 'creature'; }
 
-  static create(opts: { decks: [string[], string[]]; names: [string, string]; seed: number; first: PlayerId; recycle?: [boolean, boolean] }, agents: [Agent, Agent], pace = 0): Game {
+  static create(opts: { decks: [string[], string[]]; names: [string, string]; seed: number; first: PlayerId; recycle?: [boolean, boolean]; arena?: Region }, agents: [Agent, Agent], pace = 0): Game {
     let id = 1;
     const mkPlayer = (name: string, deck: string[]): PlayerState => ({
       name, deck: deck.map((cardId) => ({ iid: id++, cardId })), hand: [], spells: [], purgatory: [], souls: [], banished: [],
       tempSouls: 0, spellDiscount: 0, points: 0, castThisTurn: 0,
-      ...(Game.attunementOf(deck) ? { attuned: Game.attunementOf(deck) } : {}),
     });
     const s: GameState = {
       players: [mkPlayer(opts.names[0], opts.decks[0]), mkPlayer(opts.names[1], opts.decks[1])],
       units: [], nextId: id, rng: opts.seed >>> 0 || 1, first: opts.first, active: opts.first, turn: 1,
       phase: 'cast', moved: false, summoned: false, deathsThisTurn: 0, battle: null, winner: null, log: [],
       ...(opts.recycle ? { recycle: opts.recycle } : {}),
+      ...(opts.arena ? { arena: opts.arena } : {}),
     };
     const g = new Game(s, agents, false, pace);
     for (const p of [0, 1] as PlayerId[]) {
       g.shuffle(s.players[p].deck);
-      // Attuned to the Vast: one more card to start.
       for (let i = 0; i < g.handSize(p); i++) g.drawOne(p);
-      if (s.players[p].attuned) g.log(`${s.players[p].name} ${p === 0 ? 'are' : 'is'} attuned to ${REGION_NAMES[s.players[p].attuned!]}.`);
     }
+    if (s.arena) g.log(`The battle is fought in ${REGION_NAMES[s.arena]}: its husks fight at +${Game.HOME_BONUS} Power.`);
     g.log(`${s.players[opts.first].name} go${opts.first === 0 ? '' : 'es'} first.`);
     return g;
   }
@@ -192,7 +183,7 @@ export class Game {
   /** "Your" for the human player, "Bot's" otherwise. */
   poss(p: PlayerId) { const n = this.pl(p).name; return n === 'You' ? 'Your' : `${n}'s`; }
   unitName(u: Unit, viewer?: PlayerId) {
-    if (u.faceDown && viewer !== undefined && viewer !== u.owner) return 'a face-down hollow';
+    if (u.faceDown && viewer !== undefined && viewer !== u.owner) return 'a face-down husk';
     return this.topDef(u).name;
   }
 
@@ -229,10 +220,8 @@ export class Game {
     if (this.active(u)) {
       if (d.kw?.horde && u.stack.length > 1) p += u.stack.length;
       if (d.powerMod) p += d.powerMod(this, u);
-      // Attunement: the Dark Forest's Stealth hollows and the Frozen Peaks' defenders stand taller.
-      const att = this.pl(u.owner).attuned;
-      if (att === 'DarkForest' && d.kw?.stealth) p += 2;
-      if (att === 'Peaks' && this.isDefending(u) && u.pos.r === backRow(u.owner)) p += 1;
+      // Home ground: a creature fighting in its own region stands taller.
+      if (this.atHome(u)) p += Game.HOME_BONUS;
     }
     for (const src of this.activeUnits()) {
       const a = this.topDef(src).aura; // auras ("your creatures…") include the source itself
@@ -247,7 +236,7 @@ export class Game {
 
   // ---------- souls & costs ----------
   soulValue(i: Inst) { return this.def(i).souls ?? 0; }
-  /** A dead hollow becomes a Lingering Soul, unless it has no soul to give (0 souls): then it goes straight to Purgatory. */
+  /** A dead husk becomes a Lingering Soul, unless it has no soul to give (0 souls): then it goes straight to Purgatory. */
   laySoul(p: PlayerId, i: Inst): 'soul' | 'purgatory' {
     if (this.soulValue(i) > 0) { this.pl(p).souls.push(i); return 'soul'; }
     this.pl(p).purgatory.push(i);
@@ -460,7 +449,7 @@ export class Game {
         && (d.passengers === 'allAdjacent' || this.topDef(x).name.includes('Undead')));
       if (cands.length) {
         if (d.passengers === 'allAdjacent') {
-          if (await this.choose(u.owner, { kind: 'yesno', text: `${d.name}: move adjacent hollows along with it?` })) passengers = cands;
+          if (await this.choose(u.owner, { kind: 'yesno', text: `${d.name}: move adjacent husks along with it?` })) passengers = cands;
         } else {
           const pick = await this.choose(u.owner, { kind: 'unit', text: `${d.name}: choose an adjacent Undead to move with it`, options: cands.map((x) => x.uid), optional: true, intent: 'own' });
           const x = pick != null ? this.unit(pick) : undefined;
@@ -498,7 +487,7 @@ export class Game {
     } else {
       u = { uid: this.newIid(), owner: p, pos: { ...pos }, stack: [inst], damage: 0, buff: 0, faceDown, summonedFaceDown: faceDown, attachments: [] };
       this.s.units.push(u);
-      this.log(`${this.pl(p).name} summon${p === 0 ? '' : 's'} ${faceDown ? 'a face-down hollow' : this.def(inst).name}.`);
+      this.log(`${this.pl(p).name} summon${p === 0 ? '' : 's'} ${faceDown ? 'a face-down husk' : this.def(inst).name}.`);
     }
     await this.beat();
     if (!faceDown) await this.onSummoned(u);
@@ -522,7 +511,7 @@ export class Game {
       await this.kill(u);
       return;
     }
-    const [i] = await this.pickFromHand(p, 1, `${this.topDef(u).name} — Cannibalize: kill a hollow in your hand`, 'discard', (x) => this.def(x).type === 'creature');
+    const [i] = await this.pickFromHand(p, 1, `${this.topDef(u).name} — Cannibalize: kill a husk in your hand`, 'discard', (x) => this.def(x).type === 'creature');
     if (!i) return;
     this.removeFrom(this.hand(p), i);
     const to = this.laySoul(p, i);
@@ -663,7 +652,7 @@ export class Game {
     const o = other(p);
     for (const src of this.activeUnits()) if (src.owner === o) await this.topDef(src).onBloodlust?.(this, src);
     for (const i of [...this.pl(o).purgatory]) {
-      // Bloodlust answers other hollows' deaths: never the card's own (a Deathlord that died in the same battle).
+      // Bloodlust answers other husks' deaths: never the card's own (a Deathlord that died in the same battle).
       if (!i.faceDown && this.def(i).purgatoryBloodlust && !this.dyingTogether?.has(i.iid) && this.pl(o).purgatory.includes(i) && this.summonSpaces(o, i).length) {
         if (await this.choose(o, { kind: 'yesno', text: `Bloodlust: summon ${this.def(i).name} from your Purgatory?` })) {
           this.flash(this.def(i).name, 'Bloodlust — summoned from Purgatory');
@@ -675,7 +664,7 @@ export class Game {
     for (const q of [this.s.active, other(this.s.active)] as PlayerId[]) {
       for (const i of [...this.hand(q)]) {
         if (this.def(i).handOnAnyDeath && this.hand(q).includes(i) && this.summonSpaces(q, i).length) {
-          if (await this.choose(q, { kind: 'yesno', text: `A hollow died. Summon ${this.def(i).name} from your hand?` })) {
+          if (await this.choose(q, { kind: 'yesno', text: `A husk died. Summon ${this.def(i).name} from your hand?` })) {
             this.flash(this.def(i).name, 'Summoned out of turn');
             await this.effectSummon(q, i, this.hand(q));
           }
@@ -712,7 +701,7 @@ export class Game {
   async sacrifice(p: PlayerId, source: string): Promise<boolean> {
     const own = this.unitsOf(p);
     if (!own.length) return false;
-    const uid = await this.choose(p, { kind: 'unit', text: `${source}: kill one of your hollows`, options: own.map((u) => u.uid), intent: 'sacrifice' });
+    const uid = await this.choose(p, { kind: 'unit', text: `${source}: kill one of your husks`, options: own.map((u) => u.uid), intent: 'sacrifice' });
     const u = this.unit(uid) ?? own[0];
     await this.kill(u);
     return true;
@@ -813,7 +802,7 @@ export class Game {
     const pa = this.power(a), pd = this.power(d);
     this.log(`${this.topDef(a).name} (${pa}) vs ${this.topDef(d).name} (${pd}).`);
     const losers = pa < pd ? [a] : pd < pa ? [d] : [a, d];
-    // Both sides of a tie die together: neither one's death is "another hollow dying" for the other.
+    // Both sides of a tie die together: neither one's death is "another husk dying" for the other.
     this.dyingTogether = new Set(losers.flatMap((l) => l.stack.map((i) => i.iid)));
     try {
       for (const l of losers) {
@@ -832,7 +821,7 @@ export class Game {
     const both = [a, d].filter((x): x is Unit => !!x && this.alive(x));
     const siren = both.find((x) => this.active(x) && this.topDef(x).id === 'AlluringSiren');
     if (siren) {
-      this.log(`${this.topDef(siren).name} drags both hollows beneath the waves.`);
+      this.log(`${this.topDef(siren).name} drags both husks beneath the waves.`);
       for (const x of both) if (this.alive(x)) await this.drownUnit(x);
     }
     for (const [x, k] of [[a, aKilled], [d, dKilled]] as [Unit | undefined, boolean][]) {
@@ -1002,8 +991,6 @@ export class Game {
     s.history = [...(s.history ?? []).slice(-60), this.signature()];
     for (const q of [0, 1] as PlayerId[]) this.pl(q).castThisTurn = 0;
     this.log(`— Turn ${s.turn}: ${this.pl(p).name} —`);
-    // Attuned to the Bloodflats: a soul of blood to spend each turn.
-    if (this.pl(p).attuned === 'Bloodflats') this.pl(p).tempSouls += 1;
     for (const u of this.activeUnits()) if (u.owner === p && this.alive(u)) await this.topDef(u).onTurnStart?.(this, u);
     const need = this.handSize(p) - this.hand(p).length;
     if (need > 0) {

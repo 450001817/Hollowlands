@@ -107,7 +107,7 @@
   animation: gate-burst 1.4s ease-out forwards; }
 @keyframes gate-burst { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
 
-/* Hollows on the board: their art fills the tile; the name is in the hover preview. */
+/* Husks on the board: their art fills the tile; the name is in the hover preview. */
 .duel-ui .unit { inset: 6px; }
 .duel-ui .unit-art { position: absolute; inset: 0; height: auto; }
 .duel-ui .unit-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; margin: 0; image-rendering: pixelated; }
@@ -179,7 +179,7 @@
 .duel-ui .st-pips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .duel-ui .st-pips i { width: 9px; height: 9px; transform: rotate(45deg); background: #a77de0; box-shadow: 0 0 0 2px var(--ink); }
 .duel-ui .st-pips em { font-style: normal; font-size: 12px; color: #c9a6ff; margin-left: 4px; }
-/* Board tiles: the hollow's own illustration, filling the tile (no card frame edges). */
+/* Board tiles: the husk's own illustration, filling the tile (no card frame edges). */
 .duel-ui .unit-art img.unit-illus { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; image-rendering: pixelated; }
 .duel-ui .unit-art img.unit-back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 
@@ -192,7 +192,6 @@
 .duel-ui .peek-kws dd { margin: 0; font-size: 12px; line-height: 1.25; color: var(--parch); }
 .duel-ui .card-peek { bottom: 70px; }
 
-.duel-ui .dp-attuned { text-align: center; font-size: 13px; color: #d9bcff; margin-top: -6px; text-shadow: 2px 2px 0 var(--ink); }
 
 /* The hand fans out; a hovered or selected card straightens and rises. */
 .duel-ui .hand-card { transform: translateY(var(--drop, 0)) rotate(var(--tilt, 0)); transform-origin: 50% 120%; transition: transform 0.14s ease-out; }
@@ -207,3 +206,6 @@
 /* Online: the opponent dropped and has a moment to come back. */
 .duel-ui .online-away, .online-away { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 14px;
   background: rgba(20, 8, 30, 0.92); color: var(--gold, #e8c66a); box-shadow: 0 0 0 2px #000, 0 0 0 4px #7442b0; font-size: 15px; }
+
+/* Home ground: where this battle is fought, and whose husks stand taller for it */
+.arena-note { font-size: 12px; color: #d9bcff; text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }

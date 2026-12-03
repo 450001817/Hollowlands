@@ -56,7 +56,7 @@ export type GameAction =
   | { fn: 'recall' }
   | { fn: 'learn'; id: string }
   | { fn: 'conjure'; cardId: string }
-  /** Battle a wild hollow in this scene, wagering soul. */
+  /** Battle a wild husk in this scene, wagering soul. */
   | { fn: 'battle'; key: number; wager: number }
   /** Challenge the shade of another player in this scene (a bot plays their deck; they're never interrupted). */
   | { fn: 'challenge'; target: number; wager: number }

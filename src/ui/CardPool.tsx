@@ -25,7 +25,7 @@ export function CardPool() {
         </div>
       ) : (
         <>
-          <div className="region-depth" title="Cards you own from each region (8 in a deck attune it)">
+          <div className="region-depth" title="Cards you own from each region (husks fight at +1 Power in their home region)">
             {REGIONS.map((r) => { const n = CARDS.filter((c) => c.region === r).reduce((a, c) => a + (owned[c.id] ?? 0), 0); return <span key={r} className={`rd region-${r}`}>{REGION_NAMES[r]} <b>{n}</b></span>; })}
           </div>
           <FilterBar f={f} setF={setF} />

@@ -80,7 +80,7 @@ export type ServerMsg =
   | { t: 'error'; msg: string }
   /** A match has started. Keep matchId and seatKey to rejoin after a dropped connection. */
   | { t: 'match'; matchId: string; seatKey: string; you: { name: string; look: Look }; opp: { name: string; look: Look };
-      /** In a full game: what the battle is, the region it's fought in (for its look and music), and the wild hollow's sprite. */
+      /** In a full game: what the battle is, the region it's fought in (for its look and music), and the wild husk's sprite. */
       title?: string; theme?: string; oppSprite?: string;
       /** Both sides are shown as souls (a challenge between players in the wilds). */
       souls?: boolean }

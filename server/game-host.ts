@@ -1,7 +1,7 @@
 // Full online games (the campaign) for 2 to 8 players, run entirely on the server.
 //
 // Each player gets their own view (src/net/campaign-view.ts) and can only act for their own seat. Every battle (a
-// wild hollow, a champion duel, a standoff) runs as a server match against a bot or between two players.
+// wild husk, a champion duel, a standoff) runs as a server match against a bot or between two players.
 //
 // Keeping the game moving:
 // - Every decision a player owes has a 1-minute clock. If it runs out, a bot makes that one decision for them and they
@@ -17,7 +17,7 @@ import { creatureDeck } from '../src/campaign/regions';
 import { WORLD, WORLD_REGIONS, type Exit } from '../src/campaign/world';
 import { Rng } from '../src/campaign/rng';
 import { getCard } from '../src/game/cards';
-import type { PlayerId } from '../src/game/types';
+import type { PlayerId, Region } from '../src/game/types';
 import { campaignViewFor, type GameAction } from '../src/net/campaign-view';
 import { ROOM_CODE_LETTERS, type LobbyView } from '../src/net/protocol';
 import { type Client, log, send } from './common';
@@ -256,7 +256,7 @@ export class GameHost {
     this.changed();
   }
 
-  /** Battle a wild hollow: the player against a bot playing the hollow's deck. */
+  /** Battle a wild husk: the player against a bot playing the husk's deck. */
   startBattle(seat: number, key: number, wager: number) {
     const c = this.c, p = c.player(seat);
     if (this.battles.has(seat) || !p.run || p.recalled || !c.canFight(seat)) return;
@@ -301,6 +301,7 @@ export class GameHost {
     const look = (x: number) => this.c.player(x).look ?? lookFor(x);
     const m = new NetMatch({
       seats: [seatOf(sides[0]), seatOf(sides[1])], decks, names, looks: [look(lookSeats[0]), look(lookSeats[1])],
+      arena: (theme as Region | undefined) ?? 'Basics', // a battle in the wilds is fought in its region; duels in the Acropolis
       extras: [{ title, theme, oppSprite, souls }, { title, theme, souls }],
       // A dropped player's turns run on the 1-minute clock like anyone's; after 3 strikes a bot finishes for them.
       onAbandon: 'bot',

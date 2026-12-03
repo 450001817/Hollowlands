@@ -24,7 +24,7 @@ const own = (_g: unknown, p: PlayerId, u: Unit) => u.owner === p;
 
 export const CARDS: CardDef[] = [
   // ───────────── The Acropolis (Basics) ─────────────
-  cr('Basics', 'Basilisk', 'Basilisk', 3, 1, 'Other hollows in front of this card in the same lane cannot move.', {
+  cr('Basics', 'Basilisk', 'Basilisk', 3, 1, 'Other husks in front of this card in the same lane cannot move.', {
     blocksMove: (_g, src, m) => m.pos.c === src.pos.c && (m.pos.r - src.pos.r) * fwd(src.owner) > 0,
   }),
   cr('Basics', 'CavernWarg', 'Warg', 2, 1, 'Rush.', { kw: { rush: true } }),
@@ -79,33 +79,33 @@ export const CARDS: CardDef[] = [
     onSummon: (g, u) => g.castFreeFromHand(u.owner, (d) => (d.cost ?? 0) <= 3, 'Goblin Mage'),
   }),
   cr('Basics', 'GoblinWarrior', 'Goblin Warrior', 2, 1, 'Horde.', { kw: { horde: true } }),
-  cr('Basics', 'Homunculus', 'Homunculus', 0, 0, 'This hollow has +1 Power for each of your souls.', {
+  cr('Basics', 'Homunculus', 'Homunculus', 0, 0, 'This husk has +1 Power for each of your souls.', {
     powerMod: (g, u) => g.availableSouls(u.owner),
   }),
   cr('Basics', 'Ogre', 'Ogre', 4, 2, '"As angry as it is big."'),
-  cr('Basics', 'SkeletonWarrior', 'Undead Skeleton', 1, 0, 'Horde. If this hollow would die, you may summon it instead.', { kw: { horde: true }, revive: true }),
+  cr('Basics', 'SkeletonWarrior', 'Undead Skeleton', 1, 0, 'Horde. If this husk would die, you may summon it instead.', { kw: { horde: true }, revive: true }),
   cr('Basics', 'Thrull', 'Thrull', 3, 3, '"Created entirely to steal souls."'),
   cr('Basics', 'UndeadSeeker', 'Undead Seeker', 1, 2, 'Death: Target opponent Condemns a card from their hand.', {
     onDeath: (g, p) => g.condemnFromHand(other(p), other(p), 1),
   }),
-  cr('Basics', 'Vashnu', 'Vashnu', 4, 3, 'Summon: Kill one of your hollows.', { onSummon: async (g, u) => { await g.sacrifice(u.owner, 'Vashnu'); } }),
-  cr('Basics', 'Wrath', 'Wrath', 9, 0, 'At the start of your turn, kill another hollow you own if you can.', {
+  cr('Basics', 'Vashnu', 'Vashnu', 4, 3, 'Summon: Kill one of your husks.', { onSummon: async (g, u) => { await g.sacrifice(u.owner, 'Vashnu'); } }),
+  cr('Basics', 'Wrath', 'Wrath', 9, 0, 'At the start of your turn, kill another husk you own if you can.', {
     onTurnStart: async (g, u) => {
       const others = g.unitsOf(u.owner).filter((x) => x !== u);
       if (!others.length) return;
-      const t = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Wrath: kill another of your hollows', options: others.map((x) => x.uid), intent: 'sacrifice' })) ?? others[0];
+      const t = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Wrath: kill another of your husks', options: others.map((x) => x.uid), intent: 'sacrifice' })) ?? others[0];
       await g.kill(t);
     },
   }),
-  cr('Basics', 'Zombie', 'Undead Zombie', 3, 0, 'If this hollow would die, you may summon it instead.', { revive: true }),
+  cr('Basics', 'Zombie', 'Undead Zombie', 3, 0, 'If this husk would die, you may summon it instead.', { revive: true }),
 
   sp('Basics', 'AstralAwakening', 'Astral Awakening', 2, 'Draw 2 cards.', { resolve: (g, p) => g.draw(p, 2) }),
-  sp('Basics', 'Battle', 'Ignite', 1, "Raise your hollow's power by 2 for this battle.", { battle: true, resolve: async (g, p) => g.battleMod(p, 2, 'Ignite') }),
-  sp('Basics', 'Empower', 'Empower', 3, "Double your hollow's power for this battle.", {
+  sp('Basics', 'Battle', 'Ignite', 1, "Raise your husk's power by 2 for this battle.", { battle: true, resolve: async (g, p) => g.battleMod(p, 2, 'Ignite') }),
+  sp('Basics', 'Empower', 'Empower', 3, "Double your husk's power for this battle.", {
     battle: true,
     resolve: async (g, p) => { const u = g.combatant(p); if (u) g.battleMod(p, Math.max(0, g.power(u)), 'Empower'); },
   }),
-  sp('Basics', 'Fevor', 'Fevor', 4, 'All of your hollows move foward 1 space.', { flash: 'All your hollows advance', hits: 'own',
+  sp('Basics', 'Fevor', 'Fevor', 4, 'All of your husks move foward 1 space.', { flash: 'All your husks advance', hits: 'own',
     resolve: async (g, p) => {
       const f = fwd(p);
       const order = g.unitsOf(p).sort((a, b) => (b.pos.r - a.pos.r) * f);
@@ -121,8 +121,8 @@ export const CARDS: CardDef[] = [
       }
     },
   }),
-  sp('Basics', 'FireBlast', 'Fire Blast', 5, 'Distribute up to 5 total damage between any adjacent hollows.', {
-    target: { kind: 'unit', text: 'choose the hollow at the centre of the blast' },
+  sp('Basics', 'FireBlast', 'Fire Blast', 5, 'Distribute up to 5 total damage between any adjacent husks.', {
+    target: { kind: 'unit', text: 'choose the husk at the centre of the blast' },
     resolve: async (g, p, uid) => {
       const center = g.unit(uid);
       if (!center) return;
@@ -136,23 +136,23 @@ export const CARDS: CardDef[] = [
       for (const [id, n] of assigned) { const u = g.unit(id); if (u) await g.damage(u, n); }
     },
   }),
-  sp('Basics', 'Freeze', 'Freeze', 3, 'Place this card over target hollow, it cannot move.', {
-    target: { kind: 'unit', text: 'choose a hollow to Freeze' },
+  sp('Basics', 'Freeze', 'Freeze', 3, 'Place this card over target husk, it cannot move.', {
+    target: { kind: 'unit', text: 'choose a husk to Freeze' },
     resolve: async (g, p, uid, inst, ctx) => { g.attach(uid, inst, p, 'freeze'); ctx.keep = true; },
   }),
-  sp('Basics', 'LightningStrike', 'Lightning Strike', 2, 'Target hollow suffers 3 damage.', {
-    target: { kind: 'unit', text: 'choose a hollow to strike' },
+  sp('Basics', 'LightningStrike', 'Lightning Strike', 2, 'Target husk suffers 3 damage.', {
+    target: { kind: 'unit', text: 'choose a husk to strike' },
     resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.damage(u, 3); },
   }),
-  sp('Basics', 'Meteor', 'Meteor', 7, 'All hollows suffer 5 damage.', { hits: 'all',
+  sp('Basics', 'Meteor', 'Meteor', 7, 'All husks suffer 5 damage.', { hits: 'all',
     resolve: async (g) => { for (const u of [...g.s.units]) await g.damage(u, 5); },
   }),
   sp('Basics', 'MindSeize', 'Mind Seize', 1, "Look at target players hand, they must condemn a card of your choice.", {
     canCast: (g, p) => g.hand(other(p)).length > 0,
     resolve: (g, p) => g.condemnFromHand(p, other(p), 1),
   }),
-  sp('Basics', 'Portal', 'Portal', 4, 'Immediately place target hollow you own onto any empty space. It cannot move this turn.', { flash: 'Teleports a hollow',
-    target: { kind: 'unit', text: 'choose one of your hollows', filter: own, intent: 'own' },
+  sp('Basics', 'Portal', 'Portal', 4, 'Immediately place target husk you own onto any empty space. It cannot move this turn.', { flash: 'Teleports a husk',
+    target: { kind: 'unit', text: 'choose one of your husks', filter: own, intent: 'own' },
     resolve: async (g, p, uid) => {
       const u = g.unit(uid);
       if (!u) return;
@@ -169,25 +169,25 @@ export const CARDS: CardDef[] = [
     canCast: (g) => { const b = g.s.battle; const a = b && g.unit(b.attacker); return !!a && g.power(a) <= 4; },
     resolve: async (g) => g.endBattle(),
   }),
-  sp('Basics', 'SmiteTheMighty', 'Smite the Mighty', 2, 'Kill target hollow with 5 or greater Power.', {
-    target: { kind: 'unit', text: 'choose a hollow with 5+ Power', filter: (g, _p, u) => g.power(u) >= 5 },
+  sp('Basics', 'SmiteTheMighty', 'Smite the Mighty', 2, 'Kill target husk with 5 or greater Power.', {
+    target: { kind: 'unit', text: 'choose a husk with 5+ Power', filter: (g, _p, u) => g.power(u) >= 5 },
     resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.kill(u); },
   }),
-  sp('Basics', 'SoulHarvest', 'Soul Harvest', 0, 'Kill one of your hollows. Gain 2 additional souls until the end of the turn.', { flash: '+2 souls this turn',
+  sp('Basics', 'SoulHarvest', 'Soul Harvest', 0, 'Kill one of your husks. Gain 2 additional souls until the end of the turn.', { flash: '+2 souls this turn',
     canCast: (g, p) => g.unitsOf(p).length > 0,
     resolve: async (g, p) => { await g.sacrifice(p, 'Soul Harvest'); g.pl(p).tempSouls += 2; },
   }),
-  sp('Basics', 'SurgeSummon', 'Surge Summon', 2, 'Immediately summon a hollow from your hand.', { flash: 'Extra summon this turn',
+  sp('Basics', 'SurgeSummon', 'Surge Summon', 2, 'Immediately summon a husk from your hand.', { flash: 'Extra summon this turn',
     canCast: (g, p) => g.hand(p).some((i) => g.summonSpaces(p, i).length > 0),
     resolve: async (g, p) => {
       const opts = g.hand(p).filter((i) => g.summonSpaces(p, i).length > 0);
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Surge Summon: choose a hollow to summon', options: opts, min: 1, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Surge Summon: choose a husk to summon', options: opts, min: 1, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]) ?? opts[0];
       if (i) await g.effectSummon(p, i, g.hand(p));
     },
   }),
-  sp('Basics', 'Swiftness', 'Swiftness', 3, 'Immediately move a hollow you own.', { flash: 'Extra move this turn',
-    target: { kind: 'unit', text: 'choose one of your hollows to move', filter: (g, p, u) => u.owner === p && g.moveOptions(u).length > 0, intent: 'own' },
+  sp('Basics', 'Swiftness', 'Swiftness', 3, 'Immediately move a husk you own.', { flash: 'Extra move this turn',
+    target: { kind: 'unit', text: 'choose one of your husks to move', filter: (g, p, u) => u.owner === p && g.moveOptions(u).length > 0, intent: 'own' },
     resolve: async (g, p, uid) => {
       const u = g.unit(uid);
       if (!u) return;
@@ -199,44 +199,44 @@ export const CARDS: CardDef[] = [
   }),
 
   starter('MagicalSoul', 'Magical Soul', 0, 'During the Bind phase, you may Exile this card to Lure any spell card for free.'),
-  starter('MonstrousSoul', 'Monstrous Soul', 0, 'During the Bind phase, you may Exile this card to Lure any hollow card for free.'),
+  starter('MonstrousSoul', 'Monstrous Soul', 0, 'During the Bind phase, you may Exile this card to Lure any husk card for free.'),
   starter('PureSoul', 'Pure Soul', 1, '"The concentrated essence of your own soul."'),
   starter('SoulAsh', 'Soul Ash', 0, 'At the end of your turn, exile this card from your hand.'),
 
   // ───────────── The Bloodflats ─────────────
-  cr('Bloodflats', 'BludHerald', 'Blud Herald', 0, 3, 'Bloodlust: Kill this hollow and draw 2 cards.', {
+  cr('Bloodflats', 'BludHerald', 'Blud Herald', 0, 3, 'Bloodlust: Kill this husk and draw 2 cards.', {
     onBloodlust: async (g, u) => { await g.kill(u); await g.draw(u.owner, 2); },
   }),
-  cr('Bloodflats', 'BludReaper', 'Blud Reaper', 4, 1, 'Bloodlust: You may add up to 2 hollows to your Lingering Souls from your hand.', {
+  cr('Bloodflats', 'BludReaper', 'Blud Reaper', 4, 1, 'Bloodlust: You may add up to 2 husks to your Lingering Souls from your hand.', {
     onBloodlust: async (g, u) => {
       const p = u.owner;
-      const picks = await g.pickFromHand(p, 2, 'Blud Reaper: add up to 2 hollows from your hand to your Lingering Souls', 'discard', (i) => g.def(i).type === 'creature', 0);
+      const picks = await g.pickFromHand(p, 2, 'Blud Reaper: add up to 2 husks from your hand to your Lingering Souls', 'discard', (i) => g.def(i).type === 'creature', 0);
       for (const i of picks) { g.removeFrom(g.hand(p), i); g.pl(p).souls.push(i); g.log(`${g.def(i).name} becomes a Lingering Soul.`); }
     },
   }),
-  cr('Bloodflats', 'Bludwurm', 'Bludwurm', 5, 0, 'Bloodlust: Return a hollow card from your Purgatory to your hand.', {
+  cr('Bloodflats', 'Bludwurm', 'Bludwurm', 5, 0, 'Bloodlust: Return a husk card from your Purgatory to your hand.', {
     onBloodlust: async (g, u) => { await g.reclaim(u.owner, (d) => d.type === 'creature', 'Bludwurm'); },
   }),
   cr('Bloodflats', 'GoblinBludfiend', 'Goblin Bludfiend', 2, 2, 'Horde. Rush.', { kw: { horde: true, rush: true } }),
-  cr('Bloodflats', 'Grief', 'Grief', 10, 0, 'Whenever another of your hollows die, Condemn this card.', {
+  cr('Bloodflats', 'Grief', 'Grief', 10, 0, 'Whenever another of your husks die, Condemn this card.', {
     onFriendlyDeath: async (g, u) => { g.log('Grief is Condemned.'); g.removeUnit(u, g.pl(u.owner).purgatory); },
   }),
-  cr('Bloodflats', 'HighBludLord', 'High Bludlord', 3, 1, 'Summon: Kill one of your hollows, then kill an enemy hollow with up to 2 more Power than it had.', {
+  cr('Bloodflats', 'HighBludLord', 'High Bludlord', 3, 1, 'Summon: Kill one of your husks, then kill an enemy husk with up to 2 more Power than it had.', {
     onSummon: async (g, u) => {
       const p = u.owner;
       const own = g.unitsOf(p);
       if (!own.length) return;
-      const mine = g.unit(await g.choose(p, { kind: 'unit', text: 'High Bludlord: kill one of your hollows', options: own.map((x) => x.uid), intent: 'sacrifice' })) ?? own[0];
+      const mine = g.unit(await g.choose(p, { kind: 'unit', text: 'High Bludlord: kill one of your husks', options: own.map((x) => x.uid), intent: 'sacrifice' })) ?? own[0];
       const limit = g.power(mine) + 2;
       await g.kill(mine);
       const foes = g.unitsOf(other(p)).filter((x) => g.power(x) <= limit);
       if (!foes.length) return;
-      const uid = await g.choose(p, { kind: 'unit', text: `High Bludlord: kill an enemy hollow with ${limit} or less Power`, options: foes.map((x) => x.uid), intent: 'harm' });
+      const uid = await g.choose(p, { kind: 'unit', text: `High Bludlord: kill an enemy husk with ${limit} or less Power`, options: foes.map((x) => x.uid), intent: 'harm' });
       const t = g.unit(uid);
       if (t) await g.kill(t);
     },
   }),
-  cr('Bloodflats', 'Minotaur', 'Minotaur', 3, 1, 'Rush. Summon: Immediately move forward 1 if a hollow has died this turn.', {
+  cr('Bloodflats', 'Minotaur', 'Minotaur', 3, 1, 'Rush. Summon: Immediately move forward 1 if a husk has died this turn.', {
     kw: { rush: true },
     onSummon: async (g, u) => {
       if (!g.s.deathsThisTurn || !g.canMoveUnit(u)) return;
@@ -244,12 +244,12 @@ export const CARDS: CardDef[] = [
       if (g.allureOk(u, u.pos, dest)) { g.log('The Minotaur charges!'); g.flash('Minotaur', 'Charges forward'); await g.performMove(u, dest); }
     },
   }),
-  cr('Bloodflats', 'Pheonix', 'Pheonix', 3, 2, 'Death: Move up to 3 hollows from your Purgatory to your Lingering Souls.', {
+  cr('Bloodflats', 'Pheonix', 'Pheonix', 3, 2, 'Death: Move up to 3 husks from your Purgatory to your Lingering Souls.', {
     onDeath: async (g, p) => {
       const pl = g.pl(p);
       const opts = pl.purgatory.filter((i) => !i.faceDown && g.def(i).type === 'creature');
       if (!opts.length) return;
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Pheonix: move up to 3 hollows from Purgatory to your Lingering Souls', options: opts, min: 0, max: Math.min(3, opts.length), intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Pheonix: move up to 3 husks from Purgatory to your Lingering Souls', options: opts, min: 0, max: Math.min(3, opts.length), intent: 'best' });
       const moved = opts.filter((x) => ids.includes(x.iid));
       for (const i of moved) { g.removeFrom(pl.purgatory, i); pl.souls.push(i); }
       if (moved.length) {
@@ -258,25 +258,25 @@ export const CARDS: CardDef[] = [
       }
     },
   }),
-  cr('Bloodflats', 'UndeadDragon', 'Undead Dragon', 4, 1, 'Nullify. Rot Breath - Command: Kill any hollow directly in front of this card.', {
+  cr('Bloodflats', 'UndeadDragon', 'Undead Dragon', 4, 1, 'Nullify. Rot Breath - Command: Kill any husk directly in front of this card.', {
     kw: { nullify: true },
     command: {
-      text: 'Rot Breath — kill the hollow directly in front.',
+      text: 'Rot Breath — kill the husk directly in front.',
       can: (g, u) => !!g.unitAt({ r: u.pos.r + fwd(u.owner), c: u.pos.c }),
       run: async (g, u) => { const t = g.unitAt({ r: u.pos.r + fwd(u.owner), c: u.pos.c }); if (t) await g.kill(t); },
     },
   }),
-  cr('Bloodflats', 'UndeadGhoul', 'Undead Ghoul', 2, 2, 'Horde. Death: Summon an Undead hollow from your Purgatory.', {
+  cr('Bloodflats', 'UndeadGhoul', 'Undead Ghoul', 2, 2, 'Horde. Death: Summon an Undead husk from your Purgatory.', {
     kw: { horde: true },
     onDeath: async (g, p) => {
       const opts = g.pl(p).purgatory.filter((i) => !i.faceDown && g.def(i).type === 'creature' && g.def(i).name.includes('Undead') && g.summonSpaces(p, i).length);
       if (!opts.length) return;
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Undead Ghoul: summon an Undead hollow from your Purgatory', options: opts, min: 0, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Undead Ghoul: summon an Undead husk from your Purgatory', options: opts, min: 0, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]);
       if (i) { g.flash('Undead Ghoul', 'Summons from Purgatory'); await g.effectSummon(p, i, g.pl(p).purgatory); }
     },
   }),
-  cr('Bloodflats', 'UndeadGoliath', 'Undead Goliath', 6, 0, 'Cannot be Commanded. Whenever one of your hollows die, move this card forward 1.', {
+  cr('Bloodflats', 'UndeadGoliath', 'Undead Goliath', 6, 0, 'Cannot be Commanded. Whenever one of your husks die, move this card forward 1.', {
     cantCommand: true,
     onFriendlyDeath: async (g, u) => {
       if (!g.canMoveUnit(u)) return;
@@ -287,22 +287,22 @@ export const CARDS: CardDef[] = [
       await g.performMove(u, dest);
     },
   }),
-  cr('Bloodflats', 'UndeadNecromancer', 'Undead Necromancer', 3, 0, 'Nullify. Your other Undead hollows have +2 Power.', {
+  cr('Bloodflats', 'UndeadNecromancer', 'Undead Necromancer', 3, 0, 'Nullify. Your other Undead husks have +2 Power.', {
     kw: { nullify: true },
     aura: (g, src, t) => (t.owner === src.owner && t.uid !== src.uid && g.topDef(t).name.includes('Undead') ? 2 : 0),
   }),
   cr('Bloodflats', 'VampireDeathlord', 'Vampire Deathlord', 5, 0, 'Bloodlust: you may Summon this card from your Purgatory.', { purgatoryBloodlust: true }),
-  cr('Bloodflats', 'VampireSpawn', 'Vampire Spawn', 1, 2, 'Whenever a hollow dies, you may summon this card from your hand.', { handOnAnyDeath: true }),
+  cr('Bloodflats', 'VampireSpawn', 'Vampire Spawn', 1, 2, 'Whenever a husk dies, you may summon this card from your hand.', { handOnAnyDeath: true }),
 
-  sp('Bloodflats', 'Ablaze', 'Ablaze', 6, 'Target any Lane or Row. All hollows in the chosen area suffer 4 damage.', {
+  sp('Bloodflats', 'Ablaze', 'Ablaze', 6, 'Target any Lane or Row. All husks in the chosen area suffer 4 damage.', {
     target: { kind: 'line' },
     resolve: async (g, _p, k: number) => {
       const hit = g.s.units.filter((u) => (k < 3 ? u.pos.c === k : u.pos.r === k - 3));
       for (const u of hit) await g.damage(u, 4);
     },
   }),
-  sp('Bloodflats', 'BindinBlood', 'Bind in Blood', 5, 'Kill target hollow. Return a hollow with less Soul Value from your Purgatory to your hand.', {
-    target: { kind: 'unit', text: 'choose a hollow to kill' },
+  sp('Bloodflats', 'BindinBlood', 'Bind in Blood', 5, 'Kill target husk. Return a husk with less Soul Value from your Purgatory to your hand.', {
+    target: { kind: 'unit', text: 'choose a husk to kill' },
     resolve: async (g, p, uid) => {
       const u = g.unit(uid);
       if (!u) return;
@@ -311,30 +311,30 @@ export const CARDS: CardDef[] = [
       await g.reclaim(p, (d) => d.type === 'creature' && (d.souls ?? 0) < souls, 'Bind in Blood');
     },
   }),
-  sp('Bloodflats', 'Bloodboil', 'Bloodboil', 0, 'Target hollow suffers 1 damage.', {
-    target: { kind: 'unit', text: 'choose a hollow' },
+  sp('Bloodflats', 'Bloodboil', 'Bloodboil', 0, 'Target husk suffers 1 damage.', {
+    target: { kind: 'unit', text: 'choose a husk' },
     resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.damage(u, 1); },
   }),
-  sp('Bloodflats', 'Bloodsurge', 'Bloodsurge', 2, 'Raise your hollows power by 4 for this battle.', { battle: true, resolve: async (g, p) => g.battleMod(p, 4, 'Bloodsurge') }),
-  sp('Bloodflats', 'BludRitual', 'Blud Ritual', 1, 'Kill one of your hollows. Draw 2 cards.', {
+  sp('Bloodflats', 'Bloodsurge', 'Bloodsurge', 2, 'Raise your husks power by 4 for this battle.', { battle: true, resolve: async (g, p) => g.battleMod(p, 4, 'Bloodsurge') }),
+  sp('Bloodflats', 'BludRitual', 'Blud Ritual', 1, 'Kill one of your husks. Draw 2 cards.', {
     canCast: (g, p) => g.unitsOf(p).length > 0,
     resolve: async (g, p) => { await g.sacrifice(p, 'Blud Ritual'); await g.draw(p, 2); },
   }),
-  sp('Bloodflats', 'Emergence', 'Emergence', 6, 'Summon a hollow from any Banish zone.', { flash: 'Summons from the Banished',
+  sp('Bloodflats', 'Emergence', 'Emergence', 6, 'Summon a husk from any Banish zone.', { flash: 'Summons from the Banished',
     canCast: (g, p) => g.s.players.some((pl) => pl.banished.some((i) => g.def(i).type === 'creature' && g.summonSpaces(p, i).length)),
     resolve: async (g, p) => {
       const opts = g.s.players.flatMap((pl) => pl.banished.filter((i) => g.def(i).type === 'creature' && g.summonSpaces(p, i).length));
       if (!opts.length) return;
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Emergence: summon a hollow from any Banish zone', options: opts, min: 1, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Emergence: summon a husk from any Banish zone', options: opts, min: 1, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]) ?? opts[0];
       const zone = g.s.players.find((pl) => pl.banished.includes(i))!.banished;
       await g.effectSummon(p, i, zone);
     },
   }),
-  sp('Bloodflats', 'Resummon', 'Resummon', 1, 'If your hollow dies during this battle, Summon it instead.', { flash: 'Will rise again if slain',
+  sp('Bloodflats', 'Resummon', 'Resummon', 1, 'If your husk dies during this battle, Summon it instead.', { flash: 'Will rise again if slain',
     battle: true, resolve: async (g, p) => { if (g.s.battle) g.s.battle.resummon[p] = true; },
   }),
-  sp('Bloodflats', 'Silence', 'Silence', 2, 'Remove all abilities from the enemy hollow for this battle.', { hits: 'enemy',
+  sp('Bloodflats', 'Silence', 'Silence', 2, 'Remove all abilities from the enemy husk for this battle.', { hits: 'enemy',
     battle: true,
     resolve: async (g, p) => { const e = g.enemyCombatant(p); if (e && g.s.battle) { g.s.battle.silenced.push(e.uid); g.log(`${g.topDef(e).name} is Silenced.`); } },
   }),
@@ -343,7 +343,7 @@ export const CARDS: CardDef[] = [
   cr('DarkForest', 'ArchFae', 'Arch-Fae of the Murk', 6, 3, 'Your spells cost 1 less for each other Fae you control (up to 2 less).', {
     spellCostMod: (g, src) => Math.min(2, g.activeUnits().filter((u) => u.owner === src.owner && u.uid !== src.uid && g.topDef(u).name.includes('Fae')).length),
   }),
-  cr('DarkForest', 'CorruptedTreant', 'Corrupted Treant', 3, 2, 'Your hollows in your backrow have +2 Power.', {
+  cr('DarkForest', 'CorruptedTreant', 'Corrupted Treant', 3, 2, 'Your husks in your backrow have +2 Power.', {
     aura: (_g, src, t) => (t.owner === src.owner && t.pos.r === backRow(src.owner) ? 2 : 0),
   }),
   cr('DarkForest', 'FaeSpriggan', 'Fae Spriggan', 0, 3, 'Allure. +4 Power when defending. While it is defending, your battle spells cost 0.', {
@@ -359,38 +359,38 @@ export const CARDS: CardDef[] = [
     kw: { stealth: true },
     onAmbush: async (g, u) => { const b = g.s.battle; if (b && (b.attacker === u.uid || b.defender === u.uid)) g.addBattleMod(u.uid, 3, 'Ambush'); },
   }),
-  cr('DarkForest', 'GiantSpider', 'Giant Spider', 1, 1, 'Stealth. Hollows directly in front of this hollow cannot move.', {
+  cr('DarkForest', 'GiantSpider', 'Giant Spider', 1, 1, 'Stealth. Husks directly in front of this husk cannot move.', {
     kw: { stealth: true },
     blocksMove: (_g, src, m) => m.pos.c === src.pos.c && m.pos.r === src.pos.r + fwd(src.owner),
   }),
-  cr('DarkForest', 'GreenDragon', 'Mossback Dragon', 6, 2, 'Acid Breath - Battle: adjacent hollows suffer 2 damage.', {
+  cr('DarkForest', 'GreenDragon', 'Mossback Dragon', 6, 2, 'Acid Breath - Battle: adjacent husks suffer 2 damage.', {
     onBattle: async (g, u) => {
       const b = g.s.battle!;
       const hit = g.adjacentUnits(b.at).filter((x) => x.uid !== b.attacker && x.uid !== b.defender);
-      if (hit.length) g.log('Acid Breath splashes the hollows nearby!');
+      if (hit.length) g.log('Acid Breath splashes the husks nearby!');
       for (const x of hit) await g.damage(x, 2);
       void u;
     },
   }),
-  cr('DarkForest', 'HagoftheMurk', 'The Hag of the Murk', 2, 4, 'Whenever you reveal a Stealthed hollow, give it +2 power or draw 1 card.', {
+  cr('DarkForest', 'HagoftheMurk', 'The Hag of the Murk', 2, 4, 'Whenever you reveal a Stealthed husk, give it +2 power or draw 1 card.', {
     onAllyReveal: async (g, src, r) => {
       if (r === src) return;
       const k = await g.choose(src.owner, { kind: 'option', text: `The Hag of the Murk: ${g.topDef(r).name} was revealed`, options: ['Give it +2 Power', 'Draw 1 card'] });
       if (k === 1) await g.draw(src.owner, 1); else g.addBuff(r, 2, 'Hag of the Murk');
     },
   }),
-  cr('DarkForest', 'MurkGoblin', 'Murk Goblin', 0, 1, 'Horde. Your adjacent Stealthed hollows have +2 Power when revealed.', {
+  cr('DarkForest', 'MurkGoblin', 'Murk Goblin', 0, 1, 'Horde. Your adjacent Stealthed husks have +2 Power when revealed.', {
     kw: { horde: true },
     onAllyReveal: async (g, src, r) => { if (dist(src.pos, r.pos) === 1) g.addBuff(r, 2, 'Murk Goblin'); },
   }),
-  cr('DarkForest', 'MurkWarg', 'Murk Warg', 1, 1, 'Stealth. Ambush: Swap this card with another hollow from your hand.', {
+  cr('DarkForest', 'MurkWarg', 'Murk Warg', 1, 1, 'Stealth. Ambush: Swap this card with another husk from your hand.', {
     kw: { stealth: true },
     onAmbush: async (g, u) => {
       const opts = g.hand(u.owner).filter((i) => g.def(i).type === 'creature');
       if (!opts.length) return;
-      const ids: number[] = await g.choose(u.owner, { kind: 'cards', text: 'Murk Warg: swap with a hollow from your hand?', options: opts, min: 0, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(u.owner, { kind: 'cards', text: 'Murk Warg: swap with a husk from your hand?', options: opts, min: 0, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]);
-      if (i) { g.flash('Murk Warg', 'Swaps in a hollow from hand'); await g.swapIntoUnit(u, i); }
+      if (i) { g.flash('Murk Warg', 'Swaps in a husk from hand'); await g.swapIntoUnit(u, i); }
     },
   }),
   cr('DarkForest', 'ShadowBoar', 'Shadow Boar', 1, 1, 'Stealth. Rush. +3 Power when attacking.', { kw: { stealth: true, rush: true }, powerMod: (g, u) => (g.isAttacking(u) ? 3 : 0) }),
@@ -412,20 +412,20 @@ export const CARDS: CardDef[] = [
       if (picks.length) { g.log(`${picks.length} Goblin(s) pour out of the shadows into the Horde.`); g.flash('Shadow Goblin', `${picks.length} Goblin${picks.length > 1 ? 's join' : ' joins'} the Horde`); }
     },
   }),
-  cr('DarkForest', 'SoulLilly', 'Soul Lilly', 0, 6, 'This hollow cannot move.', { cantMove: true }),
+  cr('DarkForest', 'SoulLilly', 'Soul Lilly', 0, 6, 'This husk cannot move.', { cantMove: true }),
 
-  sp('DarkForest', 'AcidPit', 'Acid Pit', 1, 'The attacking hollow suffers 4 damage.', { hits: 'attacker',
+  sp('DarkForest', 'AcidPit', 'Acid Pit', 1, 'The attacking husk suffers 4 damage.', { hits: 'attacker',
     battle: true, resolve: async (g) => { const a = g.s.battle && g.unit(g.s.battle.attacker); if (a) await g.damage(a, 4); },
   }),
-  sp('DarkForest', 'ChokingVines', 'Choking Vines', 1, 'Put this card onto a hollow. It has -2 Power and cannot move. This card is discarded at the end of the next turn.', {
-    target: { kind: 'unit', text: 'choose a hollow to entangle' },
+  sp('DarkForest', 'ChokingVines', 'Choking Vines', 1, 'Put this card onto a husk. It has -2 Power and cannot move. This card is discarded at the end of the next turn.', {
+    target: { kind: 'unit', text: 'choose a husk to entangle' },
     resolve: async (g, p, uid, inst, ctx) => {
       g.attach(uid, inst, p, 'vines', g.s.turn + 1); ctx.keep = true;
       g.pushFx({ kind: 'power', uid, delta: -2, label: 'Choking Vines' });
     },
   }),
-  sp('DarkForest', 'Enrage', 'Enrage', 4, 'Target hollow moves onto the nearest enemy. You choose if tied.', { flash: 'Forces an attack',
-    target: { kind: 'unit', text: 'choose a hollow to Enrage', filter: (g, _p, u) => g.unitsOf(other(u.owner)).length > 0, intent: 'own' },
+  sp('DarkForest', 'Enrage', 'Enrage', 4, 'Target husk moves onto the nearest enemy. You choose if tied.', { flash: 'Forces an attack',
+    target: { kind: 'unit', text: 'choose a husk to Enrage', filter: (g, _p, u) => g.unitsOf(other(u.owner)).length > 0, intent: 'own' },
     resolve: async (g, p, uid) => {
       const u = g.unit(uid);
       if (!u) return;
@@ -438,11 +438,11 @@ export const CARDS: CardDef[] = [
       if (t) await g.battle(u, t, { ...u.pos });
     },
   }),
-  sp('DarkForest', 'Enshroud', 'Enshroud', 2, 'You may summon a hollow from your hand face-down as though it had Stealth.', { flash: 'Extra face-down summon',
+  sp('DarkForest', 'Enshroud', 'Enshroud', 2, 'You may summon a husk from your hand face-down as though it had Stealth.', { flash: 'Extra face-down summon',
     canCast: (g, p) => g.hand(p).some((i) => g.def(i).type === 'creature') && g.emptyBackRow(p).length > 0,
     resolve: async (g, p) => {
       const opts = g.hand(p).filter((i) => g.def(i).type === 'creature');
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Enshroud: summon a hollow face-down', options: opts, min: 0, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Enshroud: summon a husk face-down', options: opts, min: 0, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]);
       if (!i) return;
       const spaces = g.emptyBackRow(p);
@@ -451,7 +451,7 @@ export const CARDS: CardDef[] = [
       await g.summonCard(p, i, pos, true);
     },
   }),
-  sp('DarkForest', 'Protection', 'Protection', 1, "No hollow's Power can change during this Battle.", {
+  sp('DarkForest', 'Protection', 'Protection', 1, "No husk's Power can change during this Battle.", {
     battle: true,
     resolve: async (g) => {
       const b = g.s.battle; if (!b) return;
@@ -460,32 +460,32 @@ export const CARDS: CardDef[] = [
       if (a) locked[a.uid] = g.power(a);
       if (d) locked[d.uid] = g.power(d);
       b.locked = locked;
-      g.log('Protection locks both hollows’ Power.');
+      g.log('Protection locks both husks’ Power.');
     },
   }),
-  sp('DarkForest', 'Renewal', 'Renewal', 5, 'Draw a card for each hollow card in your purgatory.', {
+  sp('DarkForest', 'Renewal', 'Renewal', 5, 'Draw a card for each husk card in your purgatory.', {
     resolve: (g, p) => g.draw(p, g.pl(p).purgatory.filter((i) => g.def(i).type === 'creature').length),
   }),
-  sp('DarkForest', 'SoulTeather', 'Soul Teather', 0, 'Return a hollow with 3 or less Souls, or a spell costing 3 or less, from your Purgatory to your hand.', {
+  sp('DarkForest', 'SoulTeather', 'Soul Teather', 0, 'Return a husk with 3 or less Souls, or a spell costing 3 or less, from your Purgatory to your hand.', {
     canCast: (g, p) => g.pl(p).purgatory.some((i) => !i.faceDown && ((g.def(i).type === 'creature' ? g.def(i).souls ?? 0 : g.def(i).cost ?? 0) <= 3)),
     resolve: async (g, p) => { await g.reclaim(p, (d) => (d.type === 'creature' ? d.souls ?? 0 : d.cost ?? 0) <= 3, 'Soul Teather'); },
   }),
-  sp('DarkForest', 'Stalk', 'Stalk', 1, 'Target hollow that is stealthed gains +4 power this Battle.', {
+  sp('DarkForest', 'Stalk', 'Stalk', 1, 'Target husk that is stealthed gains +4 power this Battle.', {
     battle: true,
-    note: 'Constructed: works on your hollow if it was revealed in this battle.',
+    note: 'Constructed: works on your husk if it was revealed in this battle.',
     canCast: (g, p) => { const u = g.combatant(p); return !!u && !!g.s.battle?.revealed.includes(u.uid); },
     resolve: async (g, p) => g.battleMod(p, 4, 'Stalk'),
   }),
-  sp('DarkForest', 'Translocate', 'Translocate', 2, "Immediately swap your hollow's position with any other hollow you own in play.", { flash: 'Swaps into the battle',
+  sp('DarkForest', 'Translocate', 'Translocate', 2, "Immediately swap your husk's position with any other husk you own in play.", { flash: 'Swaps into the battle',
     battle: true,
-    note: 'The hollow swapped in takes over the battle.',
+    note: 'The husk swapped in takes over the battle.',
     canCast: (g, p) => { const u = g.combatant(p); return !!u && g.unitsOf(p).length > 1; },
     resolve: async (g, p) => {
       const b = g.s.battle; const u = g.combatant(p);
       if (!b || !u) return;
       const opts = g.unitsOf(p).filter((x) => x !== u);
       if (!opts.length) return;
-      const x = g.unit(await g.choose(p, { kind: 'unit', text: 'Translocate: choose a hollow to swap in', options: opts.map((o) => o.uid), intent: 'help' }));
+      const x = g.unit(await g.choose(p, { kind: 'unit', text: 'Translocate: choose a husk to swap in', options: opts.map((o) => o.uid), intent: 'help' }));
       if (!x) return;
       const tmp = u.pos; u.pos = x.pos; x.pos = tmp;
       if (b.attacker === u.uid) b.attacker = x.uid; else b.defender = x.uid;
@@ -500,7 +500,7 @@ export const CARDS: CardDef[] = [
     spellCostMod: (_g, _src, d) => (d.region !== 'Peaks' ? 1 : 0),
   }),
   cr('Peaks', 'FamishedGoblin', 'Famished Goblin', 3, 0, 'Canabalize. Horde.', { kw: { cannibalize: true, horde: true } }),
-  cr('Peaks', 'FrozenFae', 'Frozen Fae', 3, 1, 'Whenever you cast a spell, an enemy hollow next to this card cannot move during its next turn.', {
+  cr('Peaks', 'FrozenFae', 'Frozen Fae', 3, 1, 'Whenever you cast a spell, an enemy husk next to this card cannot move during its next turn.', {
     onAllyCast: async (g, src) => {
       const opts = g.adjacentUnits(src.pos, true).filter((u) => u.owner !== src.owner).map((u) => u.uid);
       if (!opts.length) return;
@@ -526,11 +526,11 @@ export const CARDS: CardDef[] = [
       g.log('The Fleeing Jackalope escapes back to hand.');
     },
   }),
-  cr('Peaks', 'Loneliness', 'Loneliness', 9, 0, 'Nimble. If you have 2 or more other hollows on your field at the end of the turn, Loneliness dies.', {
+  cr('Peaks', 'Loneliness', 'Loneliness', 9, 0, 'Nimble. If you have 2 or more other husks on your field at the end of the turn, Loneliness dies.', {
     kw: { nimble: true },
     onTurnEnd: async (g, u) => { if (g.unitsOf(u.owner).filter((x) => x !== u).length >= 2) { g.log('Loneliness cannot bear the company.'); await g.kill(u); } },
   }),
-  cr('Peaks', 'MigratoryPreditor', 'Migratory Preditor', 3, 1, '+2 Power when battling a hollow from another region.', {
+  cr('Peaks', 'MigratoryPreditor', 'Migratory Preditor', 3, 1, '+2 Power when battling a husk from another region.', {
     powerMod: (g, u) => {
       const b = g.s.battle;
       if (!b) return 0;
@@ -539,12 +539,12 @@ export const CARDS: CardDef[] = [
       return f && !f.faceDown && g.topDef(f).region !== 'Peaks' ? 2 : 0;
     },
   }),
-  cr('Peaks', 'PrimevalDragon', 'Primeval Dragon', 6, 2, 'Cannibalize. Battle: After this kills a hollow, draw a card.', {
+  cr('Peaks', 'PrimevalDragon', 'Primeval Dragon', 6, 2, 'Cannibalize. Battle: After this kills a husk, draw a card.', {
     kw: { cannibalize: true },
     afterBattle: async (g, u, killed) => { if (killed) { g.flash('Primeval Dragon', 'Draws a card'); await g.draw(u.owner, 1); } },
   }),
   cr('Peaks', 'Roc', 'Roc', 4, 2, 'Nimble.', { kw: { nimble: true } }),
-  cr('Peaks', 'SnowHag', 'Snow Hag', 2, 1, 'Allure. Your other defending hollows with Allure get +2.', {
+  cr('Peaks', 'SnowHag', 'Snow Hag', 2, 1, 'Allure. Your other defending husks with Allure get +2.', {
     kw: { allure: true },
     aura: (g, src, t) => (t.owner === src.owner && t.uid !== src.uid && g.isDefending(t) && g.hasKw(t, 'allure') ? 2 : 0),
   }),
@@ -585,8 +585,8 @@ export const CARDS: CardDef[] = [
       }
     },
   }),
-  sp('Peaks', 'BuriedinSnow', 'Buried in Snow', 5, 'Put Target hollow on the bottom its owners deck.', {
-    target: { kind: 'unit', text: 'choose a hollow to bury' },
+  sp('Peaks', 'BuriedinSnow', 'Buried in Snow', 5, 'Put Target husk on the bottom its owners deck.', {
+    target: { kind: 'unit', text: 'choose a husk to bury' },
     resolve: async (g, _p, uid) => {
       const u = g.unit(uid); if (!u) return;
       const name = g.topDef(u).name;
@@ -595,18 +595,18 @@ export const CARDS: CardDef[] = [
       g.log(`${name} is buried at the bottom of its owner's deck.`);
     },
   }),
-  sp('Peaks', 'InteruptedHybernation', 'Interupted Hybernation', 4, 'Swap your defending hollow with a hollow from your hand.', { flash: 'Swaps in a new defender',
+  sp('Peaks', 'InteruptedHybernation', 'Interupted Hybernation', 4, 'Swap your defending husk with a husk from your hand.', { flash: 'Swaps in a new defender',
     battle: true,
     canCast: (g, p) => { const u = g.combatant(p); return !!u && g.isDefending(u) && g.hand(p).some((i) => g.def(i).type === 'creature'); },
     resolve: async (g, p) => {
       const u = g.combatant(p); if (!u) return;
       const opts = g.hand(p).filter((i) => g.def(i).type === 'creature');
-      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Interupted Hybernation: choose a hollow to defend instead', options: opts, min: 1, max: 1, intent: 'best' });
+      const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Interupted Hybernation: choose a husk to defend instead', options: opts, min: 1, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]) ?? opts[0];
       if (i) await g.swapIntoUnit(u, i);
     },
   }),
-  sp('Peaks', 'Pitfall', 'Pitfall', 4, 'Destroy an attacking hollow', { hits: 'attacker',
+  sp('Peaks', 'Pitfall', 'Pitfall', 4, 'Destroy an attacking husk', { hits: 'attacker',
     battle: true,
     canCast: (g, p) => { const a = g.s.battle && g.unit(g.s.battle.attacker); return !!a && a.owner !== p; },
     resolve: async (g) => { const a = g.s.battle && g.unit(g.s.battle.attacker); if (a) await g.kill(a); },
@@ -614,13 +614,13 @@ export const CARDS: CardDef[] = [
   sp('Peaks', 'PrimortialRune', 'Primordial Rune', 0, 'Your next spell costs 2 less to cast this turn.', { flash: 'Next spell costs 2 less',
     resolve: async (g, p) => { g.pl(p).spellDiscount += 2; },
   }),
-  sp('Peaks', 'SnowBlind', 'Snow Blind', 4, 'Stealth all hollows.', { hits: 'all',
+  sp('Peaks', 'SnowBlind', 'Snow Blind', 4, 'Stealth all husks.', { hits: 'all',
     canCast: (g) => g.s.units.length > 0,
-    resolve: async (g) => { for (const u of g.s.units) { u.faceDown = true; u.summonedFaceDown = false; } g.log('A blizzard hides every hollow.'); },
+    resolve: async (g) => { for (const u of g.s.units) { u.faceDown = true; u.summonedFaceDown = false; } g.log('A blizzard hides every husk.'); },
   }),
 
   // ───────────── The Vast ─────────────
-  cr('Vast', 'AlluringSiren', 'Tempting Siren', 0, 2, 'Allure. Cannot Move. Drown both hollows after battle.', { kw: { allure: true }, cantMove: true }),
+  cr('Vast', 'AlluringSiren', 'Tempting Siren', 0, 2, 'Allure. Cannot Move. Drown both husks after battle.', { kw: { allure: true }, cantMove: true }),
   cr('Vast', 'CoralDragon', 'Coral Dragon', 5, 2, 'Steam Breath - Battle: Defending enemies have -2 Power and Drown if killed.', {
     onBattle: async (g, u) => {
       const b = g.s.battle!;
@@ -641,21 +641,21 @@ export const CARDS: CardDef[] = [
     },
   }),
   cr('Vast', 'Dread', 'Dread', 9, 0, 'After you draw, Drown 2 cards from your hand.', { afterDraw: (g, u) => g.drownFromHand(u.owner, 2) }),
-  cr('Vast', 'FamishedSirens', 'Famished Sirens', 3, 2, 'Stealth. Hollows killed by this card are Drowned.', { kw: { stealth: true }, drownsVictims: true }),
+  cr('Vast', 'FamishedSirens', 'Famished Sirens', 3, 2, 'Stealth. Husks killed by this card are Drowned.', { kw: { stealth: true }, drownsVictims: true }),
   cr('Vast', 'GiantCrab', 'Giant Crab', 2, 1, 'Battle: +4 Power when defending.', { powerMod: (g, u) => (g.isDefending(u) ? 4 : 0) }),
   cr('Vast', 'GorgingFish', 'Gorging Fish', 1, 3, 'Stealth. Death: Draw 1 card.', { kw: { stealth: true }, onDeath: (g, p) => g.draw(p, 1) }),
-  cr('Vast', 'LightKeeper', 'Undead Lightkeeper', 0, 4, 'Other hollows in the same lane lose Stealth and Rush.', { stripsLane: true }),
+  cr('Vast', 'LightKeeper', 'Undead Lightkeeper', 0, 4, 'Other husks in the same lane lose Stealth and Rush.', { stripsLane: true }),
   cr('Vast', 'MistFae', 'Mist Fae', 0, 3, 'You may cast spells from your Purgatory. Drown them after they resolve.', { castFromPurgatory: true }),
-  cr('Vast', 'RegalSiren', 'Regal Siren', 4, 3, 'Your Siren creautures gain Rush. Draw a card whenever a hollow in play Drowns.', {
+  cr('Vast', 'RegalSiren', 'Regal Siren', 4, 3, 'Your Siren creautures gain Rush. Draw a card whenever a husk in play Drowns.', {
     grantsRush: (g, src, t) => t.owner === src.owner && g.topDef(t).name.includes('Siren'),
     onAnyDrown: (g, src) => g.draw(src.owner, 1),
   }),
   cr('Vast', 'SeaSerpent', 'Sea Serpent', 5, 0, 'Stealth.', { kw: { stealth: true } }),
-  cr('Vast', 'TheKraken', 'The Kraken', 4, 1, 'Summon: you may drown any number of your hollows in play. +1 Power for each drowned card.', {
+  cr('Vast', 'TheKraken', 'The Kraken', 4, 1, 'Summon: you may drown any number of your husks in play. +1 Power for each drowned card.', {
     onSummon: async (g, u) => {
       const opts = g.unitsOf(u.owner).filter((x) => x !== u);
       if (!opts.length) return;
-      const ids: number[] = await g.choose(u.owner, { kind: 'units', text: 'The Kraken: drown any of your other hollows (+1 Power each)', options: opts.map((x) => x.uid), min: 0, max: opts.length, intent: 'none' });
+      const ids: number[] = await g.choose(u.owner, { kind: 'units', text: 'The Kraken: drown any of your other husks (+1 Power each)', options: opts.map((x) => x.uid), min: 0, max: opts.length, intent: 'none' });
       for (const id of ids) {
         const x = g.unit(id);
         if (!x) continue;
@@ -665,7 +665,7 @@ export const CARDS: CardDef[] = [
       }
     },
   }),
-  cr('Vast', 'Waterhorse', 'Waterhorse', 2, 2, 'Command: When this card moves, you may move your adjacent hollows with it.', { passengers: 'allAdjacent' }),
+  cr('Vast', 'Waterhorse', 'Waterhorse', 2, 2, 'Command: When this card moves, you may move your adjacent husks with it.', { passengers: 'allAdjacent' }),
 
   sp('Vast', 'Bloat', 'Bloat', 1, "Drown a card from target player's purgatory.", {
     note: "Constructed: targets your opponent's Purgatory.",
@@ -684,18 +684,18 @@ export const CARDS: CardDef[] = [
   sp('Vast', 'MorbidCuriosity', 'Morbid Curiosity', 2, 'Draw 3 cards, then Drown 2 cards from your hand.', {
     resolve: async (g, p) => { await g.draw(p, 3); await g.drownFromHand(p, 2); },
   }),
-  sp('Vast', 'Noyade', 'Noyade', 5, 'Drown target hollow.', {
-    target: { kind: 'unit', text: 'choose a hollow to Drown' },
+  sp('Vast', 'Noyade', 'Noyade', 5, 'Drown target husk.', {
+    target: { kind: 'unit', text: 'choose a husk to Drown' },
     resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.drownUnit(u); },
   }),
-  sp('Vast', 'TidalWave', 'Tidal Wave', 4, 'Move any number of hollows 1 space towards any target player.', { flash: 'Moves any hollows',
+  sp('Vast', 'TidalWave', 'Tidal Wave', 4, 'Move any number of husks 1 space towards any target player.', { flash: 'Moves any husks',
     resolve: async (g, p) => {
-      const k = await g.choose(p, { kind: 'option', text: 'Tidal Wave: push hollows toward…', options: ['Your opponent', 'You'] });
+      const k = await g.choose(p, { kind: 'option', text: 'Tidal Wave: push husks toward…', options: ['Your opponent', 'You'] });
       const toward = (k === 1 ? p : other(p)) as PlayerId;
       const dr = toward === 0 ? 1 : -1;
       const all = g.s.units.map((u) => u.uid);
       if (!all.length) return;
-      const ids: number[] = await g.choose(p, { kind: 'units', text: 'Tidal Wave: choose hollows to move', options: all, min: 0, max: all.length, intent: k === 0 ? 'own' : 'none' });
+      const ids: number[] = await g.choose(p, { kind: 'units', text: 'Tidal Wave: choose husks to move', options: all, min: 0, max: all.length, intent: k === 0 ? 'own' : 'none' });
       const movers = ids.map((id) => g.unit(id)!).filter(Boolean).sort((a, b) => (b.pos.r - a.pos.r) * dr);
       for (const u of movers) {
         if (!g.alive(u) || !g.canMoveUnit(u)) continue;
@@ -722,10 +722,10 @@ export const CARDS: CardDef[] = [
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
 /**
- * A card the viewer isn't allowed to see (an opponent's hand, any deck, a face-down hollow), as sent by the online
+ * A card the viewer isn't allowed to see (an opponent's hand, any deck, a face-down husk), as sent by the online
  * server. It is never in CARDS, so it can't be collected, drafted or built into a deck.
  */
-export const HIDDEN_CARD: CardDef = { id: 'Hidden', name: 'Hidden card', region: 'Basics', type: 'creature', img: 'cards/CardBack.png', text: '', power: 0, souls: 0 };
+export const HIDDEN_CARD: CardDef = { id: 'Hidden', name: 'Hidden card', region: 'Basics', type: 'creature', img: 'cards/CardBack.png?v=2', text: '', power: 0, souls: 0 };
 BY_ID.set(HIDDEN_CARD.id, HIDDEN_CARD);
 export function getCard(id: string): CardDef {
   const c = BY_ID.get(id);

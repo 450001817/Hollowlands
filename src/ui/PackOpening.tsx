@@ -95,7 +95,7 @@ export function PackOpening({ pack, packImg, onRevealed }: { pack: OpenedPack; p
                 {rare && <div className="pk-rays" />}
                 {rare && <div className="pk-halo" />}
                 <div className="pk-flipper">
-                  <img className="pk-back" src="cards/CardBack.png" alt="" />
+                  <img className="pk-back" src="cards/CardBack.png?v=2" alt="" />
                   <CardImg card={getCard(id)} className="pk-front" />
                 </div>
                 {rare && <Particles set={pack.set} mode="rare" count={26} delay={flipAt[k]} />}

@@ -29,8 +29,8 @@ export const regionSpells = (r: Region) => CARDS.filter((c) => c.region === r &&
 export const isAvatar = (c: CardDef) => (c.power ?? 0) >= 8;
 
 /**
- * Soul energy to bind a hollow outright, without battling it. Follows the card's measured power (src/game/power.ts):
- * a typical hollow costs 3-4, the strongest 8-10, and nothing more than 10. A little is added for sheer size.
+ * Soul energy to bind a husk outright, without battling it. Follows the card's measured power (src/game/power.ts):
+ * a typical husk costs 3-4, the strongest 8-10, and nothing more than 10. A little is added for sheer size.
  */
 export function bindCost(c: CardDef, _deck: string[] = []): number {
   const z = (power(c.id) - 50) / POWER_SPREAD;
@@ -45,31 +45,31 @@ export const WAGER_DISCOUNT = 1;
 /** Dragons and the demon avatars (Grief, Fear, Loneliness, Dread): only common on a region's summit (tier 3). */
 export const isApex = (c: CardDef) => isAvatar(c) || /Dragon/.test(c.name);
 /**
- * How often a hollow turns up when an area is explored, by the area's tier (1 = outer ring, 3 = summit).
- * Weak hollows crowd the outer ring; stronger ones grow common deeper in; dragons and demons rule the summit.
+ * How often a husk turns up when an area is explored, by the area's tier (1 = outer ring, 3 = summit).
+ * Weak husks crowd the outer ring; stronger ones grow common deeper in; dragons and demons rule the summit.
  */
 const TIER_WEIGHTS: Record<1 | 2 | 3, Record<Rarity | 'apex', number>> = {
   1: { common: 6, uncommon: 3, rare: 0.8, apex: 0.1 },
   2: { common: 2.5, uncommon: 5, rare: 3, apex: 0.6 },
   3: { common: 0.8, uncommon: 2.5, rare: 5, apex: 6 },
 };
-/** How often a hollow turns up, by its measured rarity and the area's tier; dragons and demons rule the summit. */
+/** How often a husk turns up, by its measured rarity and the area's tier; dragons and demons rule the summit. */
 export function encounterWeight(c: CardDef, tier: 1 | 2 | 3 = 1): number {
   const w = TIER_WEIGHTS[tier];
   return isApex(c) ? w.apex : w[rarityOf(c.id)];
 }
 
-/** Each earlier sighting this run multiplies a hollow's chance of turning up again by this. */
+/** Each earlier sighting this run multiplies a husk's chance of turning up again by this. */
 export const REPEAT_FACTOR = 0.3;
 
 /**
- * The hollows in a newly explored area: weighted by `encounterWeight`, never the same one twice in an area,
+ * The husks in a newly explored area: weighted by `encounterWeight`, never the same one twice in an area,
  * and much less likely to be one already met this run (`seen`: sightings so far this run, by card id).
  */
 /**
- * How common the Acropolis's own hollows are out in the wilds, relative to a native hollow of the same rarity. They
- * wander in from the island's centre, thinning out the deeper you go: about one hollow in five on the outer ring, much
- * rarer in tier 2, and on the summit only the Acropolis's rare hollows, and only now and then.
+ * How common the Acropolis's own husks are out in the wilds, relative to a native husk of the same rarity. They
+ * wander in from the island's centre, thinning out the deeper you go: about one husk in five on the outer ring, much
+ * rarer in tier 2, and on the summit only the Acropolis's rare husks, and only now and then.
  */
 export const ACROPOLIS_WANDER: Record<1 | 2 | 3, number> = { 1: 0.15, 2: 0.035, 3: 0.05 };
 const acropolisShare = (c: CardDef, tier: 1 | 2 | 3) => (tier === 3 && rarityOf(c.id) !== 'rare' ? 0 : ACROPOLIS_WANDER[tier]);
@@ -182,8 +182,8 @@ export function creatureDeck(cardId: string, rng: Rng): string[] {
 /** The plan behind a creature's deck, in a few words (shown to the player). */
 export const PLAN_NAMES: Record<Archetype, string> = {
   rush: 'Rush — fast attackers and combat spells', horde: 'Horde — stacks its kin and pushes forward',
-  stealth: 'Stealth — hidden hollows and ambushes', drown: 'Drown — sirens and the deep',
-  souls: 'Soul engine — hollows that die into big spells', defender: 'Defender — holds ground and punishes attacks',
+  stealth: 'Stealth — hidden husks and ambushes', drown: 'Drown — sirens and the deep',
+  souls: 'Soul engine — husks that die into big spells', defender: 'Defender — holds ground and punishes attacks',
   spellcaster: 'Spellcaster — cheap spells and cost-cutters',
 };
 
@@ -191,7 +191,7 @@ export const PLAN_NAMES: Record<Archetype, string> = {
 /** How big the creature is in the world, judged from its art: sprites are scaled by this, not by Power. */
 export type BodySize = 'tiny' | 'small' | 'medium' | 'large' | 'huge';
 export const BODY_SIZE: Record<string, BodySize> = {
-  // The Acropolis (its hollows wander every region)
+  // The Acropolis (its husks wander every region)
   Basilisk: 'medium', CavernWarg: 'medium', Djinn: 'medium', Drake: 'large', FaeFairy: 'tiny', FaeMatron: 'small', FaePixie: 'tiny',
   FaeSprite: 'tiny', FaeUnicorn: 'medium', Gargoyle: 'medium', GoblinCultist: 'small', GoblinLord: 'medium', GoblinMage: 'small',
   GoblinWarrior: 'small', Homunculus: 'small', Ogre: 'large', SkeletonWarrior: 'medium', Thrull: 'medium', UndeadSeeker: 'medium',

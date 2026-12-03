@@ -3,7 +3,7 @@ import { getCard } from '../game/cards';
 import { DECK_SIZE, type DeckList, MAX_COPIES, PRESET_DECKS, countCards, newDeckId, validateDeck } from '../game/decks';
 import { loadCollection } from '../campaign/campaign';
 import { buildDeck } from '../game/deckcraft';
-import { AttunementLine, CardImg, CardStepper, CardZoom, FilterBar, defaultFilters, typeLabel, useFilteredCards, useZoom } from './cardui';
+import { DeckRegions, CardImg, CardStepper, CardZoom, FilterBar, defaultFilters, typeLabel, useFilteredCards, useZoom } from './cardui';
 
 export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]; setUserDecks: (f: (d: DeckList[]) => DeckList[]) => void }) {
   const [selId, setSelId] = useState<string>(() => userDecks[0]?.id ?? PRESET_DECKS[0].id);
@@ -88,10 +88,10 @@ export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]
           : <h2 className="deck-name-static">{deck.name}</h2>}
         <div className="deck-stats">
           <span className={deck.cards.length === DECK_SIZE ? 'ok' : 'bad'}>{deck.cards.length}/{DECK_SIZE} cards</span>
-          <span>{creatures} hollows</span>
+          <span>{creatures} husks</span>
           <span>{deck.cards.length - creatures} spells</span>
         </div>
-        <AttunementLine cards={deck.cards} />
+        <DeckRegions cards={deck.cards} />
         {!editable && <p className="muted small">Starter decks are read-only and can only be used for duels. Your own decks are built from the cards you have earned.</p>}
         <div className="deck-entries">
           {entries.map(({ c, n }) => (
@@ -113,7 +113,7 @@ export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]
         </div>
         {errors.length > 0 && deck.cards.length > 0 && <ul className="errors">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
         <div className="deck-actions">
-          {editable && <button className="btn small" title="Fill this deck from your collection (up to 3 copies each), aiming for attunement" onClick={autoBuild} disabled={!ownedList.length}>Auto-build</button>}
+          {editable && <button className="btn small" title="Fill this deck from your collection (up to 3 copies each)" onClick={autoBuild} disabled={!ownedList.length}>Auto-build</button>}
           {editable && <button className="btn small" onClick={() => create(deck)}>Duplicate</button>}
           {editable && <button className="btn small ghost" onClick={() => update([])}>Clear</button>}
           {editable && <button className="btn small danger" onClick={del}>Delete</button>}

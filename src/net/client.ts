@@ -58,7 +58,7 @@ export interface OnlineState {
   /** A full game being gathered, and the game itself once it starts. */
   lobby: LobbyView | null;
   campaign: OnlineCampaign | null;
-  /** The current battle's title, region and the wild hollow's sprite (in a full game). */
+  /** The current battle's title, region and the wild husk's sprite (in a full game). */
   matchInfo: { title?: string; theme?: string; oppSprite?: string; souls?: boolean } | null;
 }
 const GAME_KEY = 'hollowlands.online.game';

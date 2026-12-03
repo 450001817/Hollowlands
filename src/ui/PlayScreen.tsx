@@ -26,7 +26,7 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
   const start = (my: DeckList, bot: DeckList) => {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const f: PlayerId = first === 'me' ? 0 : first === 'bot' ? 1 : (Math.random() < 0.5 ? 0 : 1);
-    const g = Game.create({ decks: [my.cards, bot.cards], names: ['You', `Bot (${bot.name})`], seed, first: f }, [new HumanAgent(), new BotAgent()], 280);
+    const g = Game.create({ decks: [my.cards, bot.cards], names: ['You', `Bot (${bot.name})`], seed, first: f, arena: 'Basics' }, [new HumanAgent(), new BotAgent()], 280);
     g.paceFor = [1, 1.8]; // bot (player 1) turns play out slower so you can follow them
     if (import.meta.env.DEV) (window as unknown as { __hollow: Game }).__hollow = g; // dev-only: inspect/drive the match from the console
     setLast({ my, bot });
@@ -66,7 +66,7 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
       {tabs}
       <div className="setup-card panel">
         <h1>Constructed Match</h1>
-        <p className="muted">Pick your deck and challenge the bot. {WIN_POINTS === 1 ? 'The first hollow to cross the enemy back row into the Kill Zone wins.' : `First to break into the enemy Kill Zone ${WIN_POINTS} times wins.`}</p>
+        <p className="muted">Pick your deck and challenge the bot. {WIN_POINTS === 1 ? 'The first husk to cross the enemy back row into the Kill Zone wins.' : `First to break into the enemy Kill Zone ${WIN_POINTS} times wins.`}</p>
         {!legal.length && <p className="bad">You have no legal decks yet.</p>}
         <label className="field">Your deck
           <select value={mine} onChange={(e) => setMine(e.target.value)}>

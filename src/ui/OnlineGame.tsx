@@ -35,7 +35,7 @@ export function OnlineGameScreen({ onMatchChange, resume }: { onMatchChange: (b:
   useMusic(exploring && !on.game ? 'explore' : 'acropolis', exploring ?? 'Acropolis');
 
   if (on.game) {
-    // In the wilds you fight as a soul: against a wild hollow, or another player's shade.
+    // In the wilds you fight as a soul: against a wild husk, or another player's shade.
     const souls = !!on.matchInfo?.souls;
     const wild = !!on.matchInfo?.oppSprite || souls;
     return (

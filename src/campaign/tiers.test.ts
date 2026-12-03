@@ -99,7 +99,7 @@ describe('conjuring rares', () => {
 });
 
 describe('bounties', () => {
-  it('each run posts a bounty on one of the region\'s hollows; beating it pays +2 empowerment once', () => {
+  it('each run posts a bounty on one of the region\'s husks; beating it pays +2 empowerment once', () => {
     const c = ready(66);
     const p = c.human;
     const bounty = p.run!.bounty!;
@@ -114,8 +114,8 @@ describe('bounties', () => {
   });
 });
 
-describe('where hollows come from', () => {
-  it('only from their home region (or the Acropolis, whose hollows wander everywhere), plus either region in border scenes', () => {
+describe('where husks come from', () => {
+  it('only from their home region (or the Acropolis, whose husks wander everywhere), plus either region in border scenes', () => {
     const c = ready(77);
     const p = c.human, run = p.run!;
     const strays: string[] = [];
@@ -145,7 +145,7 @@ describe('where hollows come from', () => {
   });
 });
 
-describe('Acropolis hollows', () => {
+describe('Acropolis husks', () => {
   it('wander every region, thinning out with each tier; only their rares reach the summit, and rarely', () => {
     const rng = new Rng(5);
     for (const region of ['Bloodflats', 'DarkForest', 'Peaks', 'Vast'] as const) {
@@ -169,7 +169,7 @@ describe('Acropolis hollows', () => {
   });
 });
 
-describe('Acropolis hollows in battle', () => {
+describe('Acropolis husks in battle', () => {
   it('each builds a full deck to fight with', async () => {
     const { creatureDeck, regionCreatures } = await import('./regions');
     for (const c of regionCreatures('Basics')) {

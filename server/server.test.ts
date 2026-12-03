@@ -36,7 +36,7 @@ function player(name: string, cookie?: string) {
 }
 const { CARDS } = await import('../src/game/cards');
 const { DECK_SIZE } = await import('../src/game/decks');
-/** A legal deck (3 copies each) of one region's hollows, so the two players' decks share no card. */
+/** A legal deck (3 copies each) of one region's husks, so the two players' decks share no card. */
 const deckOf = (region: string) => {
   const ids = CARDS.filter((c) => c.region === region && c.type === 'creature').map((c) => c.id);
   return Array.from({ length: DECK_SIZE }, (_, k) => ids[Math.floor(k / 3) % ids.length]);
@@ -67,7 +67,7 @@ describe('online duels', () => {
     const isState = (m: ServerMsg): m is Extract<ServerMsg, { t: 'state' }> => m.t === 'state' && m.s.turn >= 1 && m.s.players[0].hand.length > 0;
     const sa = await a.wait<Extract<ServerMsg, { t: 'state' }>>(isState);
     await b.wait(isState);
-    // Whoever is active (player 0 in their own view) summons a hollow onto their back row.
+    // Whoever is active (player 0 in their own view) summons a husk onto their back row.
     const [me, them] = sa.s.active === 0 ? [a, b] : [b, a];
     const mine = (await me.wait<Extract<ServerMsg, { t: 'state' }>>(isState)).s.players[0].hand[0];
     await me.send({ t: 'action', action: { kind: 'summon', iid: mine.iid, pos: { r: 2, c: 0 }, faceDown: false } });

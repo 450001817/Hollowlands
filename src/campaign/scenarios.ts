@@ -98,7 +98,7 @@ export const SCENARIOS: ScenarioDef[] = [
     'a small stone shrine completely wrapped in thick white spider silk', {
       t: 'trial', school: 'fire', cost: 1, win: [{ kind: 'spellChoice', n: 3 }, { kind: 'soul', n: 2 }], forceChance: 0.3, fail: [{ kind: 'debuff', debuff: 'weary' }],
     }),
-  S('DarkForest', 'SpiderNest', 'Spider Nest', 'Eyes glitter in the nest. Whatever lives here will fight one of your hollows for passage.',
+  S('DarkForest', 'SpiderNest', 'Spider Nest', 'Eyes glitter in the nest. Whatever lives here will fight one of your husks for passage.',
     'a giant spider nest of web and egg sacs between two twisted roots', { t: 'champion', cost: 1, bonus: 0, win: [{ kind: 'skill', n: 1 }, { kind: 'spell' }] }),
   S('DarkForest', 'HollowStump', 'Hollow Stump', 'A rotten stump with a hollow big enough to crawl into.',
     'a huge rotten tree stump with a dark hollow opening and moss on top', {

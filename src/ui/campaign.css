@@ -327,7 +327,7 @@
 .attune-line { margin: 4px 0; font-size: 13px; }
 .attune-line.on { color: var(--gold); }
 
-/* Under each wild hollow: its binding cost (red if you can't afford it), with a tick once beaten. */
+/* Under each wild husk: its binding cost (red if you can't afford it), with a tick once beaten. */
 .wild-creature { position: absolute; }
 .sprite-chip { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
   font-size: 12px; line-height: 1; padding: 2px 5px; color: #e7d2ff; background: rgba(20, 10, 36, 0.85); box-shadow: 0 0 0 2px var(--ink); }
@@ -367,7 +367,7 @@
 @keyframes pan-go-left  { 0% { transform: none; } 50% { transform: translate3d(50%, 0, -160px) rotateY(7deg); filter: brightness(0.7); } 100% { transform: translate3d(100%, 0, 0); } }
 @keyframes pan-go-up    { 0% { transform: none; } 50% { transform: translate3d(0, 50%, -160px) rotateX(-8deg); filter: brightness(0.7); } 100% { transform: translate3d(0, 100%, 0); } }
 @keyframes pan-go-down  { 0% { transform: none; } 50% { transform: translate3d(0, -50%, -160px) rotateX(8deg); filter: brightness(0.7); } 100% { transform: translate3d(0, -100%, 0); } }
-/* Once the pan lands, the overlay fades so the new scene's hollows appear on it. */
+/* Once the pan lands, the overlay fades so the new scene's husks appear on it. */
 @keyframes pan-reveal { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pan-strip { animation: none !important; } .pan-strip .pan-from { display: none; } .pan-strip .pan-to { inset: 0; } }
 

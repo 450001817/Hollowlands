@@ -6,7 +6,7 @@
 // answers coming back are turned around again before the server applies them.
 //
 // Hidden from a viewer: the opponent's hand and Spell Pool, both decks (only their size shows), Drowned (face-down)
-// cards in Purgatory, the cards in face-down hollows they don't own, the random seed and the position history.
+// cards in Purgatory, the cards in face-down husks they don't own, the random seed and the position history.
 import { HIDDEN_CARD } from '../game/cards';
 import type { BattleState, Choice, Fx, GameState, Inst, PlayerId, PlayerState, Pos, Unit } from '../game/types';
 

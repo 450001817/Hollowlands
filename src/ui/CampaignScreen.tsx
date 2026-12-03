@@ -26,7 +26,7 @@ import type { PlayerId } from '../game/types';
 import SCENE_LAYOUT from '../campaign/scene-layout.json';
 import SPRITES from '../campaign/sprites.json';
 import './campaign.css';
-import { AttunementLine, CardDetails, CardImg, CardStepper } from './cardui';
+import { DeckRegions, CardDetails, CardImg, CardStepper } from './cardui';
 import { HumanAgent, Match } from './Match';
 
 function useCampaign(c: Campaign | null) {
@@ -72,7 +72,7 @@ function LocalCampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) =>
   const fight: Fight = (deck, name, title, onDone, theme, duelists) => {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const first: PlayerId = Math.random() < 0.5 ? 0 : 1;
-    const g = Game.create({ decks: [c!.human.build, deck], names: ['You', name], seed, first }, [new HumanAgent(), new BotAgent()], 280);
+    const g = Game.create({ decks: [c!.human.build, deck], names: ['You', name], seed, first, arena: theme ?? 'Basics' }, [new HumanAgent(), new BotAgent()], 280);
     g.paceFor = [1, 1.8];
     if (import.meta.env.DEV) (window as unknown as { __hollow: Game }).__hollow = g;
     setBattle({ game: g, title, onDone, theme, duelists });
@@ -164,7 +164,7 @@ function NewGame({ onStart }: { onStart: (players: number) => void }) {
     <div className="page setup new-game">
       <div className="setup-card panel">
         <h1>A New Game</h1>
-        <p>Draft a deck from the Acropolis, then send your soul into the wilds each round to bind hollows and unearth spells while your body duels in the Acropolis.
+        <p>Draft a deck from the Acropolis, then send your soul into the wilds each round to bind husks and unearth spells while your body duels in the Acropolis.
           The first to {CHAMPION_POINTS} champion points becomes Champion, and everyone opens prize packs for their permanent collection.</p>
         <label className="field">Players
           <div className="seg">{[4, 5, 6, 7, 8].map((k) => <button key={k} className={k === n ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}</div>
@@ -352,7 +352,7 @@ function DeckEditor({ c, onDone, doneLabel }: { c: Campaign; onDone: () => void;
       </div>
       <div className="panel deck-list">
         <div className="panel-head"><h2>Deck</h2><span className={ready ? 'gold' : 'bad'}>{p.build.length}/{DECK_SIZE}</span></div>
-        <AttunementLine cards={p.build} />
+        <DeckRegions cards={p.build} />
         <p className="muted small">Click a card to take it out.</p>
         <DeckList cards={p.build} onPick={remove} />
         <div className="setup-actions">
@@ -413,9 +413,8 @@ function RegionSelect({ c }: { c: Campaign }) {
             const inDeck = c.human.build.filter((id) => getCard(id).region === hover).length;
             const owned = c.human.deck.filter((id) => getCard(id).region === hover).length;
             return (
-              <p className={`small ${inDeck >= Game.ATTUNE_AT ? 'gold' : 'muted'}`}>
-                Your deck: {inDeck} {info.name.replace('The ', '')} card{inDeck === 1 ? '' : 's'} ({owned} owned).{' '}
-                {inDeck >= Game.ATTUNE_AT ? 'Attuned: ' + Game.ATTUNE_PERK[hover!] : `${Game.ATTUNE_AT - inDeck} more to attune: ${Game.ATTUNE_PERK[hover!]}`}
+              <p className="small muted">
+                Your deck: {inDeck} {info.name.replace('The ', '')} card{inDeck === 1 ? '' : 's'} ({owned} owned). Husks from here fight at +1 Power in its battles, yours and the wild ones alike.
               </p>
             );
           })()}
@@ -737,7 +736,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
 // ───────────── Other players in the wilds ─────────────
 /** Where other players' shades stand: along the foreground, clear of the exits. */
 const SHADE_SPOTS: Spot[] = [22, 78, 36, 64, 50, 13, 87, 29].map((x) => ({ x, y: 97, scale: 1, depth: 190, layer: null }));
-/** A shade stands as tall as a medium hollow (the character art is 78×128). */
+/** A shade stands as tall as a medium husk (the character art is 78×128). */
 const SHADE_H = (BODY_HEIGHT.medium / SCENE_H) * 100, SHADE_W = ((BODY_HEIGHT.medium * 78) / 128 / SCENE_W) * 100;
 /** How long a departing shade's mist lingers (matches .shade-vanish in campaign.css). */
 const VANISH_MS = 2100;
@@ -860,7 +859,7 @@ function RecallNotice({ c }: { c: Campaign }) {
   useEffect(() => { const t = setTimeout(() => { setShow(true); sfx('recall'); }, 900); return () => clearTimeout(t); }, []);
   if (!show) return null;
   const tally = [
-    run.bound.length && `${run.bound.length} hollow${run.bound.length > 1 ? 's' : ''} bound`,
+    run.bound.length && `${run.bound.length} husk${run.bound.length > 1 ? 's' : ''} bound`,
     run.gained.length && `${run.gained.length} spell${run.gained.length > 1 ? 's' : ''} found`,
     (run.lost.length + run.removed.length) && `${run.lost.length + run.removed.length} card${run.lost.length + run.removed.length > 1 ? 's' : ''} lost`,
   ].filter(Boolean) as string[];
@@ -922,8 +921,8 @@ function ScenarioPanel({ c, idx, onClose }: { c: Campaign; idx: number; onClose:
   } else if (k.t === 'champion') {
     body = (
       <div className="choice">
-        <p>Choose a hollow from your deck to fight a hollow revealed from {regionName(def.region)}{k.bonus ? ` (it gets +${k.bonus} power)` : ''}.
-          Equal or higher power wins: <Rewards list={k.win} />. <span className="bad">Lose and your hollow is gone from your deck.</span> Costs {k.cost} soul.</p>
+        <p>Choose a husk from your deck to fight a husk revealed from {regionName(def.region)}{k.bonus ? ` (it gets +${k.bonus} power)` : ''}.
+          Equal or higher power wins: <Rewards list={k.win} />. <span className="bad">Lose and your husk is gone from your deck.</span> Costs {k.cost} soul.</p>
         <div className="remove-list"><DeckList cards={p.deck} filter={(id) => getCard(id).type === 'creature'} onPick={(id) => !why({ creature: id }) && go({ creature: id })} /></div>
       </div>
     );

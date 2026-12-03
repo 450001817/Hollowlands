@@ -92,7 +92,7 @@ function useMatchSounds(g: Game) {
           break;
       }
     }
-    // Summons (a new hollow) and moves (a hollow in a new place).
+    // Summons (a new husk) and moves (a husk in a new place).
     const now = new Map(g.s.units.map((u) => [u.uid, `${u.pos.r},${u.pos.c}`]));
     let summoned = false, moved = false;
     for (const [uid, pos] of now) { const was = board.current.get(uid); if (was === undefined) summoned = true; else if (was !== pos) moved = true; }
@@ -103,7 +103,7 @@ function useMatchSounds(g: Game) {
   }), [g]);
 }
 
-/** Which side has been broken by a hollow crossing into its Kill Zone (its sprite shatters). */
+/** Which side has been broken by a husk crossing into its Kill Zone (its sprite shatters). */
 function useBreach(g: Game) {
   const [broken, setBroken] = useState<PlayerId | null>(null);
   useEffect(() => g.subscribe(() => {
@@ -121,7 +121,7 @@ function battleBackdrop(seed: number) {
 
 /**
  * `onRematch` omitted = the match is part of a bigger game: the end screen offers only "Continue".
- * `duelists`: the sprites in the two side panels (your Soul Mage, and the hollow or mage you face).
+ * `duelists`: the sprites in the two side panels (your Soul Mage, and the husk or mage you face).
  */
 export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace = 'Acropolis' }: { game: Game; onExit: () => void; onRematch?: () => void; title?: string; duelists?: { left?: string; right?: string }; musicPlace?: MusicPlace }) {
   // The battle theme, derived from the theme of the place it's fought in.
@@ -140,10 +140,10 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
   const [sel, setSel] = useState<Sel>(null);
   const [faceDown, setFaceDown] = useState(true);
   const [hover, setHover] = useState<CardDef | null>(null);
-  // The preview shows only while the pointer is really over a card or hollow. Cards can vanish from under the cursor
+  // The preview shows only while the pointer is really over a card or husk. Cards can vanish from under the cursor
   // (played, killed, moved) without a mouseleave, so re-check on every pointer move and every change to the game.
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  /** The card (by id) under the pointer right now, if any: hand cards and visible hollows carry data-card. */
+  /** The card (by id) under the pointer right now, if any: hand cards and visible husks carry data-card. */
   const cardUnder = (el: Element | null) => (el?.closest('[data-card]') as HTMLElement | null)?.dataset.card;
   const recheckHover = () => {
     const p = pointer.current;
@@ -329,6 +329,7 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
             {winner === null && <button className="btn small ghost" disabled={offeredTurn === s.turn || online?.drawOffer === 'sent'} title={online?.drawOffer === 'sent' ? 'Waiting for your opponent to answer' : offeredTurn === s.turn ? 'You can offer again next turn' : 'Offer your opponent a draw'} onClick={() => setDrawAsk(true)}>{online?.drawOffer === 'sent' ? 'Draw offered…' : 'Draw'}</button>}
           </div>
           {title && <span className="duel-title">{title}</span>}
+          {s.arena && <span className={`arena-note region-${s.arena}`} title={`Husks from ${REGION_NAMES[s.arena]} fight here at +${Game.HOME_BONUS} Power`}>✦ Home ground: {REGION_NAMES[s.arena].replace('The ', '')} husks +{Game.HOME_BONUS}</span>}
           <div className={`turn-pill ${myTurn ? 'mine' : 'theirs'}`}>
             {winner !== null ? 'Match over' : myTurn ? 'Your turn' : `${s.players[1].name}'s turn`}
             {myTurn && <span className="phase-dots">{PHASES.map((ph, k) => <i key={ph} className={k === phaseIdx ? 'on' : k < phaseIdx ? 'done' : ''} title={PHASE_LABEL[ph]}>{PHASE_LABEL[ph]}</i>)}</span>}
@@ -493,8 +494,8 @@ function hintText(g: Game, prompt: Choice | null, idle: boolean, selUnit?: Unit,
   if (selUnit) return `Move ${g.topDef(selUnit).name}`;
   if (selHand) return `Summon ${g.def(selHand).name} to your back row`;
   if (s.phase === 'cast' && g.castable(0, false).length) return 'Cast a glowing spell';
-  if (g.canMovePhase(0) && g.movableUnits(0).length) return 'Move a hollow';
-  if (g.canSummonPhase(0)) return 'Summon a hollow';
+  if (g.canMovePhase(0) && g.movableUnits(0).length) return 'Move a husk';
+  if (g.canSummonPhase(0)) return 'Summon a husk';
   return '';
 }
 
@@ -547,7 +548,6 @@ function DuelistPanel({ g, p, sprite, broken, onPile, faceLeft }: { g: Game; p: 
     <div className={`duelist-col ${p === 0 ? 'me' : 'them'}`}>
     <aside className={`duelist-panel ${p === 0 ? 'me' : 'them'} ${active ? 'active' : ''}`}>
       <div className="dp-name">{pl.name}</div>
-      {pl.attuned && pl.attuned !== 'Basics' && <div className={`dp-attuned region-${pl.attuned}`} title={Game.ATTUNE_PERK[pl.attuned]}>✦ Attuned · {REGION_NAMES[pl.attuned]}</div>}
       <div className="dp-stage">
         <div className="dp-glow" />
         {sprite && <PixelSprite src={sprite} flip={faceLeft} broken={broken} />}
@@ -559,7 +559,7 @@ function DuelistPanel({ g, p, sprite, broken, onPile, faceLeft }: { g: Game; p: 
         <div className="dp-stat" title="Cards left in the deck"><b>{pl.deck.length}</b><small>Deck</small></div>
         <button className="dp-stat" title="Purgatory" onClick={() => onPile({ title: `${pl.name}: Purgatory`, cards: pl.purgatory })}><b>{pl.purgatory.length}</b><small>Purgatory</small></button>
       </div>
-      {p === 1 && pl.hand.length > 0 && <div className="dp-hand">{pl.hand.map((i) => <img key={i.iid} src="cards/CardBack.png" alt="" />)}</div>}
+      {p === 1 && pl.hand.length > 0 && <div className="dp-hand">{pl.hand.map((i) => <img key={i.iid} src="cards/CardBack.png?v=2" alt="" />)}</div>}
       {pl.spellDiscount > 0 && <div className="dp-note">Next spell −{pl.spellDiscount}</div>}
     </aside>
     {/* Lingering Souls: what they can spend on spells, big enough to read at a glance. Click to see them. */}
@@ -677,7 +677,7 @@ function UnitTile({ g, u }: { g: Game; u: Unit }) {
   return (
     <div className={`unit owner-${u.owner} ${u.faceDown ? 'facedown' : ''}`} data-card={hidden ? undefined : d.id}>
       <div className="unit-art">{hidden
-        ? <img className="unit-back" src="cards/CardBack.png" alt="" draggable={false} />
+        ? <img className="unit-back" src="cards/CardBack.png?v=2" alt="" draggable={false} />
         : <img className="unit-illus" src={`art/${d.id}.png`} alt="" draggable={false} onError={(e) => { e.currentTarget.src = d.img; e.currentTarget.className = 'unit-card'; }} />}</div>
       <div className="unit-name">{hidden ? 'Face-down' : d.name}</div>
       <div className={`unit-power ${!hidden && p > base ? 'up' : !hidden && p < base ? 'down' : ''}`} title="Power">{hidden ? '?' : p}</div>
@@ -705,7 +705,7 @@ function PromptBox({ g, c, picked, setPicked }: { g: Game; c: Choice; picked: nu
       )}
       {c.kind === 'unit' && (
         <>
-          <p className="muted small">Click a highlighted hollow on the board.</p>
+          <p className="muted small">Click a highlighted husk on the board.</p>
           {c.optional && <div className="prompt-btns"><button className="btn ghost" onClick={() => g.answer(null)}>{c.text.includes('finish') ? 'Finish' : 'Cancel'}</button></div>}
         </>
       )}
@@ -717,7 +717,7 @@ function PromptBox({ g, c, picked, setPicked }: { g: Game; c: Choice; picked: nu
       )}
       {c.kind === 'units' && (
         <>
-          <p className="muted small">Click hollows to select them ({picked.length} chosen{c.max < c.options.length ? `, max ${c.max}` : ''}).</p>
+          <p className="muted small">Click husks to select them ({picked.length} chosen{c.max < c.options.length ? `, max ${c.max}` : ''}).</p>
           <div className="prompt-btns">
             <button className="btn primary" disabled={picked.length < c.min} onClick={() => g.answer(picked)}>Done</button>
             {picked.length > 0 && <button className="btn ghost" onClick={() => setPicked([])}>Clear</button>}
@@ -766,7 +766,7 @@ function PileModal({ g, title, cards, onClose }: { g: Game; title: string; cards
         <div className="pick-grid">
           {cards.map((i) => (
             <div key={i.iid} className="pick static">
-              {i.faceDown ? <><img className="card-img" src="cards/CardBack.png" alt="Drowned card" /><span className="pile-tag">Drowned</span></> : <CardImg card={g.def(i)} />}
+              {i.faceDown ? <><img className="card-img" src="cards/CardBack.png?v=2" alt="Drowned card" /><span className="pile-tag">Drowned</span></> : <CardImg card={g.def(i)} />}
               {title.includes('Souls') && <span className="pile-tag soul">◆ {g.soulValue(i)}</span>}
             </div>
           ))}

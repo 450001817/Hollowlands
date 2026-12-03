@@ -7,7 +7,7 @@ import { schoolSpells } from './scenarios';
 import { ENTRY_SCENE, type Exit, WORLD, WORLD_REGIONS, sceneId } from './world';
 
 describe('draft', () => {
-  it('packs: a rare slot that holds a rare about 25% of the time, its spell slots, the rest hollows, duplicates allowed', () => {
+  it('packs: a rare slot that holds a rare about 25% of the time, its spell slots, the rest husks, duplicates allowed', () => {
     const c = Campaign.create({ players: 4, seed: 1 });
     let rares = 0, dupes = 0;
     const N = 2000;
@@ -44,7 +44,7 @@ describe('draft', () => {
 });
 
 describe('regions', () => {
-  it('hollow decks have 10 cards, the hollow itself and at most 3 copies', () => {
+  it('husk decks have 10 cards, the husk itself and at most 3 copies', () => {
     const rng = new Rng(3);
     for (const r of WILD_REGIONS) for (const c of regionCreatures(r)) {
       const d = creatureDeck(c.id, rng);
@@ -60,7 +60,7 @@ describe('regions', () => {
       if (plan === 'souls') expect(d.filter((id) => (getCard(id).souls ?? 0) >= 2).length, c.id).toBeGreaterThanOrEqual(4);
     }
   });
-  it('every wild hollow has a body size for its sprite', () => {
+  it('every wild husk has a body size for its sprite', () => {
     for (const r of [...WILD_REGIONS, 'Basics' as const]) for (const c of regionCreatures(r)) expect(BODY_SIZE[c.id], c.id).toBeTruthy();
   });
   it('binding costs follow measured power: mostly cheap, and never more than 10', () => {
@@ -132,7 +132,7 @@ describe('run', () => {
     expect(c.s.phase).toBe('prep'); // home: deck building before the duels
   });
 
-  it('wagers: lost only on a loss, a win lowers the binding cost by the wager, one battle per hollow', () => {
+  it('wagers: lost only on a loss, a win lowers the binding cost by the wager, one battle per husk', () => {
     const c = ready(9);
     const p = c.human;
     p.soul = 10;
@@ -154,7 +154,7 @@ describe('run', () => {
     expect(c.startBattle(0, win.key, 1)).toBeNull();
   });
 
-  it('scenarios: shrines teach spells, trials need the right school, champions risk a hollow', () => {
+  it('scenarios: shrines teach spells, trials need the right school, champions risk a husk', () => {
     const c = ready(6);
     const p = c.human;
     const here = c.here(p);
@@ -239,7 +239,7 @@ describe('whole game', () => {
 });
 
 describe('prize packs', () => {
-  it('3 cards: a hollow first, a spell half the time second and a quarter of the time third, a 2.5% rare in any slot, all from the set', () => {
+  it('3 cards: a husk first, a spell half the time second and a quarter of the time third, a 2.5% rare in any slot, all from the set', () => {
     const rng = new Rng(21);
     for (const set of PACK_SETS) {
       let spell2 = 0, spell3 = 0, rares = 0, slots = 0;

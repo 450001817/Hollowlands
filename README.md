@@ -2,13 +2,13 @@
 
 An offline prototype of Hollowlands. It covers the full game (draft, runs into the wilds, duels in the Acropolis), browsing the card pool, building decks, and playing constructed matches against a bot. Nothing talks to a network. Decks are saved in the browser's localStorage.
 
-_Players call the creatures **Hollows** and skill points **Empowerments**; the code still uses `creature` and `skill` internally._
+_Players call the creatures **Husks** and skill points **Empowerments**; the code still uses `creature` and `skill` internally._
 
 Each round starts on the island map (`public/map/island.png`, a PixelLab drawing): the Acropolis in the centre, the Bloodflats top-left, the Dark Forest top-right, the Frozen Peaks bottom-right and the Vast bottom-left. Point at a land to preview it, click to send your soul there.
 
 ## Online play
 
-The online server (`server/index.ts`) is **authoritative**: every match runs there on the real engine. Each player is sent only their own view (`src/net/view.ts`), with no opponent's hand, no decks, no face-down hollows and no random seed, turned so they are always player 0 at the bottom. Every action and prompt answer is checked against what the engine offered before it's applied.
+The online server (`server/index.ts`) is **authoritative**: every match runs there on the real engine. Each player is sent only their own view (`src/net/view.ts`), with no opponent's hand, no decks, no face-down husks and no random seed, turned so they are always player 0 at the bottom. Every action and prompt answer is checked against what the engine offered before it's applied.
 - **Running it locally:** `npm run server` (port 8787) alongside `npm run dev`; the dev server passes `/ws` through to it. Then use Duel matchmaking → Online.
 - **Playing:** *Find a match* pairs you with the next player looking. *Host a room* gives a 5-letter code a friend can join with.
 - **Dropped connections:** a dropped player has 60 seconds to reconnect (the browser rejoins automatically) before forfeiting.
@@ -19,7 +19,7 @@ The online server (`server/index.ts`) is **authoritative**: every match runs the
 From **New game → Play online**: *Host a game* (choose 2 to 8 seats and share the 5-letter code), *Join* with a friend's code, or *Quick game* (joins an open game; it starts when full, or 30 seconds after a second player arrives). Bots fill the empty seats. The whole game runs on the server (`server/game-host.ts`):
 - **What players see:** each player sees only their own cards and draft pack, never the seed (`src/net/campaign-view.ts`).
 - **What players can do:** only whitelisted actions for their own seat.
-- **Battles:** every battle (wild hollows, champion duels, standoffs) is a server match.
+- **Battles:** every battle (wild husks, champion duels, standoffs) is a server match.
 
 Keeping the game moving:
 - **Action clock:** every decision a player owes (a draft pick, a step in a run, a turn or choice in a match, opening a pack) has a **1-minute clock**. When it runs out, a bot makes that one decision and the player gets a strike. After **3 strikes** a bot takes their seat for the rest of the game.
@@ -98,14 +98,12 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 
 ## Deck building, runs and feedback (balance passes, Dec 2026)
 
-- **Attunement** (`Game.ATTUNE_AT` / `ATTUNE_PERK` in `src/game/engine.ts`): a deck with 8+ cards from one region (Acropolis cards are neutral) is attuned to it for the whole match.
-  - **Bloodflats:** +1 temporary soul at the start of each of your turns.
-  - **Dark Forest:** your Stealth hollows have +2 Power.
-  - **Frozen Peaks:** +1 Power while defending your back row.
-  - **Vast:** your hand holds 6 cards instead of 5.
-  - Both deck builders show your attunement progress and a bar of where your cards come from. The island map shows how many of a region's cards you have. Bot decks aim for attunement.
-- **Bounties:** each run posts a bounty on one of the region's hollows (not its dragons or demon). Beat or bind it that run for +2 empowerment. It's marked with a ★ on its cost chip and in the side panel.
-- **Wild hollows** show their binding cost (◆) at all times: red if you can't afford it, ✓ once beaten. Each journey result pops up over the scene for a moment.
+- **Home ground** (`Game.HOME_BONUS` and `arena` in `src/game/engine.ts`; this replaced regional attunement): every battle is fought somewhere, and creatures from that region fight there at +1 Power, on both sides.
+  - Wild husk battles and challenges between players are fought in their scene's region.
+  - Champion duels, standoffs and constructed matches (online or against a bot) are fought in the Acropolis, so the Acropolis husks get the bonus there.
+  - The battle screen shows where it's fought and whose husks stand taller. Deck builders show a bar of where your cards come from, and the island map how many of a region's cards your deck holds.
+- **Bounties:** each run posts a bounty on one of the region's husks (not its dragons or demon). Beat or bind it that run for +2 empowerment. It's marked with a ★ on its cost chip and in the side panel.
+- **Wild husks** show their binding cost (◆) at all times: red if you can't afford it, ✓ once beaten. Each journey result pops up over the scene for a moment.
 - **Battle screen:** the hand fans out. The hover preview explains the card's keywords. The ? button shows the rules. E ends the turn, N moves to the next phase, Esc cancels a selection.
 - **Menu:** collection progress, crowns and games, your duel record, and a one-line summary of the saved game under Continue. Prize packs mark cards new to your collection with "New!". The deck builder can Auto-build from your collection.
 - **Card changes:** listed in `BALANCE.md`, measured over 20,000-game simulations after each round.
@@ -114,8 +112,8 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 
 - **Card power:** `POWER=1 GAMES=2500 SEED=n npx vitest run src/bench/card-power` plays simulated matches; `npm run merge-power` merges the runs.
   - Power and rarity are stored in `src/game/card-power.json` (read through `src/game/power.ts`), with the full table in `BALANCE.md`.
-  - Binding cost (`bindCost` in `src/campaign/regions.ts`) follows measured power: about 3 to 4 for most Hollows, never more than 10.
-  - Rarity (weakest 55% common, next 30% uncommon, top 15% rare) sets how often Hollows appear in the wilds and how often spells and cards are offered by shrines, prize packs and drafts.
+  - Binding cost (`bindCost` in `src/campaign/regions.ts`) follows measured power: about 3 to 4 for most Husks, never more than 10.
+  - Rarity (weakest 55% common, next 30% uncommon, top 15% rare) sets how often Husks appear in the wilds and how often spells and cards are offered by shrines, prize packs and drafts.
 - **Scene spots:** `npm run build-scene-layers` picks where things stand: clear of the scene edges and the climbing-path buttons, not crowding each other, and not hidden behind nearer scenery.
   - `npm run check-scenes` audits every spot the way the game draws it.
   - Sprites are spread sideways only when they share the same stretch of ground.
@@ -125,10 +123,10 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 - **Battle screen** (`src/ui/Match.tsx`, `match.css`):
   - The battle's scene is the backdrop: the region's art in the wilds, the Acropolis at night for duels.
   - Each side has a themed panel with the duelist's sprite on a plinth, scaled to fit, and icon stats (souls, hand, spell pool, deck, Purgatory).
-  - The board is a raised plateau with glowing goal gates. Tiles show each Hollow's source illustration (`public/art`, copied from `../CardAssets/Remastered`); hover any card to see it large.
+  - The board is a raised plateau with glowing goal gates. Tiles show each Husk's source illustration (`public/art`, copied from `../CardAssets/Remastered`); hover any card to see it large.
   - A large Souls tracker sits under each side's panel; click it to see the Lingering Souls.
   - Flash messages queue, so no triggered ability is hidden by the next.
-  - When a Hollow crosses into the goal, the losing side's sprite shatters before the result appears.
+  - When a Husk crosses into the goal, the losing side's sprite shatters before the result appears.
 - **Revives in battle:** a card that rises again (Undead Skeleton, Zombie, Resummon) is placed only after the winner has moved in. If no room is left, it dies (`riseQueued` in `engine.ts`).
 - **Prize packs** (`src/ui/PackOpening.tsx`, `pack.css`):
   - The pack charges up in its set's particles, tears open in a burst of light, and the cards rise and flip.
@@ -140,7 +138,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 
 ## Empowerment and the wilds' tiers
 
-- **Earning Empowerment:** +1 for every battle won against a Hollow during a run, +5 for every champion match lost (Acropolis duels and standoff rounds).
+- **Earning Empowerment:** +1 for every battle won against a Husk during a run, +5 for every champion match lost (Acropolis duels and standoff rounds).
 - **Skill tree** (`src/campaign/skills.ts`). Tiers replace each other rather than stacking.
   - **Wellspring** costs 1, 2 and 4 for +2, +3 and +5 soul energy per run.
   - **Binder** costs 2, 3 and 5 to make every binding 1, 2 or 3 cheaper, to a minimum of 1.
@@ -150,7 +148,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 - **Tiers:** each region climbs in three tiers (`src/campaign/world.ts`): the outskirts (scenes 0-7, where runs start), the deep wilds (8-11) and the summit (12-14).
   - Center paths climb up (2↔9 and 5↔11 to tier 2, 9↔12 to tier 3) or lead back down.
   - Moving sideways or down costs 1, climbing costs 2, and every move costs 1 more for each tier above the outskirts.
-  - Hollows get stronger as you climb. Dragons and the demon avatars are rare below the summit and common on it (`TIER_WEIGHTS` in `src/campaign/regions.ts`).
+  - Husks get stronger as you climb. Dragons and the demon avatars are rare below the summit and common on it (`TIER_WEIGHTS` in `src/campaign/regions.ts`).
 
 ## Front of the game
 
@@ -173,9 +171,10 @@ Other scripts:
 - `npm test`: rules tests, plus bot-vs-bot games across all starter decks and 40 random decks that use the whole card pool.
 - `npm run build` then `npm run preview`: production build. Opening `dist/index.html` straight from disk doesn't work because browsers block module scripts on `file://`.
 - `npm run build-font`: rebuilds `src/assets/fonts/HollowLofi.otf` ("Hollow Lofi"), a pixel font traced from the rules text on the card renders. It writes a glyph report to `scripts/out/`. Characters that never appear on a card are hand-drawn in `scripts/extra-glyphs.json`. The font is crisp at multiples of 8px (16/24/32).
+- `npm run build-card-back`: draws `public/cards/CardBack.png`, the orb of souls (the landing page's, frozen on one frame) in a stone ring inside the card frame from `../Frames/CardBack.png`.
 - `npm run build-tiles`: regenerates the pixel-art textures in `src/assets/tiles/`: marble flagstones, plaza paving, temple steps, columns, plateau rock and the 9-slice UI frames.
 - `npm run build-sprites`: trims downloaded sprites in `public/sprites/` and writes their sizes to `src/campaign/sprites.json`. Run it after adding sprites.
-- `npm run retext-cards -- <CardId> ...`: reprints a card's rules text on its render after a rules change, using the pixel font traced from the cards. The text comes from `src/game/cards.ts`. The original render is backed up once to `../Prototype/_original/`, and the result goes to `../Prototype` and `public/cards`. A changed Power is fixed by copying the badge from a card showing that number (see `POWER_BEFORE` and `DONOR` in the script). Works for Hollow, spell and starter cards; rules text may use either quote style. Cards listed in `scripts/retexted.json` are reprinted on every `npm run build-cards`.
+- `npm run retext-cards -- <CardId> ...`: reprints a card's rules text on its render after a rules change, using the pixel font traced from the cards. The text comes from `src/game/cards.ts`. The original render is backed up once to `../Prototype/_original/`, and the result goes to `../Prototype` and `public/cards`. A changed Power is fixed by copying the badge from a card showing that number (see `POWER_BEFORE` and `DONOR` in the script). Works for Husk, spell and starter cards; rules text may use either quote style. Cards listed in `scripts/retexted.json` are reprinted on every `npm run build-cards`.
 - `npm run build-depth` then `npm run build-scene-layers`: after changing scene art. The first estimates a depth map for each scene with a small depth model (Depth Anything V2, downloaded on first run) into `scripts/out/depth/`. The second picks where creatures and interactables stand in each scene (on the path or further back, smaller with distance) and cuts a foreground layer per spot from the scenery nearer than it, so creatures can stand behind trees and rocks. It writes `public/layers/` and `src/campaign/scene-layout.json`.
 - `npm run build-cards`: rebuilds every card render from the untouched originals in `../Prototype/_original/`, so it is safe to rerun. For each card it draws in the remastered illustration from `../CardAssets/Remastered/<Region>/<id>.png` (PixelLab redraws at 2× of the clean source art in `../CardAssets`, drawn under the frame using a mask learned from the cards that share that frame), turns the Soul Value the right way up (the physical cards print it upside down), and reprints the rules text on cards listed in `scripts/retexted.json`. Output goes to `../Prototype` and `public/cards`. Run it again after `sync-cards` brings in new art.
 - `npm run build-region-themes`: regenerates each region's UI textures in `src/assets/themes/<Region>/`: the panel and button frames, the ground around the battle board, the Kill Zone edge and the page background, in the region's palette. The board floor tiles and corner objects in the same folders are PixelLab art. `src/themes.css` applies a region's look while you explore it or battle its creatures; Acropolis duels keep the marble.
@@ -197,7 +196,7 @@ These come from the constructed turn structure in `Hollowlands.pdf`. Where the d
 |---|---|
 | Deck / hand | 20 cards, ≤3 copies. You start with 5 cards and refill your hand to 5 at the start of each of your turns. |
 | Spell Pool | At the end of every turn, spells left in either player's hand move to their Spell Pool, a second hand that doesn't count toward the 5. You can cast spells from your hand or your Spell Pool. Hand effects (Mind Seize, Condemn, Drown from hand) only see the main hand. |
-| Empty deck | Decks are shuffled once at the start of each match. Purgatory is never shuffled back in (`RECYCLE_PURGATORY = false` in `src/game/engine.ts`): once your deck is empty you stop drawing. This applies to everyone, wild Hollows included. Whirlpool still shuffles Purgatory into your deck. |
+| Empty deck | Decks are shuffled once at the start of each match. Purgatory is never shuffled back in (`RECYCLE_PURGATORY = false` in `src/game/engine.ts`): once your deck is empty you stop drawing. This applies to everyone, wild Husks included. Whirlpool still shuffles Purgatory into your deck. |
 | Turn | Draw → Cast (any number of spells) → Move (one creature, *or* a Command) → Summon (one creature to an empty back-row space). Phases only go forward. |
 | Souls | A creature that dies becomes a Lingering Soul worth its purple gem. Paying for a spell spends the set of soul cards that overpays least, and spent souls go to Purgatory. |
 | Damage | Damage doesn't change Power. A creature dies once the damage on it reaches its Power. All damage heals at the end of every turn. |
@@ -238,7 +237,7 @@ Bots spend their points too.
 
 1. **Draft.** Everyone drafts 3 packs of 7 random Acropolis cards. Each pack has a rare slot, which holds a rare (Basilisk, Djinn, Goblin Lord, Fae Matron or Wrath) 25% of the time and another creature otherwise, plus 2 spell slots and 4 creature slots. Every slot is drawn independently, so a pack can contain duplicates. Packs pass left, right, left. Your 21 picks are your starting collection, and you build a deck of exactly 20 from it. Every card you bind or find joins your collection. The Deck button (top of the screen, any phase) lets you rebuild your 20 at any time, and battles and duels need a full 20. Bots rebuild theirs automatically.
 2. **Run.** Each round your soul goes into the wilds with 10 soul energy. The world is 60 hand-linked landscape scenes, 15 per region. Every scene has paths off its left and right edges, some have a path into the distance, and border scenes lead into neighbouring regions. Each path costs 1 soul.
-   - **Hollows** (1–3 per scene, stronger ones rarer, never the same one twice in a scene, and ones already met this run are much less likely to turn up again; unseen interactables are also offered first): bind outright for a cost that scales with Power: 1 + Power×1.2, +1 for a big Lingering Soul (3+), +1 for broadly useful keywords (Rush, Nimble, Allure, Nullify), +1 for generic strength (Power 3+ with no tribal or setup text), −1 for weak or niche cards (tribal, Drown, Ambush, Death and similar), +2 for the four avatars. Costs run from 1 to 16. Or wager soul energy (up to the binding cost) and duel their 10-card themed deck, once per creature. Win, and you keep the wager and the binding cost drops by the amount wagered (binding automatically if it reaches 0). Lose, and the wager is gone.
+   - **Husks** (1–3 per scene, stronger ones rarer, never the same one twice in a scene, and ones already met this run are much less likely to turn up again; unseen interactables are also offered first): bind outright for a cost that scales with Power: 1 + Power×1.2, +1 for a big Lingering Soul (3+), +1 for broadly useful keywords (Rush, Nimble, Allure, Nullify), +1 for generic strength (Power 3+ with no tribal or setup text), −1 for weak or niche cards (tribal, Drown, Ambush, Death and similar), +2 for the four avatars. Costs run from 1 to 16. Or wager soul energy (up to the binding cost) and duel their 10-card themed deck, once per creature. Win, and you keep the wager and the binding cost drops by the amount wagered (binding automatically if it reaches 0). Lose, and the wager is gone.
    - **Interactables** are the main source of spells. Shrines sell a choice of spells. Trials need a spell of a school (fire, frost, tide, blood…) in your deck, or a risky "force it". Champion scenarios make you risk a creature from your deck against a randomly revealed one, and you lose it if you lose. Searches roll a table of good and bad outcomes. Gambles stake soul for double.
    - Rewards: spells, soul energy, skill points (for the coming skill tree), deck trimming. Penalties: lost soul, a lost card, and the debuffs Hexed (+1 binding cost this run), Weary (+1 path cost this run) and Drained (−2 soul next run).
 3. **Duels.** When everyone's soul energy is spent, players pair off against opponents they haven't faced (a bye if the count is odd). Winners get a champion point.

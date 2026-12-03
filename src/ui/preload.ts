@@ -9,7 +9,7 @@ let started = false;
 export function warmCardArt(delayMs = 1500) {
   if (started || typeof Image === 'undefined') return;
   started = true;
-  const urls = [...new Set(['cards/CardBack.png', ...CARDS.map((c) => c.img)])];
+  const urls = [...new Set(['cards/CardBack.png?v=2', ...CARDS.map((c) => c.img)])];
   let next = 0;
   const fetchOne = () => {
     if (next >= urls.length) return;

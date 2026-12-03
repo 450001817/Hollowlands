@@ -49,7 +49,7 @@ describe('rules', () => {
     expect(orders.size).toBeGreaterThan(1);
   });
 
-  it('Rush passes friendly hollows but not enemies', async () => {
+  it('Rush passes friendly husks but not enemies', async () => {
     const g = Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('Drake')], names: ['A', 'B'], seed: 2, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     await g.startAction();
     const put = async (p: 0 | 1, pos: { r: number; c: number }) => {
@@ -68,7 +68,7 @@ describe('rules', () => {
     expect(g.moveOptions(runner)).not.toContainEqual(two); // blocked by an enemy
   });
 
-  it('a hollow that walks off the far edge wins the game', async () => {
+  it('a husk that walks off the far edge wins the game', async () => {
     const deck = Array(20).fill('Drake');
     const g = Game.create({ decks: [deck, deck], names: ['A', 'B'], seed: 1, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     await g.startAction();
@@ -123,7 +123,7 @@ describe('rules', () => {
     expect(g.pl(0).points + g.pl(1).points).toBe(0);
   });
 
-  it('the lower-power hollow dies in battle and its soul lingers', async () => {
+  it('the lower-power husk dies in battle and its soul lingers', async () => {
     const g = Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('GoblinWarrior')], names: ['A', 'B'], seed: 2, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     await g.startAction();
     await g.run(async () => {
@@ -200,7 +200,7 @@ describe('battle stage events', () => {
     expect(g.fx.some((f) => f.kind === 'death')).toBe(false); // battle deaths shatter on the stage only
   });
 
-  it('records a death on the board when a spell kills a hollow', async () => {
+  it('records a death on the board when a spell kills a husk', async () => {
     const g = Game.create({ decks: [Array(20).fill('LightningStrike'), Array(20).fill('GoblinWarrior')], names: ['A', 'B'], seed: 11, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     await g.startAction();
     await g.run(async () => { const b = g.hand(1)[0]; g.removeFrom(g.hand(1), b); await g.summonCard(1, b, { r: 0, c: 2 }); });
@@ -324,7 +324,7 @@ describe('reworked Bind and Region cards', () => {
     expect(g.topDef(horde).id).toBe('GoblinLord');
   });
 
-  it('a hollow with no soul goes straight to Purgatory when it dies; one with a soul lingers', async () => {
+  it('a husk with no soul goes straight to Purgatory when it dies; one with a soul lingers', async () => {
     const g = make();
     await g.startAction();
     expect(getCard('Homunculus').souls ?? 0).toBe(0);
@@ -371,7 +371,7 @@ describe('Undead Skeleton revive inside a Horde', () => {
   }
   const make = () => Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('Drake')], names: ['A', 'B'], seed: 12, first: 0 }, [new Reviver(), new HeuristicAgent()]);
 
-  it('Vampire Deathlord never rises off its own death, only when another hollow dies', async () => {
+  it('Vampire Deathlord never rises off its own death, only when another husk dies', async () => {
     const g = make();
     await g.startAction();
     // A tie: the Deathlord and a 5-Power enemy die together. Its Bloodlust must not answer that.
@@ -381,7 +381,7 @@ describe('Undead Skeleton revive inside a Horde', () => {
     await g.moveAction(0, lord.uid, { r: 0, c: 1 });
     expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'VampireDeathlord')).toBe(false);
     expect(g.pl(0).purgatory.some((i) => i.cardId === 'VampireDeathlord')).toBe(true);
-    // Later, another enemy hollow dies: now the Deathlord may rise from Purgatory.
+    // Later, another enemy husk dies: now the Deathlord may rise from Purgatory.
     await g.run(async () => { await g.summonCard(1, { iid: g.newIid(), cardId: 'Drake' }, { r: 0, c: 2 }); });
     await g.run(() => g.kill(g.unitAt({ r: 0, c: 2 })!));
     expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'VampireDeathlord')).toBe(true);
@@ -448,7 +448,7 @@ describe('Undead Skeleton revive inside a Horde', () => {
 });
 
 describe('Pheonix', () => {
-  it('Death: moves up to 3 hollows from Purgatory to Lingering Souls', async () => {
+  it('Death: moves up to 3 husks from Purgatory to Lingering Souls', async () => {
     const g = Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('Drake')], names: ['A', 'B'], seed: 13, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     await g.startAction();
     await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'Pheonix' }, { r: 2, c: 1 }); });
@@ -491,19 +491,28 @@ describe('draws', () => {
   });
 });
 
-describe('attunement', () => {
+describe('home ground', () => {
   const vast = ['GiantCrab', 'GiantCrab', 'SeaSerpent', 'SeaSerpent', 'Waterhorse', 'Waterhorse', 'GorgingFish', 'GorgingFish', ...Array(12).fill('Drake')];
-  const blood = ['BludHerald', 'BludHerald', 'Minotaur', 'Minotaur', 'VampireSpawn', 'VampireSpawn', 'UndeadGhoul', 'UndeadGhoul', ...Array(12).fill('Drake')];
-  it('8 cards from one region attune a deck; Acropolis cards never do', () => {
-    expect(Game.attunementOf(vast)).toBe('Vast');
-    expect(Game.attunementOf(vast.slice(1))).toBeUndefined(); // only 7
-    expect(Game.attunementOf(Array(20).fill('Drake'))).toBeUndefined();
+  const put = async (g: Game, p: 0 | 1, cardId: string, pos: { r: number; c: number }) => {
+    await g.run(async () => { await g.summonCard(p, { iid: g.newIid(), cardId }, pos); });
+    return g.unitAt(pos)!;
+  };
+  it('creatures fight at +1 Power in their home region, on both sides, and nowhere else', async () => {
+    const g = Game.create({ decks: [vast, vast], names: ['A', 'B'], seed: 5, first: 0, arena: 'Vast' }, [new HeuristicAgent(), new HeuristicAgent()]);
+    expect(g.hand(0).length).toBe(5); // no more 6-card hands from a regional deck
+    const crab = await put(g, 0, 'GiantCrab', { r: 2, c: 0 });
+    const theirs = await put(g, 1, 'Waterhorse', { r: 0, c: 0 });
+    const drake = await put(g, 0, 'Drake', { r: 2, c: 2 });
+    expect(g.power(crab)).toBe(getCard('GiantCrab').power! + 1);
+    expect(g.power(theirs)).toBe(getCard('Waterhorse').power! + 1);
+    expect(g.power(drake)).toBe(getCard('Drake').power!); // a Bloodflats husk isn't at home in the Vast
   });
-  it('the Vast draws an extra card to start; the Bloodflats gain a soul each turn', async () => {
-    const g = Game.create({ decks: [vast, blood], names: ['A', 'B'], seed: 5, first: 1 }, [new HeuristicAgent(), new HeuristicAgent()]);
-    expect(g.hand(0).length).toBe(6);
-    expect(g.hand(1).length).toBe(5);
-    await g.startAction();
-    expect(g.pl(1).tempSouls).toBe(1);
+  it('duels are fought in the Acropolis, where the Acropolis husks are at home', async () => {
+    const g = Game.create({ decks: [vast, vast], names: ['A', 'B'], seed: 5, first: 0, arena: 'Basics' }, [new HeuristicAgent(), new HeuristicAgent()]);
+    const acro = CARDS.find((c) => c.region === 'Basics' && c.type === 'creature')!;
+    const u = await put(g, 0, acro.id, { r: 2, c: 0 });
+    const crab = await put(g, 0, 'GiantCrab', { r: 2, c: 2 });
+    expect(g.power(u)).toBe(acro.power! + 1);
+    expect(g.power(crab)).toBe(getCard('GiantCrab').power!);
   });
 });

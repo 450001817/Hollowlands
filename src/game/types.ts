@@ -42,8 +42,6 @@ export interface PlayerState {
   points: number;
   /** Spells this player has cast during the current turn (either player's turn). */
   castThisTurn: number;
-  /** Attunement: the region at least ATTUNE_AT of this deck's cards come from (see attunement in engine.ts). */
-  attuned?: Region;
 }
 
 export interface BattleState {
@@ -83,6 +81,8 @@ export interface GameState {
   history?: string[];
   /** The last turn something died or scored. */
   lastProgressTurn?: number;
+  /** Where the battle is fought ('Basics' is the Acropolis): creatures from there fight at +1 Power. */
+  arena?: Region;
 }
 
 /** Hint for the bot about what a choice is for. */
@@ -105,7 +105,7 @@ export type Fx =
   | { id: number; kind: 'flash'; title: string; text: string }
   | { id: number; kind: 'battle'; bid: number; stage: 'start' | 'resolve'; att: BattleSide; def: BattleSide; outcome?: BattleOutcome }
   | { id: number; kind: 'death'; uid: number; cardId: string; pos: Pos; drowned: boolean }
-  /** A hollow crossed into the Kill Zone: `p` scored against the other player. */
+  /** A husk crossed into the Kill Zone: `p` scored against the other player. */
   | { id: number; kind: 'breach'; p: PlayerId; cardId: string; col: number };
 
 /** A combatant as shown on the battle stage. */

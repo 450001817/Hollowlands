@@ -35,7 +35,7 @@ describe('online views', () => {
     expect(v1.active).toBe(1);
   });
 
-  it('hide face-down hollows from the opponent only', async () => {
+  it('hide face-down husks from the opponent only', async () => {
     const g = make();
     await g.startAction();
     await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'Drake' }, { r: 2, c: 1 }, true); });
@@ -52,6 +52,6 @@ describe('online views', () => {
     expect(answerFrom(choice, { r: 2, c: 2 }, 1)).toEqual({ r: 0, c: 0 });
     expect(actionFrom({ kind: 'move', uid: 4, dest: { r: 1, c: 0 } }, 1)).toEqual({ kind: 'move', uid: 4, dest: { r: 1, c: 2 } });
     expect(actionFrom({ kind: 'cast', iid: 3, target: 0, line: true }, 1)).toEqual({ kind: 'cast', iid: 3, target: 2, line: true });
-    expect(actionFrom({ kind: 'cast', iid: 3, target: 17 }, 1)).toEqual({ kind: 'cast', iid: 3, target: 17 }); // a hollow's id
+    expect(actionFrom({ kind: 'cast', iid: 3, target: 17 }, 1)).toEqual({ kind: 'cast', iid: 3, target: 17 }); // a husk's id
   });
 });

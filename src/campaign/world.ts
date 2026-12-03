@@ -3,7 +3,7 @@
 //   Tier 2 (scenes 8-11): deeper in; its ends cross to the opposite region's tier 2.
 //   Tier 3 (scenes 12-14): the summit; its ends cross to the opposite region's tier 3.
 // Every scene has paths leaving its left and right edges. Paths winding into the distance (the forks drawn in
-// scenes 2, 5, 9, 11 and 12) climb a tier up or lead back down. Higher tiers cost more to cross and hold rarer hollows.
+// scenes 2, 5, 9, 11 and 12) climb a tier up or lead back down. Higher tiers cost more to cross and hold rarer husks.
 // This file is plain data (no imports) so scripts can read it with `node` too.
 
 export type WorldRegion = 'Bloodflats' | 'DarkForest' | 'Peaks' | 'Vast';
@@ -105,7 +105,7 @@ function buildWorld(): Record<string, Scene> {
     s7.exits.right = n0.id; s7.borderRight = n;
     n0.exits.left = s7.id; n0.borderLeft = r;
     // The ends of tiers 2 and 3 cross the island to the opposite region's same tier. Only the side painted as a border
-    // counts as one (its art blends into the other region, and hollows from both turn up there): scene 8 at the start of
+    // counts as one (its art blends into the other region, and husks from both turn up there): scene 8 at the start of
     // tier 2 and scene 14 at the end of tier 3. Scenes 11 and 12 are plain home ground that a crossing path leads from.
     w[sceneId(r, 11)].exits.right = sceneId(o, 8);
     w[sceneId(o, 8)].exits.left = sceneId(r, 11); w[sceneId(o, 8)].borderLeft = r;

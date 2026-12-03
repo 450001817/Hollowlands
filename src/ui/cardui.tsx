@@ -4,23 +4,23 @@ import { Game } from '../game/engine';
 import type { CardDef, Region } from '../game/types';
 
 export const KEYWORDS: Record<string, string> = {
-  Horde: 'Horde hollows that share part of a name can stack by moving or summoning onto each other. The top card gets +1 Power per card in the stack. If the top card dies in battle the whole Horde dies; if killed by a spell, the next card continues.',
-  Rush: 'May move 2 spaces forward instead of 1, passing through friendly hollows (not enemies).',
+  Horde: 'Horde husks that share part of a name can stack by moving or summoning onto each other. The top card gets +1 Power per card in the stack. If the top card dies in battle the whole Horde dies; if killed by a spell, the next card continues.',
+  Rush: 'May move 2 spaces forward instead of 1, passing through friendly husks (not enemies).',
   Nimble: 'May move diagonally in any direction.',
   Stealth: 'May be summoned face-down. It flips face-up when it takes damage or enters a battle. Its other abilities are inactive until then.',
-  Allure: "Opponents can't end a hollow's movement further from this hollow than where it started.",
+  Allure: "Opponents can't end a husk's movement further from this husk than where it started.",
   Nullify: "Can't be the target of spells.",
-  Cannibalize: "When summoned, kill a hollow card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this hollow dies.",
-  Canabalize: "When summoned, kill a hollow card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this hollow dies.",
-  Canibalize: "When summoned, kill a hollow card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this hollow dies.",
-  Summon: 'Triggers when the hollow is summoned (or flipped face-up after a Stealth summon).',
-  Death: 'Triggers when the hollow is killed after being summoned.',
-  Battle: 'Triggers when the hollow enters a battle as attacker or defender.',
+  Cannibalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
+  Canabalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
+  Canibalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
+  Summon: 'Triggers when the husk is summoned (or flipped face-up after a Stealth summon).',
+  Death: 'Triggers when the husk is killed after being summoned.',
+  Battle: 'Triggers when the husk enters a battle as attacker or defender.',
   Command: 'Can be used instead of moving during your Move phase.',
-  Ambush: 'Triggers when the hollow is flipped face-up after being Stealthed.',
-  Bloodlust: 'Triggers whenever an enemy hollow is killed.',
-  Drown: 'Put the card on the bottom of Purgatory face-down. Drowned hollows do not become souls.',
-  Condemn: 'Send directly to Purgatory. Condemned hollows do not become souls.',
+  Ambush: 'Triggers when the husk is flipped face-up after being Stealthed.',
+  Bloodlust: 'Triggers whenever an enemy husk is killed.',
+  Drown: 'Put the card on the bottom of Purgatory face-down. Drowned husks do not become souls.',
+  Condemn: 'Send directly to Purgatory. Condemned husks do not become souls.',
   Banish: 'Remove from the game (to the Banish zone).',
 };
 
@@ -30,7 +30,7 @@ export const REGIONS: Region[] = ['Basics', 'Bloodflats', 'DarkForest', 'Peaks',
 
 export function typeLabel(c: CardDef) {
   if (c.type === 'starter') return 'Starter';
-  if (c.type === 'creature') return 'Hollow';
+  if (c.type === 'creature') return 'Husk';
   return c.battle ? 'Battle Spell' : 'Spell';
 }
 
@@ -114,7 +114,7 @@ export function useFilteredCards(f: Filters, includeStarters: boolean, owned?: R
 
 export function FilterBar({ f, setF, showStarterType }: { f: Filters; setF: (f: Filters) => void; showStarterType?: boolean }) {
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const types = ['Hollow', 'Spell', 'Battle Spell', ...(showStarterType ? ['Starter'] : [])];
+  const types = ['Husk', 'Spell', 'Battle Spell', ...(showStarterType ? ['Starter'] : [])];
   return (
     <div className="filterbar">
       <input className="search" placeholder="Search name or rules text…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
@@ -144,24 +144,18 @@ export function useZoom() {
 
 /** Region colours for composition bars. */
 const REGION_COLOR: Record<Region, string> = { Basics: '#8a7ab0', Bloodflats: '#b8433a', DarkForest: '#3f8a52', Peaks: '#8fb8dc', Vast: '#2f8aa6' };
-/** Is this deck attuned (8+ cards from one region)? Shows the perk or how close it is, over a bar of where its cards come from. */
-export function AttunementLine({ cards }: { cards: string[] }) {
+/** Where a deck's cards come from, as a bar (each husk fights at +1 Power in a battle in its home region). */
+export function DeckRegions({ cards }: { cards: string[] }) {
   const n: Partial<Record<Region, number>> = {};
   for (const id of cards) { const r = getCard(id).region; n[r] = (n[r] ?? 0) + 1; }
-  const wild = (Object.entries(n) as [Region, number][]).filter(([r]) => r !== 'Basics').sort((a, b) => b[1] - a[1]);
-  const [best, count] = wild[0] ?? [undefined, 0];
-  const need = Game.ATTUNE_AT;
   const total = Math.max(cards.length, 20);
-  const bar = (
-    <div className="attune-bar" aria-hidden>
-      {REGIONS.filter((r) => n[r]).map((r) => <i key={r} title={`${REGION_NAMES[r]}: ${n[r]}`} style={{ width: `${(n[r]! / total) * 100}%`, background: REGION_COLOR[r] }} />)}
-      <b style={{ left: `${(need / total) * 100}%` }} title="8 cards from one region attune the deck" />
+  return (
+    <div className="attune" title="Each husk fights at +1 Power in a battle in its home region (the Acropolis husks in the Acropolis).">
+      <div className="attune-bar" aria-hidden>
+        {REGIONS.filter((r) => n[r]).map((r) => <i key={r} title={`${REGION_NAMES[r]}: ${n[r]}`} style={{ width: `${(n[r]! / total) * 100}%`, background: REGION_COLOR[r] }} />)}
+      </div>
     </div>
   );
-  if (best && count >= need) {
-    return <div className="attune"><p className={`attune-line on region-${best}`}>✦ Attuned to {REGION_NAMES[best]}: {Game.ATTUNE_PERK[best as Exclude<Region, 'Basics'>]}</p>{bar}</div>;
-  }
-  return <div className="attune" title="A deck with 8+ cards from one region is attuned to it, and gains that region's perk"><p className="attune-line muted">Attunement: {best ? `${count}/${need} ${REGION_NAMES[best]} cards` : `${need} cards from one region`}</p>{bar}</div>;
 }
 
 /** The − count + control under a card in the deck builders: take a copy out or put one in, right from the card. */

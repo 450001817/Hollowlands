@@ -1,7 +1,6 @@
 // How the bots judge cards while drafting and building decks: measured card strength (ratings.ts) plus synergy with
 // the cards already chosen — Horde tribes, a sensible number of spells, and enough Soul Value to pay for them.
 import { getCard } from './cards';
-import { Game } from './engine';
 import { rating } from './ratings';
 import type { CardDef } from './types';
 
@@ -47,23 +46,16 @@ export function marginalValue(id: string, chosen: string[], deckSize = 20): numb
 }
 
 /** Choose the best `size` cards from what a player owns, one card at a time, each time adding the biggest improvement. */
-/** How much a card that helps reach attunement (8 cards from one region) is worth, in rating points, until it's reached. */
-const ATTUNE_BONUS = 3;
 export function buildDeck(owned: string[], size = 20): string[] {
   const left = [...owned];
   const deck: string[] = [];
-  // Aim for attunement with the region the collection is deepest in, if it can reach it.
-  const count = (ids: string[], r: string) => ids.filter((id) => getCard(id).region === r).length;
-  const regions = ['Bloodflats', 'DarkForest', 'Peaks', 'Vast'];
-  const target = regions.map((r) => [r, count(owned, r)] as const).sort((x, y) => y[1] - x[1]).find(([, n]) => n >= Game.ATTUNE_AT)?.[0];
   while (deck.length < size && left.length) {
     let best = 0, bv = -Infinity;
     const seen = new Set<string>();
-    const short = target ? count(deck, target) < Game.ATTUNE_AT : false;
     left.forEach((id, i) => {
       if (seen.has(id)) return;
       seen.add(id);
-      const v = marginalValue(id, deck, size) + (short && getCard(id).region === target ? ATTUNE_BONUS : 0);
+      const v = marginalValue(id, deck, size);
       if (v > bv) { bv = v; best = i; }
     });
     deck.push(left.splice(best, 1)[0]);
