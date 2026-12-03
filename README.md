@@ -100,7 +100,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 
 - **Home ground** (`Game.HOME_BONUS` and `arena` in `src/game/engine.ts`; this replaced regional attunement): every battle is fought somewhere, and creatures from that region fight there at +1 Power, on both sides.
   - Wild husk battles and challenges between players are fought in their scene's region.
-  - Champion duels, standoffs and constructed matches (online or against a bot) are fought in the Acropolis, so the Acropolis husks get the bonus there.
+  - Champion duels, standoffs and constructed matches (online or against a bot) are neutral ground: no arena, no bonus.
   - The battle screen shows where it's fought and whose husks stand taller. Deck builders show a bar of where your cards come from, and the island map how many of a region's cards your deck holds.
 - **Bounties:** each run posts a bounty on one of the region's husks (not its dragons or demon). Beat or bind it that run for +2 empowerment. It's marked with a ★ on its cost chip and in the side panel.
 - **Wild husks** show their binding cost (◆) at all times: red if you can't afford it, ✓ once beaten. Each journey result pops up over the scene for a moment.
@@ -171,6 +171,7 @@ Other scripts:
 - `npm test`: rules tests, plus bot-vs-bot games across all starter decks and 40 random decks that use the whole card pool.
 - `npm run build` then `npm run preview`: production build. Opening `dist/index.html` straight from disk doesn't work because browsers block module scripts on `file://`.
 - `npm run build-font`: rebuilds `src/assets/fonts/HollowLofi.otf` ("Hollow Lofi"), a pixel font traced from the rules text on the card renders. It writes a glyph report to `scripts/out/`. Characters that never appear on a card are hand-drawn in `scripts/extra-glyphs.json`. The font is crisp at multiples of 8px (16/24/32).
+- `GAUNTLET=1 GAMES=40 npx vitest run src/bench/deck-gauntlet`: round robin of the starter decks and challenge bots, bot against bot (add `CANDIDATES=1` for decks in `scripts/out/candidates.json`, `SHARD=i/n` to split the work across processes). This is how the challenge bots were chosen.
 - `npm run build-card-back`: draws `public/cards/CardBack.png`, the orb of souls (the landing page's, frozen on one frame) in a stone ring inside the card frame from `../Frames/CardBack.png`.
 - `npm run build-tiles`: regenerates the pixel-art textures in `src/assets/tiles/`: marble flagstones, plaza paving, temple steps, columns, plateau rock and the 9-slice UI frames.
 - `npm run build-sprites`: trims downloaded sprites in `public/sprites/` and writes their sizes to `src/campaign/sprites.json`. Run it after adding sprites.
@@ -186,6 +187,7 @@ Other scripts:
 - **Play Hollowlands**: the full game against 3–7 bots (see below). It saves between phases, so a refresh doesn't lose your game.
 - **Card Pool**: all 122 constructed cards, plus the 4 deckbuilding starters behind a toggle. You can search and filter by region or type. Clicking a card opens a zoom view with keyword rules and any constructed adaptation note (cards with a note show a gold `!`).
 - **Deck Builder**: decks are 20 cards with at most 3 copies of each card. It includes 5 read-only starter decks (Goblin Horde, Bloodflats Reapers, Murk Stalkers, Frozen Peaks, Drowned Vast). You can duplicate them or make your own.
+- **Challenge bots** (`CHALLENGE_DECKS` in `src/game/decks.ts`): five tuned decks under the constructed setup, each a different plan: Fae Spellweavers (spell discounts, Allure walls, removal), Blood Covenant (sacrifice and resurrection), Dragon Roost (three dragons behind Unicorns), Frozen Court (Snow Hag Allure defence, Arctic Wind, Pitfall) and Shadow Ambush (Stealth and Ambush). They were picked from about 35 candidate decks by round robin. In the final round their average win rates against the field were 88, 73, 65, 65 and 52%. The starter decks scored 9 to 21%. Beating one marks it ✓ in your career record (`Career.challenges`).
 - **Play vs Bot**: pick your deck, the bot's deck and who goes first. The bot is greedy: for each possible action it plays the action out on a copy of the game and picks the best-scoring result. It uses the same approach to decide on battle spells.
 
 ## Rules as implemented

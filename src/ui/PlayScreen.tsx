@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { BotAgent } from '../game/bot';
-import { DECK_SIZE, type DeckList, MAX_COPIES, PRESET_DECKS, validateDeck } from '../game/decks';
+import { CHALLENGE_DECKS, type DeckList, PRESET_DECKS, validateDeck } from '../game/decks';
+import { getCard } from '../game/cards';
 import { Game, WIN_POINTS } from '../game/engine';
 import type { PlayerId } from '../game/types';
 import { HumanAgent, Match } from './Match';
 import { RulesPanel } from './Rules';
-import { recordDuel } from '../campaign/campaign';
+import { loadCareer, recordDuel } from '../campaign/campaign';
 import { OnlineLobby } from './OnlineLobby';
 import { useOnline } from '../net/client';
 
@@ -19,6 +20,7 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
   const [first, setFirst] = useState<'random' | 'me' | 'bot'>('random');
   const [game, setGame] = useState<Game | null>(null);
   const [last, setLast] = useState<{ my: DeckList; bot: DeckList } | null>(null);
+  const [beaten, setBeaten] = useState(() => new Set(loadCareer().challenges ?? []));
   const [matchId, setMatchId] = useState(0);
   const online = useOnline();
   const [mode, setMode] = useState<'bot' | 'online'>(online.game ? 'online' : 'bot');
@@ -26,7 +28,7 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
   const start = (my: DeckList, bot: DeckList) => {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const f: PlayerId = first === 'me' ? 0 : first === 'bot' ? 1 : (Math.random() < 0.5 ? 0 : 1);
-    const g = Game.create({ decks: [my.cards, bot.cards], names: ['You', `Bot (${bot.name})`], seed, first: f, arena: 'Basics' }, [new HumanAgent(), new BotAgent()], 280);
+    const g = Game.create({ decks: [my.cards, bot.cards], names: ['You', bot.challenge ? bot.name : `Bot (${bot.name})`], seed, first: f }, [new HumanAgent(), new BotAgent()], 280);
     g.paceFor = [1, 1.8]; // bot (player 1) turns play out slower so you can follow them
     if (import.meta.env.DEV) (window as unknown as { __hollow: Game }).__hollow = g; // dev-only: inspect/drive the match from the console
     setLast({ my, bot });
@@ -45,7 +47,8 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
   const record = () => {
     if (!game || recorded.has(game) || game.s.winner === null) return;
     recorded.add(game);
-    recordDuel(game.s.winner === 0 ? 'won' : game.s.winner === 1 ? 'lost' : 'drawn');
+    recordDuel(game.s.winner === 0 ? 'won' : game.s.winner === 1 ? 'lost' : 'drawn', last?.bot.challenge ? last.bot.id : undefined);
+    setBeaten(new Set(loadCareer().challenges ?? []));
   };
   const exit = () => { record(); setGame(null); onMatchChange(false); };
 
@@ -64,6 +67,7 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
   return (
     <div className="page setup">
       {tabs}
+      <div className="setup-col">
       <div className="setup-card panel">
         <h1>Constructed Match</h1>
         <p className="muted">Pick your deck and challenge the bot. {WIN_POINTS === 1 ? 'The first husk to cross the enemy back row into the Kill Zone wins.' : `First to break into the enemy Kill Zone ${WIN_POINTS} times wins.`}</p>
@@ -90,6 +94,21 @@ export function PlayScreen({ decks, onMatchChange, onEditDecks }: { decks: DeckL
           <button className="btn primary" disabled={!mine} onClick={begin}>Start match</button>
           <button className="btn ghost" onClick={onEditDecks}>Edit decks</button>
         </div>
+      </div>
+      <div className="challenge-panel panel">
+        <h2>Challenge bots</h2>
+        <p className="muted small">The strongest decks in the game, each built around one plan. Beat them with your deck above.</p>
+        {CHALLENGE_DECKS.map((d) => (
+          <div key={d.id} className={`challenge-row${beaten.has(d.id) ? ' beaten' : ''}`}>
+            <img className="challenge-art" src={getCard(d.signature!).img} alt="" />
+            <div className="challenge-text">
+              <b>{d.name}</b>{beaten.has(d.id) && <span className="challenge-beaten">✓ Beaten</span>}
+              <span className="muted small">{d.blurb}</span>
+            </div>
+            <button className="btn" disabled={!mine} onClick={() => { const my = legal.find((x) => x.id === mine); if (my) start(my, d); }}>Fight</button>
+          </div>
+        ))}
+      </div>
       </div>
       <RulesPanel />
     </div>

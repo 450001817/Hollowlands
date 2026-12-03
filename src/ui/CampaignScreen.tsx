@@ -72,7 +72,7 @@ function LocalCampaignScreen({ onMatchChange }: { onMatchChange: (b: boolean) =>
   const fight: Fight = (deck, name, title, onDone, theme, duelists) => {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const first: PlayerId = Math.random() < 0.5 ? 0 : 1;
-    const g = Game.create({ decks: [c!.human.build, deck], names: ['You', name], seed, first, arena: theme ?? 'Basics' }, [new HumanAgent(), new BotAgent()], 280);
+    const g = Game.create({ decks: [c!.human.build, deck], names: ['You', name], seed, first, arena: theme }, [new HumanAgent(), new BotAgent()], 280);
     g.paceFor = [1, 1.8];
     if (import.meta.env.DEV) (window as unknown as { __hollow: Game }).__hollow = g;
     setBattle({ game: g, title, onDone, theme, duelists });

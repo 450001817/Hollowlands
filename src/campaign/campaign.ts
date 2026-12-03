@@ -905,7 +905,7 @@ export class Campaign {
   }
   async simulateDuel(a: number, b: number): Promise<number> {
     for (let tries = 0; tries < 3; tries++) {
-      const w = await simulateMatch(this.deckFor(a), this.deckFor(b), this.rng.int(2 ** 31), undefined, 'Basics'); // duels: in the Acropolis
+      const w = await simulateMatch(this.deckFor(a), this.deckFor(b), this.rng.int(2 ** 31)); // duels: neutral ground, no home bonus
       if (w !== 'draw') return w === 0 ? a : b;
     }
     return this.rng.chance(0.5) ? a : b;
@@ -1086,16 +1086,17 @@ export function loadCampaign(): Campaign | null {
 
 // ───────────── Career: what you have achieved across games ─────────────
 const CAREER_KEY = 'hollowlands.career.v1';
-export interface Career { games: number; crowns: number; bestPoints: number; duels: { won: number; lost: number; drawn: number } }
+export interface Career { games: number; crowns: number; bestPoints: number; duels: { won: number; lost: number; drawn: number }; /** Challenge bots beaten (deck ids). */ challenges?: string[] }
 const NEW_CAREER = (): Career => ({ games: 0, crowns: 0, bestPoints: 0, duels: { won: 0, lost: 0, drawn: 0 } });
 export function loadCareer(): Career {
   try { const c = { ...NEW_CAREER(), ...JSON.parse(readItem(CAREER_KEY) ?? '{}') }; c.duels = { ...NEW_CAREER().duels, ...c.duels }; return c; } catch { return NEW_CAREER(); }
 }
-/** A finished duel from Duel matchmaking. */
-export function recordDuel(result: 'won' | 'lost' | 'drawn') {
+/** A finished duel from Duel matchmaking (`challenge`: the challenge bot's deck id, if it was one). */
+export function recordDuel(result: 'won' | 'lost' | 'drawn', challenge?: string) {
   if (typeof localStorage === 'undefined') return;
   const c = loadCareer();
   c.duels[result]++;
+  if (challenge && result === 'won' && !c.challenges?.includes(challenge)) c.challenges = [...(c.challenges ?? []), challenge];
   writeItem(CAREER_KEY, JSON.stringify(c));
 }
 /** A finished game: was the human crowned, and how many champion points they ended with. */

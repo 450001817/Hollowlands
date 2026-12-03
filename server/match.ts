@@ -65,7 +65,7 @@ export class NetMatch {
       choose: (g, _p, c) => (this.bots[p] ? new BotAgent().choose(g, p, c) : new Promise((resolve) => { this.pending[p] = { choice: c, resolve }; this.flush(); })),
     });
     const first: PlayerId = crypto.randomInt(2) as PlayerId;
-    this.g = Game.create({ decks: o.decks, names: o.names, seed: crypto.randomInt(2 ** 31), first, arena: o.arena ?? 'Basics' }, [agent(0), agent(1)], PACE);
+    this.g = Game.create({ decks: o.decks, names: o.names, seed: crypto.randomInt(2 ** 31), first, arena: o.arena }, [agent(0), agent(1)], PACE);
     this.g.paceFor = [this.bots[0] ? 1.6 : 1, this.bots[1] ? 1.6 : 1];
     this.g.subscribe(() => this.flush());
     matches.set(this.id, this);

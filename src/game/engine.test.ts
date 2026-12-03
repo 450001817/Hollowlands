@@ -505,14 +505,14 @@ describe('home ground', () => {
     const drake = await put(g, 0, 'Drake', { r: 2, c: 2 });
     expect(g.power(crab)).toBe(getCard('GiantCrab').power! + 1);
     expect(g.power(theirs)).toBe(getCard('Waterhorse').power! + 1);
-    expect(g.power(drake)).toBe(getCard('Drake').power!); // a Bloodflats husk isn't at home in the Vast
+    expect(g.power(drake)).toBe(getCard('Drake').power!); // an Acropolis husk isn't at home in the Vast
   });
-  it('duels are fought in the Acropolis, where the Acropolis husks are at home', async () => {
-    const g = Game.create({ decks: [vast, vast], names: ['A', 'B'], seed: 5, first: 0, arena: 'Basics' }, [new HeuristicAgent(), new HeuristicAgent()]);
+  it('duels and constructed matches are neutral ground: no arena, no bonus for anyone', async () => {
+    const g = Game.create({ decks: [vast, vast], names: ['A', 'B'], seed: 5, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
     const acro = CARDS.find((c) => c.region === 'Basics' && c.type === 'creature')!;
     const u = await put(g, 0, acro.id, { r: 2, c: 0 });
     const crab = await put(g, 0, 'GiantCrab', { r: 2, c: 2 });
-    expect(g.power(u)).toBe(acro.power! + 1);
+    expect(g.power(u)).toBe(acro.power!);
     expect(g.power(crab)).toBe(getCard('GiantCrab').power!);
   });
 });

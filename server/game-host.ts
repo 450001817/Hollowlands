@@ -301,7 +301,7 @@ export class GameHost {
     const look = (x: number) => this.c.player(x).look ?? lookFor(x);
     const m = new NetMatch({
       seats: [seatOf(sides[0]), seatOf(sides[1])], decks, names, looks: [look(lookSeats[0]), look(lookSeats[1])],
-      arena: (theme as Region | undefined) ?? 'Basics', // a battle in the wilds is fought in its region; duels in the Acropolis
+      arena: theme as Region | undefined, // a battle in the wilds is fought in its region; duels are neutral ground
       extras: [{ title, theme, oppSprite, souls }, { title, theme, souls }],
       // A dropped player's turns run on the 1-minute clock like anyone's; after 3 strikes a bot finishes for them.
       onAbandon: 'bot',
