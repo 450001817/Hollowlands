@@ -214,7 +214,10 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
   if (req.method === 'HEAD') { res.end(); return; }
   fs.createReadStream(file).pipe(res);
 }
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+// Compress messages (permessage-deflate, which browsers negotiate on their own). Each player gets the
+// whole game view on every change, and consecutive views are nearly identical, so with the
+// compressor's context kept between messages they shrink to a small fraction of their size.
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024, perMessageDeflate: true });
 const clients = new WeakMap<WebSocket, Client>();
 wss.on('connection', (ws, req) => {
   const c: Client = { ws, name: 'Nameless', look: DEFAULT_LOOK, account: accountOf(req) };
