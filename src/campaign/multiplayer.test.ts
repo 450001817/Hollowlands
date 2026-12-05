@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Campaign, DRAFT_TOTAL, autoBuild } from './campaign';
+import { Campaign, DRAFT_TOTAL, autoBuild, botNames } from './campaign';
+import { Rng } from './rng';
 import { DEFAULT_LOOK } from './profile';
 
 const three = () => {
@@ -13,6 +14,16 @@ describe('a game with several real players', () => {
     const c = three();
     expect(c.s.players.map((p) => p.human)).toEqual([true, true, true, false, false, false, false, false]);
     expect(c.s.players.slice(0, 3).map((p) => p.name)).toEqual(['Ana', 'Bo', 'Cy']);
+  });
+
+  it('names the bots afresh each game, never twice in one game, and never after a human', () => {
+    const a = Campaign.create({ players: 8, seed: 1 }).s.players.slice(1).map((p) => p.name);
+    const b = Campaign.create({ players: 8, seed: 2 }).s.players.slice(1).map((p) => p.name);
+    expect(new Set(a).size).toBe(7);
+    expect(a).not.toEqual(b);
+    const many = botNames(new Rng(3), 60, ['Ossia']);
+    expect(new Set(many.map((n) => n.toLowerCase())).size).toBe(60);
+    expect(many).not.toContain('Ossia');
   });
 
   it('passes the draft packs only once every human has picked', () => {
@@ -126,5 +137,26 @@ describe('a game with several real players', () => {
     c.startChallenge(1, 0, 6);
     c.endChallenge(1, 0, 6, false);
     expect(bo.soul).toBe(3);
+  });
+
+  it('sends the bots out alongside a solo player, so their shades can be met and challenged', async () => {
+    const c = Campaign.create({ players: 4, seed: 5, name: 'Ana', look: DEFAULT_LOOK });
+    c.onPrize = () => {}; c.onFinished = () => {};
+    while (c.s.phase === 'draft') c.draftPick(0, 0);
+    c.setBuild(0, autoBuild(c.player(0).deck)); c.finishBuild(0);
+    c.chooseRegion(0, 'Peaks');
+    const settle = async () => { for (let i = 0; i < 200 && (c as unknown as { busy: Set<string> }).busy.has('walk'); i++) await new Promise((r) => setTimeout(r, 5)); };
+    await settle();
+    const bots = c.s.players.filter((p) => !p.human);
+    expect(bots.every((b) => b.run && b.run.trail.length === 1)).toBe(true); // each bot has arrived in a region
+    // Put a bot in Ana's scene: it can be challenged there, with its own deck.
+    const bot = bots[0];
+    bot.run!.scene = c.player(0).run!.scene;
+    c.player(0).soul = 10;
+    expect(c.cannotChallenge(0, bot.seat, 3)).toBeNull();
+    expect(c.startChallenge(0, bot.seat, 3)!.deck).toEqual(c.deckFor(bot.seat));
+    // Once a bot's run is over it has gone home.
+    bot.run!.done = true;
+    expect(c.cannotChallenge(0, bot.seat, 3)).toMatch(/not here/);
   });
 });

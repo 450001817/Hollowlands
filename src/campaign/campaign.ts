@@ -168,7 +168,26 @@ export function openPrizePack(set: PackSet, rng: Rng): OpenedPack {
 export interface ScenarioResult { text: string; won?: boolean; revealed?: string; lines: string[] }
 export interface EngageOpts { spell?: string; force?: boolean; creature?: string; stake?: number }
 
-const BOT_NAMES = ['Ossia', 'Varn', 'Mirelle', 'Thessaly', 'Corvin', 'Ysolde', 'Hask', 'Brannoch', 'Lio', 'Sefa'];
+// Bot names are made up fresh for every game from these pieces (in the spirit of Ossia, Varn, Mirelle, Corvin, Ysolde).
+const NAME_START = ['Os', 'Var', 'Mir', 'Thes', 'Cor', 'Ys', 'Has', 'Bran', 'Li', 'Se', 'Al', 'Eld', 'Kae', 'Mor', 'Ner', 'Sil', 'Tal', 'Ul', 'Vey', 'Wren', 'Gar', 'Fen', 'Ith', 'Dra', 'Ro', 'Hal', 'Ser', 'Bel', 'Cael', 'Od'];
+const NAME_MID = ['', '', '', 'a', 'e', 'i', 'o', 'el', 'an', 'or'];
+const NAME_END = ['sia', 'n', 'elle', 'saly', 'vin', 'olde', 'k', 'noch', 'o', 'fa', 'ric', 'wyn', 'ra', 'eth', 'mund', 'iel', 'as', 'ora', 'ith', 'dor', 'ane', 'ys', 'ka', 'mir'];
+/** `count` bot names, all different, none of them one of `taken` (the humans' names). */
+export function botNames(rng: Rng, count: number, taken: readonly string[] = []): string[] {
+  const used = new Set(taken.map((n) => n.toLowerCase()));
+  const out: string[] = [];
+  for (let tries = 0; out.length < count; tries++) {
+    let name = rng.pick(NAME_START) + rng.pick(NAME_MID) + rng.pick(NAME_END);
+    name = name.replace(/([aeiouy])\1/g, '$1'); // no doubled vowels ("Liio")
+    // Nothing hard to say: no vowels clashing ("Belaolde", "Kaeaneth"), no orcs, nothing too long.
+    if (name.length < 3 || name.length > 8 || /[aeiouy]{2}[^aeiouy]*[aeiouy]{2}|[aeiou][aeiou]{2}|[aeo][ao]|ork/i.test(name.slice(1))) continue;
+    if (tries > 5000) name += ` ${out.length + 1}`; // can't happen at table sizes, but never loop forever
+    if (used.has(name.toLowerCase())) continue;
+    used.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out;
+}
 
 export function draftValue(c: CardDef): number {
   if (c.type === 'spell') return 2.6 + Math.min(2, (c.cost ?? 0) * 0.3);
@@ -216,11 +235,11 @@ export class Campaign {
   static create(opts: { players: number; name?: string; seed?: number; look?: Look; humans?: { name: string; look: Look }[] }): Campaign {
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     const rng = new Rng(seed);
-    const names = rng.shuffled(BOT_NAMES);
     const humans = opts.humans ?? [{ name: opts.name ?? 'You', look: opts.look ?? DEFAULT_LOOK }];
-    const botNames = names.filter((n) => !humans.some((h) => h.name === n));
+    // Fresh names every game, from their own stream so the rest of the game still plays out the same from its seed.
+    const bots = botNames(new Rng(seed ^ 0x5bd1e995), Math.max(0, opts.players - humans.length), humans.map((h) => h.name));
     const players: CPlayer[] = Array.from({ length: Math.max(opts.players, humans.length) }, (_, i) => ({
-      seat: i, name: i < humans.length ? humans[i].name : botNames[(i - humans.length) % botNames.length], human: i < humans.length,
+      seat: i, name: i < humans.length ? humans[i].name : bots[i - humans.length], human: i < humans.length,
       deck: [], build: [], champ: 0, faced: [], byes: 0,
       soul: 0, skill: 0, drainedNext: false, run: null, skills: [], skillsV2: true,
       look: i < humans.length ? humans[i].look : lookFor(seed + i),
@@ -398,7 +417,7 @@ export class Campaign {
     this.visit(p);
     p.run.log.push(`Your soul arrives in ${regionName(region)}. A bounty is posted on ${getCard(p.run.bounty!).name}.`);
     if (p.soul < START_SOUL + this.wellBonus(p)) p.run.log.push(`You are Drained: you start with ${p.soul} soul energy.`);
-    if (p.human) this.s.phase = 'explore';
+    if (p.human) { this.s.phase = 'explore'; void this.walkBots(); }
     this.emit();
   }
 
@@ -503,6 +522,7 @@ export class Campaign {
     const sc = WORLD[to];
     run.log.push(`${fresh ? 'You follow the path' : 'You return'} to ${sc.subject} in ${regionName(sc.region)}. (−${cost} soul)`);
     this.afterSpend(p);
+    if (p.human) void this.walkBots();
     return true;
   }
 
@@ -569,7 +589,7 @@ export class Campaign {
   cannotChallenge(seat: number, target: number, wager: number): string | null {
     const p = this.player(seat), t = this.player(target);
     if (!p?.run || p.recalled || p.run.done) return 'Your soul is not out in the wilds.';
-    if (!t || target === seat || !t.run || t.recalled || t.run.scene !== p.run.scene) return 'They are not here.';
+    if (!t || target === seat || !t.run || t.recalled || (!t.human && t.run.done) || t.run.scene !== p.run.scene) return 'They are not here.';
     if (p.run.pending.length) return 'Finish your current choice first.';
     if (p.run.challenged?.includes(target)) return `You have already challenged ${t.name} this run.`;
     if (!Number.isInteger(wager) || wager < CHALLENGE_RATE) return `Wager at least ${CHALLENGE_RATE} soul.`;
@@ -783,12 +803,37 @@ export class Campaign {
   }
 
   // ───────────── Bot players ─────────────
+  /** Finish a bot's run (it may already be under way: bots explore alongside the humans, see walkBots). */
   async botRun(seat: number) {
-    const p = this.player(seat);
-    p.run = null;
     for (let guard = 0; guard < 80; guard++) if (!(await this.botStep(seat))) break;
     const run = this.player(seat).run as RunState | null; // the steps above set it
     if (run && !run.done) this.returnHome(seat);
+  }
+  /**
+   * The bots explore while the humans do, so a human can meet (and challenge) their shades: each time a human sets
+   * out or takes a path, every bot still out takes its next path, settling whatever it finds first. Whatever is left
+   * of their runs is finished in prep (runBots).
+   */
+  private walksOwed = 0;
+  async walkBots() {
+    this.walksOwed++;
+    if (this.busy.has('walk')) return; // the walk under way picks this one up
+    this.busy.add('walk');
+    try {
+      while (this.walksOwed > 0) {
+        this.walksOwed--;
+        if (this.s.phase !== 'region' && this.s.phase !== 'explore') { this.walksOwed = 0; break; }
+        for (const p of this.s.players) {
+          if (p.human || p.run?.done || (this.s.phase !== 'region' && this.s.phase !== 'explore')) continue;
+          const steps = p.run?.trail.length ?? 0;
+          for (let guard = 0; guard < 20; guard++) {
+            if (!(await this.botStep(p.seat))) break;
+            if ((this.player(p.seat).run?.trail.length ?? 0) > steps) break; // arrived somewhere new
+          }
+        }
+        this.emit();
+      }
+    } finally { this.busy.delete('walk'); }
   }
   /**
    * One decision of a run, made the way a bot would: pick a region, settle a pending choice, bind or battle a husk,
@@ -854,6 +899,7 @@ export class Campaign {
     const legacy = this.s.phase === 'others';
     if (this.busy.has(key) || this.s.botsDone === this.s.round || (this.s.phase !== 'prep' && !legacy)) return;
     this.busy.add(key);
+    while (this.busy.has('walk')) await tick(); // let the bots finish the step they're taking
     for (const p of this.s.players) if (!p.human) { onProgress?.(p.seat); await this.botRun(p.seat); await tick(); }
     this.s.botsDone = this.s.round;
     if (legacy) this.startDuels(); else this.maybeEndPrep();

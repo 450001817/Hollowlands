@@ -581,7 +581,8 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
   }, [run.scene]);
   const spots = LAYOUT[run.scene] ?? FALLBACK;
   // Other players exploring this scene right now, seen as their souls.
-  const shades = c.s.players.filter((o) => o.seat !== c.me && o.human && o.run && !o.recalled && o.run.scene === run.scene);
+  // Bots explore too; once a bot's run is over, it has gone home.
+  const shades = c.s.players.filter((o) => o.seat !== c.me && o.run && !o.recalled && (o.human || !o.run.done) && o.run.scene === run.scene);
   // Every creature (bound ones too, so binding one doesn't shuffle the rest) and interactable gets its spot, then
   // sprites that would overlap are nudged apart along the ground.
   const placed = spreadOut([
@@ -689,7 +690,7 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
           {vanishing.map((v) => <ShadeVanish key={v.id} v={v} />)}
           {trans && <ScenePan key={trans.n} from={trans.from} to={trans.to} dir={trans.dir} />}
         </div>
-        {shadeSel && shadeSel.run?.scene === run.scene && !shadeSel.recalled && <ChallengePanel c={c} target={shadeSel} onClose={() => setSel(null)} onChallenge={challenge} />}
+        {shadeSel && shades.includes(shadeSel) && <ChallengePanel c={c} target={shadeSel} onClose={() => setSel(null)} onChallenge={challenge} />}
         {enc && <CreaturePanel c={c} e={enc} onClose={() => setSel(null)} onBattle={battleCreature} />}
         {sel?.kind === 'scenario' && !pending && <ScenarioPanel c={c} idx={sel.idx} onClose={() => setSel(null)} />}
         {pending?.kind === 'spellChoice' && (
