@@ -11,6 +11,7 @@ import { RulesPanel } from './Rules';
 import { sfx } from './sound';
 import type { OnlineGame } from '../net/client';
 import { useMusic, type MusicPlace } from './music';
+import SPELL_FX from './spellFx.json';
 
 /** Routes engine choices for the human player to the UI. */
 export class HumanAgent implements Agent {
@@ -291,6 +292,7 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
         onMouseEnter={() => (u ? showUnit(u) : setHover(null))} onMouseLeave={() => setHover(null)}>
         {u && <UnitTile g={g} u={u} />}
         {u && targeted.has(u.uid) && <span className="fx-reticle" />}
+        {u && casts.filter((c) => c.targets.includes(u.uid)).map((c) => <SpellFx key={c.id} id={c.cardId} p={c.p} />)}
         {u && <Pops fx={fx} uid={u.uid} />}
         {fx.filter((f): f is Extract<Fx, { kind: 'death' }> => f.kind === 'death' && samePos(f.pos, x)).map((f) => (
           <DeathFx key={f.id} card={g.def(f.cardId)} drowned={f.drowned} />
@@ -298,12 +300,12 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
       </div>
     );
   };
-  /** A goal gate: the row past the enemy's back row (top, where you score) or past yours (bottom). */
+  /** A Kill Zone: the rank past the enemy's back row (right, by their panel: where you score) or past yours (left). */
   const gate = (r: number, mine: boolean) => (
     <div className={`gate ${mine ? 'gate-mine' : 'gate-theirs'}`} title={mine ? 'Cross here to win' : 'The enemy wins by crossing here'}>
       {[0, 1, 2].map((c) => (
         <div key={c} className={`gate-cell ${isTargetSpace({ r, c }) ? 'target' : ''}`} onClick={() => clickSpace({ r, c })}>
-          <span className="gate-chevrons">{mine ? '▲' : '▼'}</span>
+          <span className="gate-chevrons">{mine ? '▶' : '◀'}</span>
           {fx.some((f) => f.kind === 'breach' && f.col === c && (f.p === 0) === mine) && <span className="gate-burst" />}
         </div>
       ))}
@@ -348,6 +350,10 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
             </div>
           )}
           <BattleStage g={g} fx={fx} />
+          {/* Spells that touch no husk (draws, summons, the tide) play big over the middle of the board. */}
+          {casts.filter((c) => !c.targets.length).map((c) => (
+            <div key={c.id} className="spell-fx-field"><SpellFx id={c.cardId} p={c.p} /></div>
+          ))}
           {flash && (
             <div key={flash.id} className="fx-flash">
               <div className="fx-flash-title">{flash.title}</div>
@@ -355,11 +361,12 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
             </div>
           )}
           <div className={`plateau ${b ? 'in-battle' : ''}`}>
-            {gate(-1, true)}
-            <div className="board">
-              {[0, 1, 2].map((r) => <div key={r} className="board-row">{[0, 1, 2].map((c) => renderCell({ r, c }))}</div>)}
-            </div>
+            {/* Sideways: your back row (r=2) is on the left by your panel, the enemy's (r=0) on the right; lanes run across. */}
             {gate(3, false)}
+            <div className="board">
+              {[2, 1, 0].map((r) => <div key={r} className="board-row">{[0, 1, 2].map((c) => renderCell({ r, c }))}</div>)}
+            </div>
+            {gate(-1, true)}
           </div>
         </div>
 
@@ -586,6 +593,33 @@ function Pops({ fx, uid }: { fx: Fx[]; uid: number }) {
   );
 }
 
+/**
+ * A spell's cast animation (public/fx/<id>.png, a horizontal strip made by scripts/build-spell-fx.mjs), played once
+ * over whatever it hit. Sizes come from the --fx-px CSS variable (one effect pixel) set by the place it plays in, so
+ * it scales with the board. The effect's anchor (its hit point, or the ground under it) lands on the spot's centre,
+ * or low in the spot for effects that rise from the ground.
+ */
+function SpellFx({ id, p }: { id: string; p: PlayerId }) {
+  const m = (SPELL_FX as Record<string, SpellFxMeta>)[id];
+  if (!m) return null;
+  const grounded = m.ay / m.h > 0.6;
+  const style = {
+    '--w': m.w, '--h': m.h, '--n': m.n, '--ax': m.ax, '--ay': m.ay,
+    '--frames-ms': `${m.n * m.ms}ms`,
+    top: grounded ? '72%' : '50%',
+    backgroundImage: `url(${import.meta.env.BASE_URL}fx/${id}.png)`,
+    // Fevor sends husks forward, and forward runs sideways on this board: toward the enemy's side.
+    ...(SPELL_FX_FORWARD.has(id) ? { rotate: p === 0 ? '90deg' : '-90deg' } : {}),
+    // Effects drawn rushing rightward (toward the enemy for you) are mirrored when the enemy casts them.
+    ...(SPELL_FX_RIGHTWARD.has(id) && p === 1 ? { scale: '-1 1' } : {}),
+  } as React.CSSProperties;
+  return <span className={`spell-fx ${m.loop ? 'loop' : ''}`} style={style} aria-hidden />;
+}
+type SpellFxMeta = { w: number; h: number; n: number; ms: number; ax: number; ay: number; loop?: boolean };
+/** Effects that point the way the caster's husks advance. */
+const SPELL_FX_FORWARD = new Set(['Fevor']);
+const SPELL_FX_RIGHTWARD = new Set(['TidalWave']);
+
 /** Pieces the losing card breaks into: clip-path polygon plus where each piece flies. */
 const SHARDS = [
   { poly: '0 0, 55% 0, 40% 35%, 0 45%', tx: -40, ty: -70, rot: -28 },
@@ -655,6 +689,8 @@ function BattleStage({ g, fx }: { g: Game; fx: Fx[] }) {
                     <div key={i} className="bs-shard" style={{ backgroundImage: `url(${card.img})`, clipPath: `polygon(${sh.poly})`, '--tx': `${sh.tx - dir * 70}px`, '--ty': `${sh.ty}px`, '--rot': `${sh.rot}deg` } as React.CSSProperties} />
                   ))
                   : <CardImg card={card} />}
+                {fx.filter((f): f is Extract<Fx, { kind: 'cast' }> => f.kind === 'cast' && f.targets.includes(s.uid))
+                  .map((c) => <SpellFx key={c.id} id={c.cardId} p={c.p} />)}
                 <Pops fx={fx} uid={s.uid} />
               </div>
               <div className={`bs-power ${a === 'shatter' ? 'lost' : ''} ${s.power > printed ? 'up' : s.power < printed ? 'down' : ''}`}>

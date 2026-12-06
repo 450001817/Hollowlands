@@ -65,7 +65,8 @@ describe('regions', () => {
   });
   it('binding costs follow measured power: mostly cheap, and never more than 10', () => {
     const all = WILD_REGIONS.flatMap((r) => regionCreatures(r));
-    const costs = all.map((c) => bindCost(c));
+    const costs = all.filter((c) => !c.legendary).map((c) => bindCost(c));
+    for (const c of all.filter((x) => x.legendary)) expect(bindCost(c), c.id).toBe(10); // Legendaries always cost the most
     expect(Math.max(...costs)).toBeLessThanOrEqual(10);
     expect(costs.filter((x) => x > 8).length).toBeLessThanOrEqual(6); // only a handful are dear
     expect(costs.reduce((a, b) => a + b, 0) / costs.length).toBeLessThan(5);

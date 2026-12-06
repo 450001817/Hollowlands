@@ -144,7 +144,7 @@ export const PRIZE_RARE_CHANCE = 0.025;
 export const PRIZE_SPELL_CHANCE = [0, 0.5, 0.25];
 /** A set's rares: the Acropolis's five; in each region, its avatar of despair and its dragon(s). */
 export const setRares = (set: PackSet) => (set === 'Basics' ? RARES
-  : CARDS.filter((c) => c.region === set && c.type === 'creature' && ((c.power ?? 0) >= 8 || /Dragon/.test(c.name))).map((c) => c.id));
+  : CARDS.filter((c) => c.region === set && c.type === 'creature' && !c.legendary && ((c.power ?? 0) >= 8 || /Dragon/.test(c.name))).map((c) => c.id));
 /** Is this one of the cards packs call "Rare!" (the Acropolis's five, each region's avatar of despair and dragons)? */
 export const isRareCard = (id: string) => setRares(getCard(id).region as PackSet).includes(id);
 /**
@@ -153,7 +153,8 @@ export const isRareCard = (id: string) => setRares(getCard(id).region as PackSet
  */
 export function openPrizePack(set: PackSet, rng: Rng): OpenedPack {
   const rares = setRares(set);
-  const creatures = CARDS.filter((c) => c.region === set && c.type === 'creature' && !rares.includes(c.id)).map((c) => c.id);
+  // Legendaries never come in packs: they are only met (and won) on a region's summit.
+  const creatures = CARDS.filter((c) => c.region === set && c.type === 'creature' && !c.legendary && !rares.includes(c.id)).map((c) => c.id);
   const spells = CARDS.filter((c) => c.region === set && c.type === 'spell').map((c) => c.id);
   const cards: string[] = [];
   const hit: number[] = [];
@@ -412,7 +413,7 @@ export class Campaign {
     const start = sceneId(region, ENTRY_SCENE);
     p.run = { start: region, scene: start, scenes: {}, trail: [start], log: [], done: false, bound: [], gained: [], removed: [], lost: [], pending: [], debuffs: [] };
     // A bounty on one of the region's husks (not its dragons or demon: those are trophies of their own).
-    const prey = regionCreatures(region).filter((c) => !isAvatar(c) && !/Dragon/.test(c.name));
+    const prey = regionCreatures(region).filter((c) => !isAvatar(c) && !c.legendary && !/Dragon/.test(c.name));
     p.run.bounty = this.rng.pick(prey).id;
     this.visit(p);
     p.run.log.push(`Your soul arrives in ${regionName(region)}. A bounty is posted on ${getCard(p.run.bounty!).name}.`);
@@ -427,17 +428,17 @@ export class Campaign {
     if (run.scenes[run.scene]) return;
     const sc = WORLD[run.scene];
     // What this run has already shown, so later areas favour husks and interactables not yet met.
-    const seenHollows = new Map<string, number>(), seenScenarios = new Map<string, number>();
+    const seenHusks = new Map<string, number>(), seenScenarios = new Map<string, number>();
     for (const s of Object.values(run.scenes)) {
-      for (const e of s.creatures) seenHollows.set(e.cardId, (seenHollows.get(e.cardId) ?? 0) + 1);
+      for (const e of s.creatures) seenHusks.set(e.cardId, (seenHusks.get(e.cardId) ?? 0) + 1);
       for (const x of s.scenarios) seenScenarios.set(x.id, (seenScenarios.get(x.id) ?? 0) + 1);
     }
     // Husks come from the scene's own region. A border scene (its art blends into a neighbour) draws each of its
     // husks from either region, so a group can be mixed; nowhere else does a husk stray from home.
     const border = [sc.borderLeft, sc.borderRight].filter((r): r is WorldRegion => !!r);
-    let ids = rollCreatures(sc.region, this.rng, seenHollows, sc.tier);
+    let ids = rollCreatures(sc.region, this.rng, seenHusks, sc.tier);
     if (border.length) {
-      const visitors = rollCreatures(this.rng.pick(border), this.rng, seenHollows, sc.tier);
+      const visitors = rollCreatures(this.rng.pick(border), this.rng, seenHusks, sc.tier);
       ids = ids.map((id, k) => (k < visitors.length && this.rng.chance(0.4) ? visitors[k] : id));
     }
     const creatures = ids.map((id) => this.encounter(id));
@@ -672,7 +673,7 @@ export class Campaign {
       }
       case 'champion': {
         this.spend(p, k.cost);
-        const pool = regionCreatures(def.region).filter((c) => !isAvatar(c));
+        const pool = regionCreatures(def.region).filter((c) => !isAvatar(c) && !c.legendary);
         const foe = this.luckyPick(p, pool, pool.map((c) => encounterWeight(c, this.scene(p).tier)), (c) => -(c.power ?? 0)); // Lucky: the weaker foe
         const mine = getCard(o.creature!);
         const mp = mine.power ?? 0, fp = (foe.power ?? 0) + k.bonus;

@@ -36,7 +36,7 @@ export function DevTools() {
     <div className="page setup single">
       <div className="setup-card panel dev-tools">
         <h1>Dev tools</h1>
-        <p className="muted">Dev test mode unlocks the entire card pool for an account (3 copies of every constructed card), so testers can build decks and play constructed duels against each other without collecting through packs. Their real collection is kept as it was and comes back when it's switched off. It applies at once, even to players online right now.</p>
+        <p className="muted">Dev test mode unlocks the entire card pool for an account (3 copies of every constructed card, 1 of each Legendary), so testers can build decks and play constructed duels against each other without collecting through packs. Their real collection is kept as it was and comes back when it's switched off. It applies at once, even to players online right now.</p>
         <label className="field">Player name
           <div className="join-inputs">
             <input value={q} placeholder="Their Soul Mage's name" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) void search(); }} />

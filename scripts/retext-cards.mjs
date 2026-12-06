@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
 import { applyRemaster, flipSoulDigit, groupMask, groupRenders, remasteredArt } from './card-art.mjs';
+import { gildFrame, printBanner, printNumber, traceBannerFont } from './card-print.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
 const proto = path.join(root, '..', 'Prototype');
@@ -22,7 +23,7 @@ const STR = `('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*")`;
 const unq = (q) => q.slice(1, -1).replace(/\\(['"])/g, '$1');
 function cardInfo(id) {
   const c = new RegExp(`cr\\('(\\w+)', '${id}', '([^']+)', (\\d+), (\\d+), ${STR}`).exec(src);
-  if (c) return { kind: 'creature', region: c[1], name: c[2], power: +c[3], text: unq(c[5]) };
+  if (c) return { kind: 'creature', region: c[1], name: c[2], power: +c[3], souls: +c[4], text: unq(c[5]) };
   const sp = new RegExp(`sp\\('(\\w+)', '${id}', '([^']+)', (\\d+), ${STR}`).exec(src);
   if (sp) return { kind: 'spell', region: sp[1], name: sp[2], cost: +sp[3], text: unq(sp[4]) };
   const st = new RegExp(`starter\\('${id}', '([^']+)', (\\d+), ${STR}`).exec(src);
@@ -90,6 +91,8 @@ const BATTLE_SPELLS = CARD_STARTS.flatMap((m, k) => {
   return m[1] === 'sp' && /battle: true/.test(chunk) ? [{ region: m[2], id: m[3] }] : [];
 });
 const isBattleSpell = (id) => BATTLE_SPELLS.some((b) => b.id === id);
+/** Legendaries (`legendary: true` in the card's definition) get a gold frame. */
+const LEGENDARY = CARD_STARTS.flatMap((m, k) => /legendary: true/.test(src.slice(m.index, k + 1 < CARD_STARTS.length ? CARD_STARTS[k + 1].index : src.length)) ? [m[3]] : []);
 let battleBoxCache = null;
 /**
  * The battle-spell text box with no text: for every pixel, the most common colour across all battle spells'
@@ -127,8 +130,18 @@ async function retext(id) {
   BOX = BOXES[info.kind];
   const file = path.join(proto, info.region, `${id}.png`);
   const backup = path.join(proto, '_original', info.region, `${id}.png`);
-  if (!fs.existsSync(backup)) { fs.mkdirSync(path.dirname(backup), { recursive: true }); fs.copyFileSync(file, backup); }
-  const img = await load(backup); // always start from the untouched original
+  // A card with no printed original is built on the untouched render of a card of the same kind and region.
+  const base = TEMPLATE[id] ? path.join(proto, '_original', info.region, `${TEMPLATE[id]}.png`) : backup;
+  if (!TEMPLATE[id] && !fs.existsSync(backup)) { fs.mkdirSync(path.dirname(backup), { recursive: true }); fs.copyFileSync(file, backup); }
+  const img = await load(base); // always start from an untouched original
+  if (LEGENDARY.includes(id)) {
+    await gildFrame(img, groupRenders(root, info.kind, info.region));
+  }
+  // A new or renamed card: its name in the banner; changed numbers: reprinted in the badges (Soul upside down, as printed).
+  if (TEMPLATE[id] || RENAMED.includes(id)) printBanner(img, info.kind, info.name, font ??= await traceBannerFont(root));
+  for (const which of TEMPLATE[id] ? (info.kind === 'creature' ? ['power', 'soul'] : ['cost']) : NUMBERS[id] ?? []) {
+    await printNumber(root, img, which === 'soul' ? 'soul' : 'bottom', which === 'soul' ? info.souls : which === 'power' ? info.power : info.cost);
+  }
   // Remastered illustration (if any), then the Soul Value the right way up, then the new rules text below.
   await applyRemaster(img, remasteredArt(root, info.region, id), info.kind, await groupMask(info.kind, groupRenders(root, info.kind, info.region)));
   if (info.kind === 'creature') flipSoulDigit(img); // Soul Value reads the right way up in the video game
@@ -150,7 +163,7 @@ async function retext(id) {
   // Side margins stay fixed; only the vertical margin and line gap tighten.
   const boxW = BOX.x1 - BOX.x0 - PAD * 2 - 8;
   let k = s, lines = [], LINE = 12, padY = PAD, fitted = false;
-  for (const [mult, line, py] of [[2, 12, PAD], [1.75, 12, PAD], [1.5, 12, PAD], [1.25, 12, PAD], [1, 12, PAD], [1, 11, 8], [1, 10, 6]]) {
+  for (const [mult, line, py] of [[2, 12, PAD], [1.75, 12, PAD], [1.5, 12, PAD], [1.25, 12, PAD], [1, 12, PAD], [1, 11, 8], [1, 10, 6], [0.875, 10, 6], [0.75, 10, 6]]) { // last two: a smaller type for the longest texts
     const kk = s * mult, bh = BOX.y1 - BOX.y0 - py * 2;
     const ls = layout(info.text, Math.floor(boxW / kk));
     if ((ls.length * line - (line - 8)) * kk <= bh && ls.every((l) => l.w * kk <= boxW)) { k = kk; lines = ls; LINE = line; padY = py; fitted = true; break; }
@@ -183,25 +196,28 @@ async function retext(id) {
     }
     top += LINE * k;
   }
-  let out = sharp(img.data, { raw: { width: img.W, height: img.H, channels: 4 } });
-  // A changed Power: copy the badge from another card of the same region that already shows that number.
-  const origPower = POWER_BEFORE[id];
-  if (origPower !== undefined && origPower !== info.power) {
-    const donor = DONOR[info.power];
-    const badge = await sharp(path.join(proto, info.region, `${donor}.png`)).extract(BADGE).png().toBuffer();
-    out = sharp(await out.png().toBuffer()).composite([{ input: badge, left: BADGE.left, top: BADGE.top }]);
-  }
-  const png = await out.png().toBuffer();
+  const png = await sharp(img.data, { raw: { width: img.W, height: img.H, channels: 4 } }).png().toBuffer();
   fs.writeFileSync(file, png);
   fs.writeFileSync(path.join(root, 'public/cards', info.region, `${id}.png`), png);
   console.log(`${id}: pixel ${s}, text x${(k / s).toFixed(2)}, ${lines.length} line(s)`);
 }
 
-/** Cards whose Power changed: the Power printed on the original art. */
-const POWER_BEFORE = { GoblinLord: 2 };
-/** Acropolis cards that show a given Power, to borrow the badge from. */
-const DONOR = { 4: 'Djinn' };
-const BADGE = { left: 296, top: 900, width: 158, height: 128 };
+/** Cards with no printed original, and the card whose untouched render they are built on (same kind and region). */
+const TEMPLATE = {
+  AzhogUndeadArtery: 'Grief', OubolithSoulReaper: 'Fear', KruscVoracious: 'Wendigo', LevianeothSurgingTide: 'Dread', // the Legendaries
+  StormSurge: 'Noyade',
+};
+/** Cards renamed since they were printed: the banner is re-set from cards.ts. */
+const RENAMED = ['Waterhorse']; // now Kelpi
+/** Numbers changed since printing, reprinted from cards.ts: 'power' / 'cost' (bottom badge) or 'soul' (top). */
+const NUMBERS = {
+  GoblinLord: ['power'], MurkGoblin: ['power'], FaeUnicorn: ['soul'],
+  // The playtest rebalance (Hollowlands Card List): spell costs.
+  AstralAwakening: ['cost'], Fevor: ['cost'], FireBlast: ['cost'], Portal: ['cost'], SurgeSummon: ['cost'], Swiftness: ['cost'],
+  Enrage: ['cost'], AurorasGuidance: ['cost'], AwakenAncientMagic: ['cost'], BuriedinSnow: ['cost'], InteruptedHybernation: ['cost'],
+  Bloat: ['cost'], Noyade: ['cost'], TidalWave: ['cost'],
+};
+let font = null;
 
 const RETEXTED = path.join(root, 'scripts/retexted.json');
 const done = fs.existsSync(RETEXTED) ? JSON.parse(fs.readFileSync(RETEXTED, 'utf8')) : [];

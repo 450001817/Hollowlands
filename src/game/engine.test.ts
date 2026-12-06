@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotAgent, HeuristicAgent, runBotTurn } from './bot';
 import { CARDS, getCard, isConstructedLegal } from './cards';
-import { DECK_SIZE, PRESET_DECKS, validateDeck } from './decks';
+import { DECK_SIZE, PRESET_DECKS, copyLimit, validateDeck } from './decks';
 import { Game } from './engine';
 import type { Agent, PlayerId } from './types';
 
@@ -20,14 +20,14 @@ function randomDeck(rand: () => number) {
   const out: string[] = [];
   while (out.length < DECK_SIZE) {
     const id = legal[Math.floor(rand() * legal.length)];
-    if (out.filter((x) => x === id).length < 2) out.push(id);
+    if (out.filter((x) => x === id).length < Math.min(2, copyLimit(getCard(id)))) out.push(id);
   }
   return out;
 }
 
 describe('card pool', () => {
   it('has an image path and stats for every card', () => {
-    expect(CARDS.length).toBe(126);
+    expect(CARDS.length).toBe(131);
     for (const c of CARDS) {
       expect(c.img).toMatch(/^cards\//);
       if (c.type === 'creature') expect(typeof c.power).toBe('number');
@@ -169,7 +169,7 @@ describe('visual events', () => {
     await g.run(async () => {
       const d = g.pl(1).deck.pop()!; await g.summonCard(0, d, { r: 2, c: 1 }); // a creature of ours to move
     });
-    g.pl(0).souls.push({ iid: 9100, cardId: 'Thrull' }); // 3 souls to pay for Swiftness
+    g.pl(0).souls.push({ iid: 9100, cardId: 'SoulLilly' }); // 6 souls to pay for Swiftness (4)
     const u = g.unitsOf(0)[0];
     const sim = g.clone([new HeuristicAgent(), new HeuristicAgent()]);
     await sim.castAction(0, sim.hand(0)[0].iid, u.uid);

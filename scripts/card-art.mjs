@@ -46,12 +46,15 @@ export function allCards(root) {
     ...[...src.matchAll(/starter\('(\w+)'/g)].map((m) => ({ kind: 'starter', region: 'Basics', id: m[1] })),
   ];
 }
-/** The untouched renders of every card sharing a frame with this kind and region (for groupMask). */
+/**
+ * The untouched renders of every card sharing a frame with this kind and region (for groupMask). Only printed cards
+ * have one: cards made since (the Legendaries, Storm Surge) are built on a template and must not teach the mask.
+ */
 export function groupRenders(root, kind, region) {
   const proto = path.join(root, '..', 'Prototype');
   return allCards(root).filter((c) => c.kind === kind && c.region === region)
-    .map((c) => [path.join(proto, '_original', c.region, `${c.id}.png`), path.join(proto, c.region, `${c.id}.png`)].find((f) => fs.existsSync(f)))
-    .filter(Boolean);
+    .map((c) => path.join(proto, '_original', c.region, `${c.id}.png`))
+    .filter((f) => fs.existsSync(f));
 }
 
 /** Where a remastered illustration for a card lives (216×184), if one has been made. */

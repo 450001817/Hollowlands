@@ -18,9 +18,9 @@ let n = 0, art = 0;
 for (const c of allCards(root)) {
   const file = path.join(proto, c.region, `${c.id}.png`);
   const backup = path.join(proto, '_original', c.region, `${c.id}.png`);
+  if (retexted.includes(c.id)) continue; // rebuilt by retext-cards below (new cards too, from a template card)
   if (!fs.existsSync(file) && !fs.existsSync(backup)) { console.log(`no render for ${c.id}`); continue; }
   if (!fs.existsSync(backup)) { fs.mkdirSync(path.dirname(backup), { recursive: true }); fs.copyFileSync(file, backup); }
-  if (retexted.includes(c.id)) continue; // rebuilt by retext-cards below
   const { data, info } = await sharp(backup).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const img = { data, W: info.width, H: info.height };
   const mask = await groupMask(c.kind, groupRenders(root, c.kind, c.region));

@@ -10,7 +10,12 @@ const P = POWER as Record<string, { power: number; rarity: Rarity }>;
 
 /** Measured power (50 = average). */
 export const power = (id: string): number => P[id]?.power ?? rating(id);
-/** Rarity from measured power. */
-export const rarityOf = (id: string): Rarity => P[id]?.rarity ?? 'common';
+/**
+ * Rarities set by hand after playtesting (the Hollowlands card list), over the measured ones. Legendaries are not a
+ * rarity here: they are flagged on the card (CardDef.legendary) and kept out of packs and drafts altogether.
+ */
+const RARITY_OVERRIDE: Record<string, Rarity> = { Grief: 'rare', Loneliness: 'rare' };
+/** Rarity from measured power, unless set by hand. */
+export const rarityOf = (id: string): Rarity => RARITY_OVERRIDE[id] ?? P[id]?.rarity ?? 'common';
 /** How often a card of each rarity is offered, relative to a common (shrines, packs, drafts). */
 export const RARITY_WEIGHT: Record<Rarity, number> = { common: 3, uncommon: 2, rare: 1 };

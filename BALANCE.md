@@ -10,15 +10,15 @@ Four rounds of changes, each followed by a 20,000-game simulation. Region-deck w
 |---|---|---|---|
 | Wendigo | Canibalize. Rush. Nimble. | Canibalize. Rush. −2 Power while defending. | Strongest card; now strong only on the attack |
 | Primeval Dragon | After a kill, cast any spell free | After a kill, draw a card | Still the strongest card after a smaller nerf |
-| Snow Hag | Your defending Allure hollows +3 | Your *other* defending Allure hollows +2 | Frozen Peaks walls were too hard to break |
+| Snow Hag | Your defending Allure husks +3 | Your *other* defending Allure husks +2 | Frozen Peaks walls were too hard to break |
 | Roc | Commanded: move twice diagonally | Nimble | The double move made crossing too easy |
 | Arctic Wind | Ends any battle | Ends a battle against an attacker with 5 or less Power | Too efficient an answer |
 | Rebuke | Ends any battle (0 cost) | Ends a battle against an attacker with 4 or less Power | The strongest spell |
 | Coral Dragon | Defenders −3 | Defenders −2 | Too strong |
-| High Bludlord | Kill any enemy | Kill an enemy with up to 2 more Power than your sacrificed hollow | Rewards sacrificing something real |
+| High Bludlord | Kill any enemy | Kill an enemy with up to 2 more Power than your sacrificed husk | Rewards sacrificing something real |
 | Fear | Returns to hand every turn | Cannot attack (moves normally; a Stealth wall that walks toward your goal) | Was unplayable |
 | Loneliness | Dies with any ally | Dies with 2 or more allies | Was unplayable |
-| Wrath | Kills a hollow you own (could be itself) | Kills *another* hollow you own, if able | Was self-destructive |
+| Wrath | Kills a husk you own (could be itself) | Kills *another* husk you own, if able | Was self-destructive |
 | Arch-Fae of the Murk | Dies if you cast no spell | No drawback; discount capped at 2 | The Fae spellcraft anchor |
 | Undead Necromancer | Other Undead +1 | Other Undead +2 | An Undead payoff |
 | Shadow Boar, Giant Spider | — | Gain Stealth | Join the Dark Forest's Stealth plan |
@@ -26,7 +26,7 @@ Four rounds of changes, each followed by a 20,000-game simulation. Region-deck w
 
 New: **Attunement** (8+ cards from one region; see the README) and **bounties** on each run.
 
-## Hollows (wild)
+## Husks (wild)
 
 | Card | Region | Power | Random / focused | Rarity | Power | Bind (old → new) |
 |---|---|---|---|---|---|---|

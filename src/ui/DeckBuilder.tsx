@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getCard } from '../game/cards';
-import { DECK_SIZE, type DeckList, MAX_COPIES, PRESET_DECKS, countCards, newDeckId, validateDeck } from '../game/decks';
+import { DECK_SIZE, type DeckList, MAX_COPIES, PRESET_DECKS, copyLimit, countCards, newDeckId, validateDeck } from '../game/decks';
 import { loadCollection } from '../campaign/campaign';
 import { buildDeck } from '../game/deckcraft';
 import { DeckRegions, CardImg, CardStepper, CardZoom, FilterBar, defaultFilters, typeLabel, useFilteredCards, useZoom } from './cardui';
@@ -10,9 +10,9 @@ export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]
   const [f, setF] = useState(defaultFilters);
   // Only cards earned from prize packs can go into your decks, and no more copies than you own.
   const owned = useMemo(() => loadCollection(), []);
-  const limit = (id: string) => Math.min(MAX_COPIES, owned[id] ?? 0);
+  const limit = (id: string) => Math.min(copyLimit(getCard(id)), owned[id] ?? 0);
   /** Everything you own, up to the copies a deck may hold: what Auto-build chooses from. */
-  const ownedList = useMemo(() => Object.entries(owned).flatMap(([id, n]) => (getCard(id).type === 'starter' ? [] : Array(Math.min(MAX_COPIES, n)).fill(id))), [owned]);
+  const ownedList = useMemo(() => Object.entries(owned).flatMap(([id, n]) => (getCard(id).type === 'starter' ? [] : Array(Math.min(copyLimit(getCard(id)), n)).fill(id))), [owned]);
   const autoBuild = () => update(buildDeck(ownedList, DECK_SIZE));
   const pool = useFilteredCards(f, false, owned);
   const { zoom, setZoom, close } = useZoom();
@@ -38,6 +38,15 @@ export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]
   const entries = Object.entries(counts).map(([id, n]) => ({ c: getCard(id), n }))
     .sort((a, b) => (a.c.type === b.c.type ? (a.c.cost ?? a.c.power ?? 0) - (b.c.cost ?? b.c.power ?? 0) || a.c.name.localeCompare(b.c.name) : a.c.type === 'creature' ? -1 : 1));
   const creatures = deck.cards.filter((id) => getCard(id).type === 'creature').length;
+  /** The list as plain text (name, then "3 Vampire Spawn" lines, husks before spells), copied to the clipboard. */
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
+  const exportList = async () => {
+    const line = (e: (typeof entries)[number]) => `${e.n} ${e.c.name}`;
+    const text = [deck.name, '', `Husks (${creatures})`, ...entries.filter((e) => e.c.type !== 'spell').map(line), '',
+      `Spells (${deck.cards.length - creatures})`, ...entries.filter((e) => e.c.type === 'spell').map(line)].join('\n');
+    try { await navigator.clipboard.writeText(text); setCopied('ok'); } catch { setCopied('fail'); }
+    setTimeout(() => setCopied(null), 1800);
+  };
 
   return (
     <div className="page builder">
@@ -113,6 +122,7 @@ export function DeckBuilder({ userDecks, setUserDecks }: { userDecks: DeckList[]
         </div>
         {errors.length > 0 && deck.cards.length > 0 && <ul className="errors">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
         <div className="deck-actions">
+          <button className="btn small" title="Copy this decklist to the clipboard as text" onClick={exportList} disabled={!deck.cards.length}>{copied === 'ok' ? 'Copied!' : copied === 'fail' ? 'Copy failed' : 'Export'}</button>
           {editable && <button className="btn small" title="Fill this deck from your collection (up to 3 copies each)" onClick={autoBuild} disabled={!ownedList.length}>Auto-build</button>}
           {editable && <button className="btn small" onClick={() => create(deck)}>Duplicate</button>}
           {editable && <button className="btn small ghost" onClick={() => update([])}>Clear</button>}

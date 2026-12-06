@@ -15,7 +15,7 @@ const WANT = {
   creatures: [[0.50, 0.90], [0.31, 0.80], [0.66, 0.72]],
   scenarios: [[0.16, 0.92], [0.85, 0.92]],
 };
-/** Scenes with a path climbing up or leading down a tier keep the middle clear: hollows stand either side of it. */
+/** Scenes with a path climbing up or leading down a tier keep the middle clear: husks stand either side of it. */
 const WANT_FORK = {
   creatures: [[0.68, 0.90], [0.30, 0.80], [0.80, 0.70]],
   scenarios: WANT.scenarios,
@@ -24,7 +24,7 @@ const WANT_FORK = {
 const UP_LINKS = JSON.parse(fs.readFileSync('src/campaign/world.ts', 'utf8').match(/UP_LINKS: \[number, number\]\[\] = (\[[^;]+\]);/)[1]);
 const FORK_UP = new Set(UP_LINKS.map(([lo]) => lo)), FORK_DOWN = new Set(UP_LINKS.map(([, hi]) => hi));
 /** Path buttons in % of the scene (src/ui/campaign.css .path-up / .path-down), the side margin the game keeps
- *  clear of the left/right path arrows (spreadOut's EDGE), and worst-case sizes: a large hollow, a full-size interactable. */
+ *  clear of the left/right path arrows (spreadOut's EDGE), and worst-case sizes: a large husk, a full-size interactable. */
 const ZONES = { up: [43, 42, 57, 60], down: [43, 62, 57, 76] };
 const EDGE = 9, ASPECT = 0.9;
 const BODY = { creatures: 92, scenarios: 68 };
@@ -108,7 +108,7 @@ async function build(id) {
     return p;
   });
   const want = exits.length ? WANT_FORK : WANT;
-  // Interactables first (they stand at the front corners), then the hollows around them.
+  // Interactables first (they stand at the front corners), then the husks around them.
   const scen = spots(want.scenarios, 0.05, BODY.scenarios);
   const placed = { creatures: spots(want.creatures, 0.07, BODY.creatures), scenarios: scen };
 

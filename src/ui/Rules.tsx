@@ -17,7 +17,7 @@ export function RulesPanel() {
       <p>Move a husk forward off the enemy's back row into the Kill Zone {WIN_POINTS === 1 ? 'to win the game' : `to score (${WIN_POINTS} points wins)`}. Decks are shuffled at the start and never again: once your deck runs out you stop drawing.</p>
       <h2>Home ground</h2>
       <p>A battle in the wilds is fought in that region: husks from there fight at +{Game.HOME_BONUS} Power, on both sides. Champion duels and constructed matches are neutral ground, with no bonus.</p>
-      <p className="muted small">A husk dies once the damage on it reaches its Power. Damage heals at the end of every turn. Decks are {DECK_SIZE} cards, max {MAX_COPIES} copies each. In a match: E ends your turn, N skips to the next phase, Esc cancels.</p>
+      <p className="muted small">A husk dies once the damage on it reaches its Power. Damage heals at the end of every turn. Decks are {DECK_SIZE} cards, max {MAX_COPIES} copies each (Legendaries: 1). In a match: E ends your turn, N skips to the next phase, Esc cancels.</p>
     </div>
   );
 }

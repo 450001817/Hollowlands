@@ -124,6 +124,13 @@ export class Game {
     this.log(`${this.topDef(u).name} gains ${n >= 0 ? '+' : ''}${n} Power${label ? ` (${label})` : ''}.`);
     this.pushFx({ kind: 'power', uid: u.uid, delta: n, label });
   }
+  /** Power change until the end of the turn, shown as a popup on the creature. */
+  addTurnBuff(u: Unit, n: number, label?: string) {
+    if (!n) return;
+    u.turnBuff = (u.turnBuff ?? 0) + n;
+    this.log(`${this.topDef(u).name} gains ${n >= 0 ? '+' : ''}${n} Power this turn${label ? ` (${label})` : ''}.`);
+    this.pushFx({ kind: 'power', uid: u.uid, delta: n, label: label ?? 'this turn' });
+  }
   /** Creatures to mark when a spell is cast. */
   castTargets(p: PlayerId, d: CardDef, target: any): number[] {
     const b = this.s.battle;
@@ -216,7 +223,7 @@ export class Game {
     if (b?.locked && u.uid in b.locked) return b.locked[u.uid];
     const d = this.topDef(u);
     // Damage doesn't lower Power; it's tracked separately and heals at the end of each turn.
-    let p = (d.power ?? 0) + u.buff;
+    let p = (d.power ?? 0) + u.buff + (u.turnBuff ?? 0);
     if (this.active(u)) {
       if (d.kw?.horde && u.stack.length > 1) p += u.stack.length;
       if (d.powerMod) p += d.powerMod(this, u);
@@ -236,8 +243,17 @@ export class Game {
 
   // ---------- souls & costs ----------
   soulValue(i: Inst) { return this.def(i).souls ?? 0; }
-  /** A dead husk becomes a Lingering Soul, unless it has no soul to give (0 souls): then it goes straight to Purgatory. */
+  /**
+   * A dead husk becomes a Lingering Soul, unless it has no soul to give (0 souls): then it goes straight to Purgatory.
+   * While Oubolith is in play, every dying husk goes to its controller's Lingering Souls instead, whoever owned it.
+   */
   laySoul(p: PlayerId, i: Inst): 'soul' | 'purgatory' {
+    const reaper = this.activeUnits().find((u) => this.topDef(u).reapsSouls);
+    if (reaper) {
+      this.pl(reaper.owner).souls.push(i);
+      if (reaper.owner !== p) this.log(`${this.def(i).name}'s soul is reaped by ${this.topDef(reaper).name}.`);
+      return 'soul';
+    }
     if (this.soulValue(i) > 0) { this.pl(p).souls.push(i); return 'soul'; }
     this.pl(p).purgatory.push(i);
     return 'purgatory';
@@ -282,7 +298,15 @@ export class Game {
     // Empty deck: shuffle Purgatory into a new deck, then draw. Nothing to draw if Purgatory is empty too.
     if (!pl.deck.length && (this.s.recycle?.[p] ?? RECYCLE_PURGATORY)) this.reshuffle(p);
     if (!pl.deck.length) return false;
-    pl.hand.push(pl.deck.pop()!);
+    const i = pl.deck.pop()!;
+    if (this.def(i).condemnOnDraw) {
+      // Azhog: Condemned the moment it's drawn; it can only be brought back from Purgatory.
+      pl.purgatory.push(i);
+      this.log(`${pl.name} draw${p === 0 ? '' : 's'} ${this.def(i).name}, and it is Condemned.`);
+      this.flash(this.def(i).name, 'Condemned when drawn');
+      return true;
+    }
+    pl.hand.push(i);
     return true;
   }
   /** Shuffle Purgatory into the deck. Drowned (face-down) cards stay behind and turn face-up. */
@@ -347,6 +371,10 @@ export class Game {
   summonSpaces(p: PlayerId, i: Inst): Pos[] {
     const d = this.def(i);
     if (d.type !== 'creature') return [];
+    if (d.summonReq) {
+      if (!d.summonReq.can(this, p, i)) return [];
+      if (d.summonReq.spaces) return d.summonReq.spaces(this, p);
+    }
     const out = this.emptyBackRow(p);
     for (const u of this.unitsOf(p)) {
       if (u.pos.r === backRow(p) && this.active(u) && this.hordeCompatible(d, this.topDef(u))) out.push({ ...u.pos });
@@ -503,7 +531,7 @@ export class Game {
       if (src.owner === u.owner && this.alive(u)) await this.topDef(src).onAllySummon?.(this, src, u);
     }
   }
-  private async cannibalize(u: Unit) {
+  async cannibalize(u: Unit) {
     const p = u.owner;
     const opts = this.hand(p).filter((i) => this.def(i).type === 'creature');
     if (!opts.length) {
@@ -518,6 +546,18 @@ export class Game {
     this.log(`${this.pl(p).name} Cannibalize${p === 0 ? '' : 's'} ${this.def(i).name} (${to === 'soul' ? 'now a Lingering Soul' : 'no soul to linger: into Purgatory'}).`);
     for (const src of this.activeUnits()) if (src.owner === p) await this.topDef(src).onAllyCannibalize?.(this, src);
   }
+  /**
+   * Krusc / Levianeoth: carry out a card's extra summoning price, then say where it goes: `pos` if still open,
+   * otherwise any empty back-row space, or null if paying the price left nowhere to put it.
+   */
+  async paySummon(p: PlayerId, inst: Inst, pos: Pos): Promise<Pos | null> {
+    const d = this.def(inst);
+    if (!d.summonReq) return pos;
+    await d.summonReq.pay(this, p, inst);
+    const open = (x: Pos) => { const o = this.unitAt(x); return !o || (o.owner === p && this.active(o) && this.hordeCompatible(d, this.topDef(o))); };
+    if (open(pos)) return pos;
+    return this.emptyBackRow(p)[0] ?? null;
+  }
   /** Summon a specific card from some zone onto a back-row space chosen by p. */
   async effectSummon(p: PlayerId, inst: Inst, zone: Inst[] | null, faceDown = false): Promise<Unit | null> {
     const spaces = this.summonSpaces(p, inst);
@@ -526,7 +566,9 @@ export class Game {
       : await this.choose(p, { kind: 'space', text: `Choose where to summon ${this.def(inst).name}`, options: spaces, intent: 'forward' });
     if (!pos) return null;
     if (zone) this.removeFrom(zone, inst);
-    return this.summonCard(p, { iid: inst.iid, cardId: inst.cardId }, pos, faceDown);
+    const at = await this.paySummon(p, inst, pos);
+    if (!at) { if (zone) zone.push(inst); this.log(`${this.def(inst).name} has no room to be summoned.`); return null; }
+    return this.summonCard(p, { iid: inst.iid, cardId: inst.cardId }, at, faceDown);
   }
 
   /** Murk Warg / Interrupted Hybernation: a creature from hand takes this unit's place (old cards return to hand). */
@@ -661,13 +703,12 @@ export class Game {
       }
     }
     for (const src of this.activeUnits()) if (src.owner === p && src !== u) await this.topDef(src).onFriendlyDeath?.(this, src);
-    for (const q of [this.s.active, other(this.s.active)] as PlayerId[]) {
-      for (const i of [...this.hand(q)]) {
-        if (this.def(i).handOnAnyDeath && this.hand(q).includes(i) && this.summonSpaces(q, i).length) {
-          if (await this.choose(q, { kind: 'yesno', text: `A husk died. Summon ${this.def(i).name} from your hand?` })) {
-            this.flash(this.def(i).name, 'Summoned out of turn');
-            await this.effectSummon(q, i, this.hand(q));
-          }
+    // Vampire Spawn: Bloodlust from its owner's hand.
+    for (const i of [...this.hand(o)]) {
+      if (this.def(i).handOnBloodlust && this.hand(o).includes(i) && this.summonSpaces(o, i).length) {
+        if (await this.choose(o, { kind: 'yesno', text: `Bloodlust: summon ${this.def(i).name} from your hand?` })) {
+          this.flash(this.def(i).name, 'Bloodlust — summoned from hand');
+          await this.effectSummon(o, i, this.hand(o));
         }
       }
     }
@@ -833,7 +874,11 @@ export class Game {
   targetOptions(p: PlayerId, d: CardDef): any[] | null {
     const t = d.target;
     if (!t) return null;
-    if (t.kind === 'line') return ['Lane 1', 'Lane 2', 'Lane 3', 'Top row', 'Middle row', 'Bottom row'];
+    // The board is shown sideways (each player's back row on their own side), so lanes run across the screen.
+    // Seat 1 sees it rotated 180°, so the labels are from p's point of view.
+    if (t.kind === 'line') return p === 0
+      ? ['Top lane', 'Middle lane', 'Bottom lane', 'Enemy back row', 'Middle row', 'Your back row']
+      : ['Bottom lane', 'Middle lane', 'Top lane', 'Your back row', 'Middle row', 'Enemy back row'];
     return this.s.units.filter((u) => !this.hasKw(u, 'nullify') && (!t.filter || t.filter(this, p, u))).map((u) => u.uid);
   }
   /** Spells a player can cast from: their hand plus their Spell Pool. */
@@ -905,11 +950,16 @@ export class Game {
     return true;
   }
 
-  /** Goblin Mage / Primeval Dragon: cast a spell from hand or Spell Pool for free, ignoring phase. */
-  async castFreeFromHand(p: PlayerId, filter: (d: CardDef) => boolean, source: string, battleSpells = false) {
+  /**
+   * Goblin Mage / Fae Sprite / Shadow Fae / Primeval Dragon: cast a spell from hand or Spell Pool for free, ignoring
+   * phase. `kind`: plain spells only (false), battle spells only (true, needs a battle), or either ('any').
+   */
+  async castFreeFromHand(p: PlayerId, filter: (d: CardDef) => boolean, source: string, kind: boolean | 'any' = false) {
     const opts = this.spellSources(p).filter((i) => {
       const d = this.def(i);
-      if (d.type !== 'spell' || !!d.battle !== battleSpells || (battleSpells && !this.s.battle) || !filter(d)) return false;
+      if (d.type !== 'spell' || !filter(d)) return false;
+      if (kind !== 'any' && !!d.battle !== kind) return false;
+      if (d.battle && !this.s.battle) return false;
       const t = this.targetOptions(p, d);
       return (!t || t.length) && (!d.canCast || d.canCast(this, p));
     });
@@ -1007,7 +1057,7 @@ export class Game {
       for (const a of u.attachments) if (!keep.includes(a)) { this.pl(a.owner).purgatory.push({ iid: a.iid, cardId: a.cardId }); this.log(`${this.def(a.cardId).name} withers away.`); }
       u.attachments = keep;
     }
-    for (const u of s.units) u.damage = 0; // damage heals at the end of every turn
+    for (const u of s.units) { u.damage = 0; u.turnBuff = 0; } // damage heals and "this turn" Power fades at the end of every turn
     for (const q of [0, 1] as PlayerId[]) {
       const ql = this.pl(q);
       const moving = ql.hand.filter((i) => this.def(i).type === 'spell');
@@ -1068,7 +1118,9 @@ export class Game {
       const fd = faceDown && !!this.def(i).kw?.stealth && !this.unitAt(pos);
       this.s.summoned = true; this.s.moved = true; this.s.phase = 'end';
       this.removeFrom(this.hand(p), i);
-      await this.summonCard(p, i, pos, fd);
+      const at = await this.paySummon(p, i, pos);
+      if (!at) { this.hand(p).push(i); this.log(`${this.def(i).name} has no room to be summoned.`); return; }
+      await this.summonCard(p, i, at, fd && !this.unitAt(at));
     });
   }
   /** Skip ahead: cast -> move -> summon -> end. */

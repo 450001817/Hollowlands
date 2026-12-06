@@ -25,17 +25,23 @@ export const REGION_INFO: Record<WildRegion, RegionInfo> = {
 export const regionCreatures = (r: Region) => CARDS.filter((c) => c.region === r && c.type === 'creature');
 export const regionSpells = (r: Region) => CARDS.filter((c) => c.region === r && c.type === 'spell');
 
-/** The region's avatars of despair (Grief, Fear, Loneliness, Dread). */
-export const isAvatar = (c: CardDef) => (c.power ?? 0) >= 8;
+/** The region's avatars of despair (Grief, Fear, Loneliness, Dread). Legendaries are a class of their own. */
+export const isAvatar = (c: CardDef) => (c.power ?? 0) >= 8 && !c.legendary;
+/** The region's Legendary husk (Azhog, Oubolith, Krusc, Levianeoth): met only on its summit. */
+export const isLegendary = (c: CardDef) => !!c.legendary;
 
 /**
  * Soul energy to bind a husk outright, without battling it. Follows the card's measured power (src/game/power.ts):
  * a typical husk costs 3-4, the strongest 8-10, and nothing more than 10. A little is added for sheer size.
  */
 export function bindCost(c: CardDef, _deck: string[] = []): number {
+  if (c.legendary) return MAX_BIND;
+  if (c.id in BIND_OVERRIDE) return BIND_OVERRIDE[c.id];
   const z = (power(c.id) - 50) / POWER_SPREAD;
   return Math.max(1, Math.min(MAX_BIND, Math.round(3.2 + z * 1.6 + (c.power ?? 0) * 0.3)));
 }
+/** Binding costs set by hand after playtesting (the Hollowlands card list), over the formula. */
+const BIND_OVERRIDE: Record<string, number> = { Loneliness: 5 };
 /** One standard deviation of measured power, and the most any binding can cost. */
 const POWER_SPREAD = 2.9;
 export const MAX_BIND = 10;
@@ -54,7 +60,10 @@ const TIER_WEIGHTS: Record<1 | 2 | 3, Record<Rarity | 'apex', number>> = {
   3: { common: 0.8, uncommon: 2.5, rare: 5, apex: 6 },
 };
 /** How often a husk turns up, by its measured rarity and the area's tier; dragons and demons rule the summit. */
+/** How often a region's Legendary turns up in a summit (tier 3) area, next to its natives; never lower down. */
+export const LEGENDARY_WEIGHT = 1.5;
 export function encounterWeight(c: CardDef, tier: 1 | 2 | 3 = 1): number {
+  if (c.legendary) return tier === 3 ? LEGENDARY_WEIGHT : 0;
   const w = TIER_WEIGHTS[tier];
   return isApex(c) ? w.apex : w[rarityOf(c.id)];
 }
@@ -156,7 +165,7 @@ export function creatureDeck(cardId: string, rng: Rng): string[] {
   const add = (id: string, max = 3) => { if (deck.length < 10 && count(id) < max) { deck.push(id); return true; } return false; };
 
   // The creature itself: twice (three times for small horde creatures), once for the avatars of despair.
-  const copies = isAvatar(boss) ? 1 : plan === 'horde' && pw <= 2 ? 3 : 2;
+  const copies = isAvatar(boss) || boss.legendary ? 1 : plan === 'horde' && pw <= 2 ? 3 : 2;
   for (let k = 0; k < copies; k++) add(boss.id);
 
   // Spells for the plan, cheapest-first enough to be castable from a small deck's souls (souls decks go bigger).
@@ -172,7 +181,7 @@ export function creatureDeck(cardId: string, rng: Rng): string[] {
 
   // Supporting creatures: on-plan kin, strongest first; two copies each for a consistent deck.
   const candidates = [...regionCreatures(boss.region), ...regionCreatures('Basics')]
-    .filter((c) => c.id !== boss.id && !isAvatar(c) && (c.power ?? 0) <= Math.max(pw + 1, 4))
+    .filter((c) => c.id !== boss.id && !isAvatar(c) && !c.legendary && (c.power ?? 0) <= Math.max(pw + 1, 4))
     .map((c) => ({ c, score: fit(plan, boss, c) + (rating(c.id) - 50) * 0.6 + (c.region === boss.region ? 1.5 : 0) + rng.next() }))
     .sort((x, y) => y.score - x.score);
   for (const { c } of candidates) { if (deck.length >= 10) break; add(c.id, 2); add(c.id, 2); }
@@ -212,6 +221,8 @@ export const BODY_SIZE: Record<string, BodySize> = {
   AlluringSiren: 'medium', CoralDragon: 'huge', DeathlessWhale: 'huge', Dread: 'huge', FamishedSirens: 'medium', GiantCrab: 'medium',
   GorgingFish: 'small', LightKeeper: 'medium', MistFae: 'small', RegalSiren: 'medium', SeaSerpent: 'huge', TheKraken: 'huge',
   Waterhorse: 'large',
+  // The Legendaries (one per region, met only on its summit)
+  AzhogUndeadArtery: 'huge', OubolithSoulReaper: 'large', KruscVoracious: 'huge', LevianeothSurgingTide: 'huge',
 };
 /** Sprite height in scene pixels (scenes are 458×256; the walkable ground is the bottom third). */
 export const BODY_HEIGHT: Record<BodySize, number> = { tiny: 34, small: 50, medium: 70, large: 92, huge: 118 };

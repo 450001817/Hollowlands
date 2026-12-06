@@ -2,8 +2,10 @@
    Scoped to .duel-ui so it overrides the older .match rules in styles.css. Region looks come from the theme
    variables (--frame-*, --tile-*) set on <body data-theme>. */
 .match.duel-ui {
-  --cell: clamp(84px, calc((100vh - 330px) / 3.25), 132px);
-  --panel-w: clamp(250px, 22vw, 360px);
+  /* The board lies sideways: 3 cells tall, 5 wide (Kill Zone, three ranks, Kill Zone) between the two panels. */
+  --cell: clamp(76px, min(calc((100vh - var(--chrome-h)) / 3), calc((100vw - 2 * var(--panel-w) - 110px) / 5)), 220px);
+  --chrome-h: 320px; /* top bar, prompt line, hand and the plateau's padding (measured ~314px) */
+  --panel-w: clamp(230px, 19vw, 340px);
   position: relative; display: grid; grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--panel-w); gap: 18px;
   height: calc(100vh - 16px); padding: 0 6px; overflow: hidden; isolation: isolate;
 }
@@ -80,27 +82,32 @@
 
 /* ── The board: a raised plateau of the region's stone, with a goal gate at each end ── */
 .duel-ui .board-wrap { position: relative; display: flex; justify-content: center; }
-.duel-ui .plateau { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px;
+.duel-ui .plateau { position: relative; display: flex; flex-direction: row; gap: 8px; padding: 14px;
   background: var(--tile-plaza) 0 0 / 64px 64px; image-rendering: pixelated;
   box-shadow: 0 0 0 4px var(--ink), inset 0 0 0 4px rgba(255, 255, 255, 0.08), inset 0 -10px 0 rgba(0, 0, 0, 0.3), 0 18px 0 -4px rgba(0, 0, 0, 0.35), 0 24px 40px rgba(0, 0, 0, 0.6);
   transition: box-shadow 0.25s; }
 .duel-ui .plateau::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.35)); }
 .duel-ui .plateau.in-battle { box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px #ffbe70, 0 0 0 12px var(--ink), 0 24px 40px rgba(0, 0, 0, 0.6), 0 0 60px rgba(255, 150, 80, 0.35); }
-.duel-ui .board { display: flex; flex-direction: column; gap: 6px; }
-.duel-ui .board-row { display: flex; gap: 6px; }
+/* Sideways board: each .board-row is a rank (a vertical stack of the three lanes); your back rank is on the left. */
+.duel-ui .board { display: flex; flex-direction: row; gap: 6px; }
+.duel-ui .board-row { display: flex; flex-direction: column; gap: 6px; }
 .duel-ui .cell { width: var(--cell); height: var(--cell); background-size: var(--cell) var(--cell); box-shadow: 0 0 0 3px var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.1), inset 0 -4px 0 rgba(0, 0, 0, 0.25); }
-.duel-ui .cell.my-back::before, .duel-ui .cell.their-back::before { height: 6px; opacity: 0.85; }
-/* Goal gates: glowing thresholds instead of text. */
-.duel-ui .gate { display: flex; gap: 6px; height: calc(var(--cell) * 0.3); }
-.duel-ui .gate-cell { position: relative; flex: 1; display: grid; place-items: center; overflow: hidden;
-  background: var(--tile-steps) 0 0 / 32px 24px; box-shadow: 0 0 0 3px var(--ink); }
+/* Back-rank stripes run down the outer edge of each back rank. */
+.duel-ui .cell.my-back::before, .duel-ui .cell.their-back::before { top: 8px; bottom: 8px; left: auto; right: auto; width: 6px; height: auto; opacity: 0.85; }
+.duel-ui .cell.my-back::before { left: 6px; background: repeating-linear-gradient(0deg, var(--me) 0 8px, #3b7fb6 8px 16px); }
+.duel-ui .cell.their-back::before { right: 6px; background: repeating-linear-gradient(0deg, var(--them) 0 8px, #b2483b 8px 16px); }
+/* Kill Zones: a full rank of squares at each end, the size of the board's own, so they read as the objective. */
+.duel-ui .gate { display: flex; flex-direction: column; gap: 6px; width: var(--cell); }
+.duel-ui .gate-cell { position: relative; height: var(--cell); display: grid; place-items: center; overflow: hidden;
+  background: var(--tile-steps) 0 0 / 32px 24px; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px rgba(255, 255, 255, 0.08); }
 .duel-ui .gate-cell::before { content: ''; position: absolute; inset: 0; pointer-events: none; }
-.duel-ui .gate-mine .gate-cell::before { background: linear-gradient(0deg, rgba(91, 168, 232, 0.15), rgba(91, 168, 232, 0.55)); }
-.duel-ui .gate-theirs .gate-cell::before { background: linear-gradient(180deg, rgba(232, 96, 80, 0.15), rgba(232, 96, 80, 0.55)); }
-.duel-ui .gate-chevrons { position: relative; font-size: 14px; letter-spacing: 6px; opacity: 0.7; text-shadow: 2px 2px 0 var(--ink); animation: gate-drift 1.6s ease-in-out infinite; }
+.duel-ui .gate-mine .gate-cell::before { background: linear-gradient(90deg, rgba(91, 168, 232, 0.2), rgba(91, 168, 232, 0.6)); }
+.duel-ui .gate-theirs .gate-cell::before { background: linear-gradient(270deg, rgba(232, 96, 80, 0.2), rgba(232, 96, 80, 0.6)); }
+.duel-ui .gate-chevrons { position: relative; font-size: calc(var(--cell) * 0.3); opacity: 0.7; text-shadow: 3px 3px 0 var(--ink); animation: gate-drift 1.6s ease-in-out infinite; }
 .duel-ui .gate-mine .gate-chevrons { color: #cfe8ff; }
-.duel-ui .gate-theirs .gate-chevrons { color: #ffd2c8; animation-direction: reverse; }
-@keyframes gate-drift { 50% { transform: translateY(-3px); opacity: 1; } }
+.duel-ui .gate-theirs .gate-chevrons { color: #ffd2c8; animation-name: gate-drift-back; }
+@keyframes gate-drift { 50% { transform: translateX(5px); opacity: 1; } }
+@keyframes gate-drift-back { 50% { transform: translateX(-5px); opacity: 1; } }
 .duel-ui .gate-cell.target { cursor: pointer; }
 .duel-ui .gate-cell.target::before { background: rgba(242, 201, 76, 0.6); box-shadow: inset 0 0 0 3px var(--gold); animation: blink 0.8s steps(2) infinite; }
 .duel-ui .gate-burst { position: absolute; inset: -40%; pointer-events: none; background: radial-gradient(circle, #fff 0%, rgba(242, 201, 76, 0.9) 25%, transparent 65%);
@@ -209,3 +216,24 @@
 
 /* Home ground: where this battle is fought, and whose husks stand taller for it */
 .arena-note { font-size: 12px; color: #d9bcff; text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
+
+/* Spell cast animations (SpellFx): a frame strip stepped through once, then faded. One effect pixel is --fx-px:
+   about an 80th of a board cell, so effects scale with the board; the battle card and the board-wide spot set
+   their own. The anchor (--ax, --ay, in effect pixels) is pinned to left: 50% / top. */
+.duel-ui .cell { --fx-px: calc(var(--cell) / 80); }
+.duel-ui .bs-card { --fx-px: 2.6px; }
+.duel-ui .spell-fx-field { --fx-px: calc(var(--cell) / 42); position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 13; pointer-events: none; }
+.duel-ui .spell-fx {
+  position: absolute; left: 50%; z-index: 6; pointer-events: none;
+  width: calc(var(--fx-px) * var(--w)); height: calc(var(--fx-px) * var(--h));
+  margin-left: calc(var(--fx-px) * var(--ax) * -1); margin-top: calc(var(--fx-px) * var(--ay) * -1);
+  transform-origin: calc(var(--fx-px) * var(--ax)) calc(var(--fx-px) * var(--ay));
+  background-repeat: no-repeat; background-size: calc(var(--fx-px) * var(--w) * var(--n)) 100%;
+  image-rendering: pixelated;
+  /* jump-none: frame 1 at the start, the last frame at the end (held while it fades). */
+  animation: spell-fx-frames var(--frames-ms) steps(var(--n), jump-none) forwards, spell-fx-fade 2.3s linear forwards;
+}
+.duel-ui .spell-fx.loop { animation: spell-fx-loop var(--frames-ms) steps(var(--n)) infinite, spell-fx-fade 2.3s linear forwards; }
+@keyframes spell-fx-frames { from { background-position-x: 0; } to { background-position-x: calc(var(--fx-px) * var(--w) * (var(--n) - 1) * -1); } }
+@keyframes spell-fx-loop { from { background-position-x: 0; } to { background-position-x: calc(var(--fx-px) * var(--w) * var(--n) * -1); } }
+@keyframes spell-fx-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }

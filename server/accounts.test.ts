@@ -111,7 +111,7 @@ describe('dev tools', () => {
     const view = acc.meView(t);
     expect(view.devTest).toBe(true);
     expect(Object.keys(view.collection).length).toBe(CARDS.filter((c) => c.type !== 'starter').length);
-    expect(Object.values(view.collection).every((n) => n === 3)).toBe(true);
+    expect(Object.entries(view.collection).every(([id, n]) => n === (CARDS.find((c) => c.id === id)!.legendary ? 1 : 3))).toBe(true); // Legendaries: 1
     expect(t.collection).toEqual({}); // the real collection is untouched
     expect(acc.meView(boss.account).admin).toBe(true);
 

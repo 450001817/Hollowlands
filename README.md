@@ -64,7 +64,7 @@ Sign-in works like Everglades. The browser gets an ID token from Google, and the
 **Dev tools (admins):** set `ADMIN_EMAILS` on Render to the Google emails of the admins, comma-separated.
 - The list is checked at each Google sign-in and never stored, so after changing it, an admin signs out and back in.
 - Admins get **Dev tools** on the main menu. There they find a player by their Soul Mage's name and turn **dev test mode** on or off.
-- Dev test mode unlocks the entire card pool for that account: 3 copies of every constructed card, for deck building and online duels. Testers can then play constructed matches against each other to test the metagame without collecting through packs.
+- Dev test mode unlocks the entire card pool for that account: 3 copies of every constructed card (1 of each Legendary), for deck building and online duels. Testers can then play constructed matches against each other to test the metagame without collecting through packs.
 - Their real collection is kept underneath (prize packs still add to it) and comes back when the mode is turned off.
 - The change reaches players who are online at once.
 

@@ -13,7 +13,7 @@ const upLinks = JSON.parse(UP);
 const ups = new Set(upLinks.map(([lo]) => lo)), downs = new Set(upLinks.map(([, hi]) => hi));
 // Path buttons, in % of the scene (src/ui/campaign.css: .path-left/right/up/down).
 const ZONES = { left: [0, 58, 8, 98], right: [92, 58, 100, 98], up: [43, 42, 57, 60], down: [43, 62, 57, 76] };
-// Worst-case bodies: a large hollow on a creature spot (huge ones are rarer and get shrunk by spreadOut), an
+// Worst-case bodies: a large husk on a creature spot (huge ones are rarer and get shrunk by spreadOut), an
 // interactable at its full 68px.
 const BODY = { creatures: 92, scenarios: 68 };
 const ASPECT = 0.9; // a typical sprite's width / height

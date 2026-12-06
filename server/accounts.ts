@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import { type Store, pickStore } from './store';
 import { CARDS, isConstructedLegal } from '../src/game/cards';
-import { MAX_COPIES, PRESET_DECKS, countCards } from '../src/game/decks';
+import { PRESET_DECKS, copyLimit, countCards } from '../src/game/decks';
 import { log } from './common';
 
 export interface Account {
@@ -152,7 +152,7 @@ export const meView = (a: Account) => ({
 const adminEmails = () => String(process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 /** Every constructed card, a full playset of each: the collection of an account in dev test mode. */
-const FULL_POOL: Record<string, number> = Object.fromEntries(CARDS.filter(isConstructedLegal).map((c) => [c.id, MAX_COPIES]));
+const FULL_POOL: Record<string, number> = Object.fromEntries(CARDS.filter(isConstructedLegal).map((c) => [c.id, copyLimit(c)]));
 /** The cards an account can build and play with: its own, or the whole pool in dev test mode. */
 export const playableCollection = (a: Account) => (a.devTest ? { ...a.collection, ...FULL_POOL } : a.collection);
 

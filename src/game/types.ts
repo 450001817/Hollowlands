@@ -26,6 +26,8 @@ export interface Unit {
   summonedFaceDown: boolean;
   attachments: Attachment[];
   noMoveTurn?: number;
+  /** Power that lasts until the end of the current turn (The Hag of the Murk). */
+  turnBuff?: number;
 }
 
 export interface PlayerState {
@@ -170,7 +172,23 @@ export interface CardDef {
   onAmbush?: (g: Game, u: Unit) => Promise<void>;
   onBloodlust?: (g: Game, u: Unit) => Promise<void>;
   purgatoryBloodlust?: boolean; // Vampire Deathlord
-  handOnAnyDeath?: boolean; // Vampire Spawn
+  /** Bloodlust from hand: when an enemy husk dies, it may be summoned from its owner's hand (Vampire Spawn). */
+  handOnBloodlust?: boolean;
+  /** Condemned (sent to Purgatory) the moment it is drawn (Azhog). */
+  condemnOnDraw?: boolean;
+  /** While in play, every husk that dies goes to this card's controller's Lingering Souls (Oubolith). */
+  reapsSouls?: boolean;
+  /** An extra price to summon it at all: `can` gates every summon, `pay` is carried out first (Krusc, Levianeoth). */
+  summonReq?: {
+    can: (g: Game, p: PlayerId, self: Inst) => boolean;
+    pay: (g: Game, p: PlayerId, self: Inst) => Promise<void>;
+    /** Where it may be summoned, if not the usual empty back-row spaces (Krusc: onto the husks it will kill). */
+    spaces?: (g: Game, p: PlayerId) => Pos[];
+  };
+  /** Legendary: one of a kind. Found only on a region's summit (tier 3), never in packs or drafts. */
+  legendary?: boolean;
+  /** Most copies allowed in a constructed deck (default MAX_COPIES). */
+  maxCopies?: number;
   onFriendlyDeath?: (g: Game, u: Unit) => Promise<void>;
   onAnyDrown?: (g: Game, u: Unit) => Promise<void>;
   onTurnStart?: (g: Game, u: Unit) => Promise<void>;

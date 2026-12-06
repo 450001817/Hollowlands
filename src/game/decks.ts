@@ -3,6 +3,8 @@ import { readItem, writeItem } from '../storage';
 
 export const DECK_SIZE = 20;
 export const MAX_COPIES = 3;
+/** Most copies of a card a deck may hold (Legendaries: 1). */
+export const copyLimit = (d: { maxCopies?: number }) => d.maxCopies ?? MAX_COPIES;
 
 export interface DeckList {
   id: string; name: string; cards: string[]; preset?: boolean;
@@ -18,7 +20,8 @@ export function validateDeck(cards: string[]): string[] {
     const d = CARDS.find((c) => c.id === id);
     if (!d) { errors.push(`Unknown card: ${id}`); continue; }
     if (!isConstructedLegal(d)) errors.push(`${d.name} is not legal in constructed.`);
-    if (n > MAX_COPIES) errors.push(`At most ${MAX_COPIES} copies of ${d.name} (has ${n}).`);
+    const max = copyLimit(d);
+    if (n > max) errors.push(max === 1 ? `${d.name} is Legendary: only 1 copy allowed (has ${n}).` : `At most ${max} copies of ${d.name} (has ${n}).`);
   }
   return errors;
 }
