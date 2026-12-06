@@ -32,7 +32,9 @@ function cardInfo(id) {
 }
 
 // Keywords are bold when they lead the text ("Allure. Nimble. …"); trigger words ("Death:") are bold anywhere.
-const KEYWORD = /^(Horde|Allure|Nimble|Rush|Stealth|Nullify|Cannibalize)\.$/;
+// On husks every keyword is bold wherever it appears ("gain Rush", "Drown them"), with its endings (Drowned, Condemns).
+const KEYWORD = /^(Horde|Allure|Nimble|Rush|Stealth|Nullify|Cannibalize|Canabalize|Canibalize)\.$/;
+const HUSK_KEYWORD = /^(Horde|Allure|Nimble|Rush|Stealth|Nullify|Cannibalize|Canabalize|Canibalize|Drown|Condemn|Banish)(s|ed|ing)?[.,;:!?)]*$/;
 const TRIGGER = /^(Summon|Death|Ambush|Bloodlust|Battle|Command):$/;
 // Text box interiors on the 750×1050 renders (spells have a taller box; the cost badge notches into its bottom).
 const BOXES = { creature: { x0: 92, y0: 668, x1: 658, y1: 904 }, spell: { x0: 92, y0: 612, x1: 658, y1: 886 } };
@@ -65,10 +67,10 @@ function pixelScale(img) {
   return [...runs].sort((a, b) => b[1] - a[1])[0][0];
 }
 
-function layout(text, maxW) {
+function layout(text, maxW, husk) {
   let leading = true;
   const words = text.split(/\s+/).map((w) => {
-    const bold = (leading && KEYWORD.test(w)) || TRIGGER.test(w);
+    const bold = (leading && KEYWORD.test(w)) || TRIGGER.test(w) || (husk && HUSK_KEYWORD.test(w));
     if (!KEYWORD.test(w)) leading = false;
     return { w, bold };
   });
@@ -165,7 +167,7 @@ async function retext(id) {
   let k = s, lines = [], LINE = 12, padY = PAD, fitted = false;
   for (const [mult, line, py] of [[2, 12, PAD], [1.75, 12, PAD], [1.5, 12, PAD], [1.25, 12, PAD], [1, 12, PAD], [1, 11, 8], [1, 10, 6], [0.875, 10, 6], [0.75, 10, 6]]) { // last two: a smaller type for the longest texts
     const kk = s * mult, bh = BOX.y1 - BOX.y0 - py * 2;
-    const ls = layout(info.text, Math.floor(boxW / kk));
+    const ls = layout(info.text, Math.floor(boxW / kk), info.kind !== 'spell');
     if ((ls.length * line - (line - 8)) * kk <= bh && ls.every((l) => l.w * kk <= boxW)) { k = kk; lines = ls; LINE = line; padY = py; fitted = true; break; }
   }
   if (!fitted) throw new Error(`${id}: text doesn't fit the box; shorten it`);
