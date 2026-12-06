@@ -13,13 +13,19 @@ export const REGION_NAMES: Record<Region, string> = {
 };
 
 
+// Card renders are cached by browsers for a week, so each image's URL carries a hash of its file (filled in by
+// vite.config.ts at build time): a reprinted card gets a new URL and is fetched fresh. The server bundle has no hashes.
+declare const __CARD_VERSIONS__: Record<string, string> | undefined;
+const VERSIONS: Record<string, string> = typeof __CARD_VERSIONS__ === 'undefined' ? {} : __CARD_VERSIONS__;
+const cardImg = (region: Region, id: string) => { const v = VERSIONS[`${region}/${id}`]; return `cards/${region}/${id}.png${v ? `?v=${v}` : ''}`; };
+
 type Extra = Partial<CardDef>;
 const cr = (region: Region, id: string, name: string, power: number, souls: number, text: string, x: Extra = {}): CardDef =>
-  ({ id, name, region, type: 'creature', img: `cards/${region}/${id}.png`, power, souls, text, ...x });
+  ({ id, name, region, type: 'creature', img: cardImg(region, id), power, souls, text, ...x });
 const sp = (region: Region, id: string, name: string, cost: number, text: string, x: Extra = {}): CardDef =>
-  ({ id, name, region, type: 'spell', img: `cards/${region}/${id}.png`, cost, text, ...x });
+  ({ id, name, region, type: 'spell', img: cardImg(region, id), cost, text, ...x });
 const starter = (id: string, name: string, souls: number, text: string): CardDef =>
-  ({ id, name, region: 'Basics', type: 'starter', img: `cards/Basics/${id}.png`, souls, text, note: 'Deckbuilding starter card — not legal in constructed decks.' });
+  ({ id, name, region: 'Basics', type: 'starter', img: cardImg('Basics', id), souls, text, note: 'Deckbuilding starter card — not legal in constructed decks.' });
 
 const own = (_g: unknown, p: PlayerId, u: Unit) => u.owner === p;
 /**
