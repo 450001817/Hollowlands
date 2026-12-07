@@ -413,7 +413,7 @@
 .player-shade .shade-sprite { opacity: 0.86; filter: drop-shadow(0 0 4px rgba(167, 125, 224, 0.55)) drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.35)); transition: filter 0.15s; }
 .player-shade:hover .shade-sprite, .player-shade:focus-visible .shade-sprite { opacity: 1; filter: drop-shadow(0 0 7px rgba(190, 140, 255, 0.95)); }
 .player-shade:hover { z-index: 800 !important; }
-.shade-sprite.blank { display: block; width: 100%; aspect-ratio: 78 / 124; }
+.shade-sprite.blank { display: block; width: 100%; aspect-ratio: 78 / 128; }
 /* The name floats above the head, in soul purple, only while pointed at. */
 .shade-name {
   position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -4px); white-space: nowrap; pointer-events: none;

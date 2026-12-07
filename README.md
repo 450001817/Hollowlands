@@ -132,7 +132,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
   - The pack charges up in its set's particles, tears open in a burst of light, and the cards rise and flip.
   - Rares pulse gold, then flip in spinning rays.
   - Slot spell chances are 0%, 50% and 25% (`PRIZE_SPELL_CHANCE`).
-- **Soul fire** (`src/ui/SoulFire.tsx`): pointing at Continue or New game on the main menu (and clicking it, which keeps it lit) sets the mage's hands and eyes alight with ghostly purple fire, drawn on the sprite's own pixel grid. Hand and eye regions are in `public/rig/kit.json`.
+- **Soul fire** (`src/ui/SoulFire.tsx`): pointing at Continue or New game on the main menu (and clicking it, which keeps it lit) sets the mage's hands and eyes alight with ghostly purple fire, drawn on the sprite's own pixel grid. Hand and eye regions are in `public/chars/kit.json`.
 - **Running out of soul energy** ends the run, but any result or choice finishes first. Then a notice recalls the soul to the Acropolis, and `Campaign.recall` starts the duels. Returning early by choice goes straight back.
 - **Battle-spell watermark:** reprinted battle spells keep it. `retext-cards.mjs` rebuilds the blank text box from all battle spells' originals.
 
@@ -157,7 +157,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 - **Character creator**: male or female, 8 skin tones, 6 faces, 7 hair styles, 9 hair colours and 7 robes, all withered folk, drawn with a bold outline and shown at about a third of the screen. The profile is saved in the browser (`hollowlands.profile.v2`). Click your mage on the main menu to change it.
 - **Collection**: only cards opened from prize packs (`hollowlands.collection.v2`; the old v1 collection and v1 custom decks were wiped). Custom decks can only use owned cards, up to the copies owned. Starter decks stay read-only for bot duels.
 - **Main menu** (`public/front/overlook.png`): your mage at the plateau edge over the island, casting. Continue or New game, Decks & collection, Duel matchmaking (bots for now).
-- **Character kit and rig**: `public/rig`, built by `npm run build-rig` from front-facing PixelLab bodies (one per body type) and edits of them in `scripts/out/rig`; each edit is split into robe, hair and face layers by comparing it with its body. Skin and hair are stored as shade maps and coloured at runtime (`src/ui/character.ts`), which also makes the purple soul version. The joint rig (`src/rig/rig.ts`) cuts every layer into torso, head, upper arms and forearms and poses them by joint angles (idle, cast, point, hit, victory, defeat); the character creator animates it (`src/ui/RigFigure.tsx`) and every other sprite is the idle pose. `/rig-preview.html` (dev only) shows every option and pose. Bots get a random look from the game seed.
+- **Character kit**: `public/chars`, built by `npm run build-chars` from PixelLab bases and inpainted hair, face and robe layers in `scripts/out/chars`. Skin and hair are stored as shade maps and coloured at runtime (`src/ui/character.ts`), which also makes the purple soul version. Bots get a random look from the game seed.
 
 ## Run it
 

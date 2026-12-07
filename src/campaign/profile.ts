@@ -33,10 +33,10 @@ export const HAIRS: Record<Sex, string[]> = {
   m: ['Bald', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids'],
   f: ['Shorn', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids'],
 };
-/** The hairstyles offered (indices into HAIRS and the art kit). */
-export const HAIR_CHOICES = [0, 1, 2, 3, 4, 5, 6];
-/** What a withdrawn hairstyle shows as (none are withdrawn now). */
-const HAIR_STANDIN: Record<number, number> = {};
+/** The hairstyles offered (indices into HAIRS and the art kit). Topknot (4) and Twin braids (6) are withdrawn for now. */
+export const HAIR_CHOICES = [0, 1, 2, 3, 5];
+/** What a withdrawn hairstyle shows as, for characters made before it was withdrawn. */
+const HAIR_STANDIN: Record<number, number> = { 4: 2, 6: 3 };
 export const hairShown = (hair: number) => HAIR_STANDIN[hair] ?? hair;
 export const FACES: Record<Sex, string[]> = {
   m: ['Hollow-eyed', 'Scarred', 'Sewn eye', 'Rune-branded', 'Ash-painted', 'Blood tears'],
