@@ -67,11 +67,15 @@
    {
     "hair": "m-hair-3.png"
    },
-   null,
+   {
+    "hair": "m-hair-4.png"
+   },
    {
     "hair": "m-hair-5.png"
    },
-   null
+   {
+    "hair": "m-hair-6.png"
+   }
   ],
   "face": [
    null,
@@ -84,18 +88,30 @@
     "rest": "m-face-2-rest.png"
    },
    {
-    "skin": "m-face-3-skin.png",
     "rest": "m-face-3-rest.png"
    },
    {
-    "skin": "m-face-4-skin.png",
     "rest": "m-face-4-rest.png"
    },
    {
     "skin": "m-face-5-skin.png",
     "rest": "m-face-5-rest.png"
    }
-  ]
+  ],
+  "hands": {
+   "open": {
+    "skin": "m-hand-open-skin.png",
+    "rest": "m-hand-open-rest.png"
+   },
+   "fist": {
+    "skin": "m-hand-fist-skin.png",
+    "rest": "m-hand-fist-rest.png"
+   },
+   "point": {
+    "skin": "m-hand-point-skin.png",
+    "rest": "m-hand-point-rest.png"
+   }
+  }
  },
  "f": {
   "base": {
@@ -136,11 +152,15 @@
    {
     "hair": "f-hair-3.png"
    },
-   null,
+   {
+    "hair": "f-hair-4.png"
+   },
    {
     "hair": "f-hair-5.png"
    },
-   null
+   {
+    "hair": "f-hair-6.png"
+   }
   ],
   "face": [
    null,
@@ -153,17 +173,29 @@
     "rest": "f-face-2-rest.png"
    },
    {
-    "skin": "f-face-3-skin.png",
     "rest": "f-face-3-rest.png"
    },
    {
-    "skin": "f-face-4-skin.png",
     "rest": "f-face-4-rest.png"
    },
    {
     "skin": "f-face-5-skin.png",
     "rest": "f-face-5-rest.png"
    }
-  ]
+  ],
+  "hands": {
+   "open": {
+    "skin": "f-hand-open-skin.png",
+    "rest": "f-hand-open-rest.png"
+   },
+   "fist": {
+    "skin": "f-hand-fist-skin.png",
+    "rest": "f-hand-fist-rest.png"
+   },
+   "point": {
+    "skin": "f-hand-point-skin.png",
+    "rest": "f-hand-point-rest.png"
+   }
+  }
  }
 }

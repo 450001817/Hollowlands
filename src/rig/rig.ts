@@ -18,57 +18,75 @@ export interface Skeleton { neck: P; L: ArmJoints; R: ArmJoints }
 export const SKELETONS: Record<'m' | 'f', Skeleton> = {
   m: {
     neck: [64, 33],
-    L: { shoulder: [47, 40], elbow: [42, 57], wrist: [39, 74], tip: [41, 85] },
-    R: { shoulder: [82, 40], elbow: [85, 57], wrist: [88, 74], tip: [88, 85] },
+    L: { shoulder: [49, 40], elbow: [42, 57], wrist: [39, 72], tip: [41, 85] },
+    R: { shoulder: [78, 40], elbow: [85, 57], wrist: [88, 72], tip: [88, 85] },
   },
   f: {
     neck: [64, 33],
-    L: { shoulder: [47, 40], elbow: [42, 57], wrist: [39, 74], tip: [41, 85] },
-    R: { shoulder: [82, 40], elbow: [85, 57], wrist: [88, 74], tip: [88, 85] },
+    L: { shoulder: [49, 40], elbow: [42, 57], wrist: [39, 72], tip: [41, 85] },
+    R: { shoulder: [78, 40], elbow: [85, 57], wrist: [88, 72], tip: [88, 85] },
   },
 };
 /** Arms run between these rows; below, the figure is all robe and feet. Rows above the neck joint are the head. */
 const ARM_TOP = 34, ARM_BOTTOM = 90;
-/** The torso keeps a rounded shoulder this big around each shoulder joint; the upper arm turns beneath it. */
-const SHOULDER_CAP = 5;
-/** Pixels this close to an elbow are in both arm parts, so a bent elbow shows no gap. */
-const ELBOW_OVERLAP = 3;
+/**
+ * Ball joints. Every pixel this close to a hinge is in both parts that meet there, and each part turns about the
+ * ball's centre, so between them the ball is always covered: no gap opens at any angle. The radius is the limb's
+ * half-width plus its outline. At the shoulder the torso draws over the arm's ball (the arm turns under the shoulder).
+ */
+const SHOULDER_BALL = 6, ELBOW_BALL = 5, WRIST_BALL = 4;
 /** How far (px) an arm's pixels may lie from its bones: sleeve and arm, then hand. Keeps thighs and hems off the arm. */
 const ARM_REACH = 7, HAND_REACH = 7.5;
+/** On the outer side (away from the body, where no thigh is) a hand may spread further: open fingers. */
+const HAND_REACH_OUT = 13;
 
 export type Side = 'L' | 'R';
-export type PartId = 'torso' | 'head' | 'Lupper' | 'Lfore' | 'Rupper' | 'Rfore';
-/** Draw order: upper arms tuck under the torso's shoulders, forearms (and hands) come in front of everything. */
-const ORDER: PartId[] = ['Lupper', 'Rupper', 'torso', 'head', 'Lfore', 'Rfore'];
+export type PartId = 'torso' | 'head' | 'Lupper' | 'Lfore' | 'Lhand' | 'Rupper' | 'Rfore' | 'Rhand';
+/** Draw order: upper arms tuck under the torso's shoulders, forearms and hands come in front of everything. */
+const ORDER: PartId[] = ['Lupper', 'Rupper', 'torso', 'head', 'Lfore', 'Rfore', 'Lhand', 'Rhand'];
+/** Hand shapes a pose can use: the hand as drawn, or one of the alternative hands in the kit. */
+export type HandFrame = 'rest' | 'open' | 'fist' | 'point';
+export const HAND_FRAMES: HandFrame[] = ['rest', 'open', 'fist', 'point'];
 
 /**
- * A pose. Angles in degrees. Shoulders and elbows: positive swings the arm outward, away from the body, on both sides
- * (the right side is mirrored). Head: positive tilts it toward the viewer's right.
+ * A pose. Angles in degrees. Shoulders, elbows and wrists: positive swings outward, away from the body, on both sides
+ * (the right side is mirrored). Head: positive tilts it toward the viewer's right. h: which hand frame is shown.
  */
+export interface Arm { s: number; e: number; w: number; h: HandFrame }
 export interface Pose {
   dx: number; dy: number; // whole body
   head: number; headDy: number;
-  L: { s: number; e: number }; R: { s: number; e: number };
+  L: Arm; R: Arm;
 }
+const arm = (s: number, e: number, w = 0, h: HandFrame = 'rest'): Arm => ({ s, e, w, h });
 export const POSES = {
-  idle: { dx: 0, dy: 0, head: 0, headDy: 0, L: { s: 4, e: -4 }, R: { s: 4, e: -4 } },
-  cast: { dx: 0, dy: -1, head: 0, headDy: 0, L: { s: 118, e: 22 }, R: { s: 118, e: 22 } },
-  point: { dx: 0, dy: 0, head: 4, headDy: 0, L: { s: 6, e: -10 }, R: { s: 84, e: 6 } },
-  hit: { dx: -2, dy: 1, head: -12, headDy: 1, L: { s: 38, e: 30 }, R: { s: 26, e: 40 } },
-  victory: { dx: 0, dy: -2, head: 6, headDy: -1, L: { s: 10, e: -50 }, R: { s: 165, e: -18 } },
-  defeat: { dx: 0, dy: 3, head: -6, headDy: 3, L: { s: -4, e: 2 }, R: { s: -4, e: 2 } },
+  idle: { dx: 0, dy: 0, head: 0, headDy: 0, L: arm(4, -4), R: arm(4, -4) },
+  // Both arms up, elbows soft, palms open to the sky.
+  cast: { dx: 0, dy: -1, head: 0, headDy: -1, L: arm(128, 14, -12, 'open'), R: arm(128, 14, -12, 'open') },
+  // The right arm straight out, finger along it; the left hangs loose.
+  point: { dx: 1, dy: 0, head: 5, headDy: 0, L: arm(2, -6, 4), R: arm(86, 4, 0, 'point') },
+  // Recoil: arms thrown up and out, hands open, head knocked back.
+  hit: { dx: -2, dy: 1, head: -12, headDy: 1, L: arm(42, 34, 18, 'open'), R: arm(30, 44, 22, 'open') },
+  // A fist raised high; the other hand on the hip.
+  victory: { dx: 0, dy: -2, head: 6, headDy: -1, L: arm(12, -58, -20, 'fist'), R: arm(160, -12, -8, 'fist') },
+  // Slumped: shoulders in, hands limp.
+  defeat: { dx: 0, dy: 3, head: -8, headDy: 3, L: arm(-3, 4, 10), R: arm(-3, 4, 10) },
 } satisfies Record<string, Pose>;
 export type PoseName = keyof typeof POSES;
 
-/** Each part twice: at 1× and enlarged 4× with Scale2x for rotation. */
-export type Parts = Record<PartId, { small: HTMLCanvasElement; big: HTMLCanvasElement }>;
+/** Each part twice: at 1× and enlarged 4× with Scale2x for rotation. Hands once per frame. */
+export interface PartImg { small: HTMLCanvasElement; big: HTMLCanvasElement }
+export type Parts = Record<PartId, PartImg> & { hands: Record<Side, Partial<Record<HandFrame, PartImg>>> };
 
-/** Cut layers (already painted, on the 128 grid) into parts. The arm/torso split follows the gap between them. */
-export function cutParts(datas: ImageData[], sk: Skeleton): Parts {
+/**
+ * Cut layers (already painted, on the 128 grid) into parts. The arm/torso split follows the gap between them.
+ * `frames`: per hand frame, the same layers with that frame's hands in place of the body's own (only the hands are cut).
+ */
+export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Record<HandFrame, ImageData[]>> = {}): Parts {
   // Union silhouette, to find for every row where each arm ends and the torso begins.
   const solid = (x: number, y: number) => datas.some((d) => d.data[(y * N + x) * 4 + 3] > 40);
   const split: Record<Side, number[]> = { L: [], R: [] };
-  let lastL = sk.L.shoulder[0] + 3, lastR = sk.R.shoulder[0] - 3;
+  let lastL = sk.L.shoulder[0] + 1, lastR = sk.R.shoulder[0] - 1;
   const mid = sk.neck[0];
   for (let y = 0; y < N; y++) {
     // From the body's middle outward, the torso's edge; everything past it is arm (a curled finger, split from the
@@ -89,15 +107,19 @@ export function cutParts(datas: ImageData[], sk: Skeleton): Parts {
     const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy)));
     return Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy);
   };
-  const reach = (j: ArmJoints, x: number, y: number) =>
-    toBone(x, y, j.shoulder, j.elbow) <= ARM_REACH || toBone(x, y, j.elbow, j.wrist) <= ARM_REACH || toBone(x, y, j.wrist, j.tip) <= HAND_REACH;
+  const reach = (side: Side, x: number, y: number) => {
+    const j = sk[side], h = toBone(x, y, j.wrist, j.tip), outer = side === 'L' ? x < j.wrist[0] : x > j.wrist[0];
+    return toBone(x, y, j.shoulder, j.elbow) <= ARM_REACH || toBone(x, y, j.elbow, j.wrist) <= ARM_REACH || h <= HAND_REACH || (outer && y > j.wrist[1] && h <= HAND_REACH_OUT);
+  };
   // Past the torso's edge and near the arm's bones (a notch in a hem can move the edge in; the bones keep the leg out).
   const arm = (side: Side, x: number, y: number) =>
-    y >= ARM_TOP && y <= ARM_BOTTOM && (side === 'L' ? x < split.L[y] : x > split.R[y]) && reach(sk[side], x, y);
+    y >= ARM_TOP && y <= ARM_BOTTOM && (side === 'L' ? x < split.L[y] : x > split.R[y]) && reach(side, x, y);
   const fore = (j: ArmJoints, x: number, y: number) => {
     const ax = j.wrist[0] - j.shoulder[0], ay = j.wrist[1] - j.shoulder[1];
     return (x - j.elbow[0]) * ax + (y - j.elbow[1]) * ay > 0;
   };
+  /** Past the wrist, along the forearm. */
+  const hand = (j: ArmJoints, x: number, y: number) => (x - j.wrist[0]) * (j.wrist[0] - j.elbow[0]) + (y - j.wrist[1]) * (j.wrist[1] - j.elbow[1]) > 0;
   const near = (p: P, x: number, y: number, r: number) => Math.hypot(x - p[0], y - p[1]) <= r;
   /** Which parts a pixel is drawn in (more than one near a joint). */
   const partsOf = (x: number, y: number): PartId[] => {
@@ -105,27 +127,50 @@ export function cutParts(datas: ImageData[], sk: Skeleton): Parts {
     for (const side of ['L', 'R'] as Side[]) {
       if (!arm(side, x, y)) continue;
       const j = sk[side];
-      if (fore(j, x, y)) return [`${side}fore`];
+      if (hand(j, x, y)) return near(j.wrist, x, y, WRIST_BALL) ? [`${side}hand`, `${side}fore`] : [`${side}hand`];
+      if (fore(j, x, y)) {
+        const out: PartId[] = [`${side}fore`];
+        if (near(j.elbow, x, y, ELBOW_BALL)) out.push(`${side}upper`);
+        if (near(j.wrist, x, y, WRIST_BALL)) out.push(`${side}hand`);
+        return out;
+      }
       const out: PartId[] = [`${side}upper`];
-      if (near(j.elbow, x, y, ELBOW_OVERLAP)) out.push(`${side}fore`);
-      if (near(j.shoulder, x, y, SHOULDER_CAP)) out.push('torso');
+      if (near(j.elbow, x, y, ELBOW_BALL)) out.push(`${side}fore`);
+      if (near(j.shoulder, x, y, SHOULDER_BALL)) out.push('torso');
       return out;
     }
+    // The torso's side of the shoulder ball goes with the arm too, so the arm's end is round under the shoulder.
+    for (const side of ['L', 'R'] as Side[]) if (near(sk[side].shoulder, x, y, SHOULDER_BALL)) return ['torso', `${side}upper`];
     return ['torso'];
   };
-  const pdata = {} as Record<PartId, ImageData>;
-  for (const id of ORDER) pdata[id] = new ImageData(N, N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const i = (y * N + x) * 4;
-    let ids: PartId[] | null = null;
-    for (const d of datas) {
-      if (d.data[i + 3] <= 40) continue;
-      ids ??= partsOf(x, y);
-      for (const id of ids) { const t = pdata[id].data; t[i] = d.data[i]; t[i + 1] = d.data[i + 1]; t[i + 2] = d.data[i + 2]; t[i + 3] = 255; }
+  const ids = Array.from({ length: N * N }, (_, q) => partsOf(q % N, Math.floor(q / N)));
+  /**
+   * Pixels of the given parts, from layers drawn bottom to top. With `handOwn`, the hand itself (past the wrist ball)
+   * comes from the first layer alone: robe layers carry the outline of the hand they were drawn over, which would
+   * show through a different hand. Around the wrist every layer counts, so a sleeve cuff stays.
+   */
+  const cut = (layers: ImageData[], want: PartId[], handOwn = false) => {
+    const pdata = {} as Record<PartId, ImageData>;
+    for (const id of want) pdata[id] = new ImageData(N, N);
+    for (let q = 0; q < N * N; q++) {
+      const i = q * 4;
+      const own = handOwn && ids[q].length === 1 && ids[q][0].endsWith('hand');
+      for (const d of own ? layers.slice(0, 1) : layers) {
+        if (d.data[i + 3] <= 40) continue;
+        for (const id of ids[q]) { const t = pdata[id]?.data; if (t) { t[i] = d.data[i]; t[i + 1] = d.data[i + 1]; t[i + 2] = d.data[i + 2]; t[i + 3] = 255; } }
+      }
     }
+    return pdata;
+  };
+  const img = (d: ImageData): PartImg => ({ small: toCanvas(d), big: toCanvas(scale2x(scale2x(d))) });
+  const all = cut(datas, ORDER);
+  const parts = { hands: { L: {}, R: {} } } as Parts;
+  for (const id of ORDER) parts[id] = img(all[id]);
+  parts.hands.L.rest = parts.Lhand; parts.hands.R.rest = parts.Rhand;
+  for (const [frame, layers] of Object.entries(frames) as [HandFrame, ImageData[]][]) {
+    const h = cut(layers, ['Lhand', 'Rhand'], true);
+    parts.hands.L[frame] = img(h.Lhand); parts.hands.R[frame] = img(h.Rhand);
   }
-  const parts = {} as Parts;
-  for (const id of ORDER) parts[id] = { small: toCanvas(pdata[id]), big: toCanvas(scale2x(scale2x(pdata[id]))) };
   return parts;
 }
 
@@ -172,12 +217,15 @@ export function drawPose(ctx: CanvasRenderingContext2D, parts: Parts, sk: Skelet
     const j = sk[side], sign = side === 'L' ? 1 : -1, a = p[side];
     m[`${side}upper`] = about(body, j.shoulder, sign * a.s);
     m[`${side}fore`] = about(m[`${side}upper`], j.elbow, sign * a.e);
+    m[`${side}hand`] = about(m[`${side}fore`], j.wrist, sign * (a.w ?? 0));
   }
   for (const id of ORDER) {
     ctx.setTransform(m[id]);
+    const side = id[0] as Side;
+    const part = id.endsWith('hand') ? parts.hands[side][p[side].h ?? 'rest'] ?? parts[id] : parts[id];
     // Unrotated parts are drawn as they are; rotated ones from the 4× copy, sampled back to one pixel each.
-    if (m[id].b === 0 && m[id].c === 0) ctx.drawImage(parts[id].small, 0, 0);
-    else ctx.drawImage(parts[id].big, 0, 0, N, N);
+    if (m[id].b === 0 && m[id].c === 0) ctx.drawImage(part.small, 0, 0);
+    else ctx.drawImage(part.big, 0, 0, N, N);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const d = ctx.getImageData(0, 0, OUT_W, OUT_H);
@@ -203,22 +251,44 @@ export function outline(d: ImageData, col: number[], alpha: number) {
   }
 }
 
-/** Blend two poses (t 0..1). */
+/** Blend two poses (t 0..1); the hand frame switches halfway. */
 export function mix(a: Pose, b: Pose, t: number): Pose {
   const l = (x: number, y: number) => x + (y - x) * t;
-  return {
-    dx: l(a.dx, b.dx), dy: l(a.dy, b.dy), head: l(a.head, b.head), headDy: l(a.headDy, b.headDy),
-    L: { s: l(a.L.s, b.L.s), e: l(a.L.e, b.L.e) }, R: { s: l(a.R.s, b.R.s), e: l(a.R.e, b.R.e) },
-  };
+  const arm = (p: Arm, q: Arm): Arm => ({ s: l(p.s, q.s), e: l(p.e, q.e), w: l(p.w ?? 0, q.w ?? 0), h: t < 0.5 ? p.h ?? 'rest' : q.h ?? 'rest' });
+  return { dx: l(a.dx, b.dx), dy: l(a.dy, b.dy), head: l(a.head, b.head), headDy: l(a.headDy, b.headDy), L: arm(a.L, b.L), R: arm(a.R, b.R) };
 }
 
+/** Ease out with a little overshoot that settles (k: how much). */
+const easeBack = (t: number, k = 1.5) => 1 + (k + 1) * (t - 1) ** 3 + k * (t - 1) ** 2;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+/** How long a move takes, and when each joint starts (as a share of it): the shoulder leads, the hand trails. */
+const MOVE_MS = 360;
+const DELAY = { body: 0, s: 0, head: 0.12, e: 0.14, w: 0.28 };
+
 /**
- * A pose that moves: blends toward a target, breathes at rest, and drops back to idle after a short reaction.
- * Steps at ~12 updates a second so motion reads as pixel animation rather than smooth tweening.
+ * Blend a move at u (0..1 of MOVE_MS) with overlapping action: each joint starts a little after the one before and
+ * overshoots slightly before settling, so a raised arm leads with the shoulder and the hand follows through.
+ */
+export function blend(a: Pose, b: Pose, u: number): Pose {
+  const at = (d: number, ease: (t: number) => number) => ease(Math.max(0, Math.min(1, (u - d) / (1 - d))));
+  const l = (x: number, y: number, t: number) => x + (y - x) * t;
+  const tb = at(DELAY.body, easeOut), ts = at(DELAY.s, (t) => easeBack(t, 1.2)), th = at(DELAY.head, (t) => easeBack(t, 1.6));
+  const te = at(DELAY.e, (t) => easeBack(t, 1.4)), tw = at(DELAY.w, (t) => easeBack(t, 2));
+  const arm = (p: Arm, q: Arm): Arm => ({ s: l(p.s, q.s, ts), e: l(p.e, q.e, te), w: l(p.w ?? 0, q.w ?? 0, tw), h: tw < 0.35 ? p.h ?? 'rest' : q.h ?? 'rest' });
+  return { dx: l(a.dx, b.dx, tb), dy: l(a.dy, b.dy, tb), head: l(a.head, b.head, th), headDy: l(a.headDy, b.headDy, th), L: arm(a.L, b.L), R: arm(a.R, b.R) };
+}
+
+/** Motion is stepped at this many frames a second, so it reads as pixel animation rather than smooth tweening. */
+const FPS = 12;
+
+/**
+ * A pose that moves: blends toward a target with overlapping action, breathes and sways at rest, shudders when hit,
+ * and drops back to idle after a short reaction.
  */
 export class Animator {
   private from: Pose = POSES.idle;
   private to: Pose = POSES.idle;
+  private toName: PoseName = 'idle';
   private t0 = 0;
   private back = 0;
   /**
@@ -226,17 +296,29 @@ export class Animator {
    * says how long to hold them (0: stay).
    */
   play(name: PoseName, holdMs?: number, now = performance.now()) {
-    this.from = this.at(now, false); this.to = POSES[name]; this.t0 = now;
+    this.from = this.at(now, false); this.to = POSES[name]; this.toName = name; this.t0 = now;
     const hold = holdMs ?? (name === 'idle' || name === 'victory' || name === 'defeat' ? 0 : name === 'hit' ? 650 : 1400);
     this.back = hold ? now + hold : 0;
   }
-  at(now = performance.now(), breathe = true): Pose {
-    if (this.back && now > this.back) { this.back = 0; this.from = this.at(now, false); this.to = POSES.idle; this.t0 = now; }
-    const raw = Math.min(1, (now - this.t0) / 220);
-    const p = mix(this.from, this.to, Math.round((1 - (1 - raw) ** 3) * 6) / 6);
-    if (!breathe) return p;
-    // Breathing: the figure rises a pixel and the arms ease out a little, every 1.6 s.
-    const b = Math.floor(now / 800) % 2;
-    return { ...p, dy: p.dy - b, L: { ...p.L, s: p.L.s + b * 2 }, R: { ...p.R, s: p.R.s + b * 2 } };
+  at(now = performance.now(), live = true): Pose {
+    if (this.back && now > this.back) { this.back = 0; this.from = this.at(now, false); this.to = POSES.idle; this.toName = 'idle'; this.t0 = now; }
+    const step = live ? Math.floor(now / (1000 / FPS)) * (1000 / FPS) : now;
+    const u = Math.min(1, Math.max(0, (step - this.t0) / MOVE_MS));
+    const p = blend(this.from, this.to, u);
+    if (!live) return p;
+    const sec = step / 1000;
+    // A hit shudders the body sideways, dying away.
+    const since = (step - this.t0) / 1000;
+    const shake = this.toName === 'hit' && since < 0.4 ? Math.round(Math.sin(since * 40) * 2 * (1 - since / 0.4)) : 0;
+    // Breathing: the body rises a pixel and the shoulders ease out, every 1.6 s; at rest the arms sway a little,
+    // out of step with each other, and the head drifts.
+    const b = Math.floor(sec / 0.8) % 2;
+    const rest = this.toName === 'idle' && u >= 1 ? 1 : 0;
+    const swayL = rest * Math.round(Math.sin(sec * 1.7) * 2), swayR = rest * Math.round(Math.sin(sec * 1.7 + 2.1) * 2);
+    const drift = rest * Math.round(Math.sin(sec * 0.9) * 2);
+    return {
+      ...p, dx: p.dx + shake, dy: p.dy - b, head: p.head + drift,
+      L: { ...p.L, s: p.L.s + b * 2 + swayL, w: p.L.w + swayL * 2 }, R: { ...p.R, s: p.R.s + b * 2 + swayR, w: p.R.w + swayR * 2 },
+    };
   }
 }

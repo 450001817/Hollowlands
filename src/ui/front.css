@@ -18,7 +18,12 @@
 
 /* Landing */
 .landing { cursor: pointer; }
-.landing .front-bg { animation: slow-push 30s ease-in-out infinite alternate; }
+/* The landing art covers the screen like object-fit: cover, as a box of its own shape (688×384) so the animated
+   brazier flames can sit on it in art pixels; the slow push moves both together. */
+.landing-scene { position: absolute; left: 50%; top: 50%; width: max(100vw, calc(100vh * 688 / 384)); height: max(100vh, calc(100vw * 384 / 688));
+  translate: -50% -50%; animation: slow-push 30s ease-in-out infinite alternate; }
+.landing-art { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.soul-brazier { position: absolute; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 0 6px rgba(190, 120, 255, 0.55)); }
 @keyframes slow-push { from { transform: scale(1); } to { transform: scale(1.06); } }
 .landing-orb { position: absolute; left: 50%; top: 40%; width: min(34vh, 30vw); height: min(34vh, 30vw); transform: translate(-50%, -50%);
   filter: drop-shadow(0 0 28px rgba(164, 99, 240, 0.75)); animation: orb-bob 5s ease-in-out infinite; }
@@ -90,7 +95,7 @@
 .menu-item.danger { color: #ff8a7a; }
 @media (max-width: 900px) { .menu-panel { left: auto; right: 4%; } .menu-hero { left: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .front-layer.turn-out, .front-layer.turn-in, .title-card, .menu-panel, .menu-hero, .landing .front-bg, .landing-orb { animation-duration: 0.01s; }
+  .front-layer.turn-out, .front-layer.turn-in, .title-card, .menu-panel, .menu-hero, .landing-scene, .landing-orb { animation-duration: 0.01s; }
 }
 
 .brand-button { background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; }

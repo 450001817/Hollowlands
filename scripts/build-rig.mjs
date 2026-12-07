@@ -7,6 +7,7 @@
 //   node scripts/build-rig.mjs
 import fs from 'fs';
 import sharp from 'sharp';
+import { drawFace, drawHair, headOf } from './rig-marks.mjs';
 
 const SRC = 'scripts/out/rig', OUT = 'public/rig', N = 128;
 const COUNTS = { robe: 7, hair: 7, face: 6 }; // hair 0 and face 0 are the base itself
@@ -36,6 +37,31 @@ const EDITS = {
   ],
 };
 const BASES = { m: 'base-1', f: 'f-base' };
+/**
+ * Alternative hands the rig can switch to (open palms, fists, pointing): the base edited with only its hands changed,
+ * arms where they were. Hands are bare skin, the same under every robe. (The male body's own open-hand edit drew a
+ * malformed right hand; the bodies share a skeleton, so it uses the female open hands.)
+ */
+const HAND_FRAMES = {
+  open: { m: 'f-hand-open', f: 'f-hand-open' },
+  fist: { m: 'm-hand-fist', f: 'f-hand-fist' },
+  point: { m: 'm-hand-point', f: 'f-hand-point' },
+};
+/** Where the hands (and the wrists, for the joint) are: the rig takes only the hand itself from these. */
+const inHandBox = (x, y) => y >= 62 && y <= 96 && (x <= 52 || x >= 76);
+/** The wrists (as in src/rig/rig.ts): a hand frame keeps only what is joined to them, never the thigh beside it. */
+const WRISTS = [[39, 72], [88, 72]];
+/** Pixels of an image joined (side by side, not corner to corner) to a start point, within the hand boxes. */
+function joined(d, starts) {
+  const seen = new Uint8Array(N * N), stack = starts.map(([x, y]) => y * N + x);
+  while (stack.length) {
+    const q = stack.pop(), x = q % N, y = Math.floor(q / N);
+    if (seen[q] || !inHandBox(x, y) || d[q * 4 + 3] <= 40) continue;
+    seen[q] = 1;
+    stack.push(q - 1, q + 1, q - N, q + N);
+  }
+  return seen;
+}
 /** The face (eyes, nose, mouth, forehead): face marks are taken from here, and never mistaken for hair. */
 const FACE = { x0: 58, x1: 70, y0: 13, y1: 30 };
 /** Without a face mark, only the face's middle is off limits to hair (a fringe can cover the forehead). */
@@ -92,7 +118,20 @@ for (const sex of ['m', 'f']) {
   const k = {
     base: { skin: await write(`${sex}-base-skin`, bSkin), rest: await write(`${sex}-base-rest`, bRest) },
     robe: Array(COUNTS.robe).fill(null), hair: Array(COUNTS.hair).fill(null), face: Array(COUNTS.face).fill(null),
+    hands: {},
   };
+  // Hand frames: skin (shaded by the base's own skin cuts, so they match it) and the rest (outline, nails).
+  for (const [frame, src] of Object.entries(HAND_FRAMES)) {
+    const d = await load(src[sex]);
+    const hSkin = Buffer.alloc(N * N * 4), hRest = Buffer.alloc(N * N * 4);
+    const keep = joined(d, WRISTS.flatMap(([x, y]) => [-2, -1, 0, 1, 2].flatMap((dx) => [-2, 0, 2].map((dy) => [x + dx, y + dy]))));
+    for (let i = 0; i < d.length; i += 4) {
+      if (!keep[i / 4]) continue;
+      const c = info(d, i);
+      if (skinLike(c)) { const v = shade(c.lum, cuts); put(hSkin, i, v, v, v); } else put(hRest, i, c.r, c.g, c.b);
+    }
+    k.hands[frame] = { skin: await write(`${sex}-hand-${frame}-skin`, hSkin), rest: await write(`${sex}-hand-${frame}-rest`, hRest) };
+  }
 
   for (const e of EDITS[sex]) {
     const d = await load(e.file);
@@ -146,6 +185,17 @@ for (const sex of ['m', 'f']) {
       k.hair[e.hair] = { hair: await write(`${sex}-hair-${e.hair}`, hb) };
       report.push(`${sex} hair ${e.hair}: ${hairPx.length}px`);
     }
+  }
+  // Marks and hairstyles drawn by hand over what the edits gave (see scripts/rig-marks.mjs).
+  const head = headOf(base, N, EYES);
+  for (let f = 1; f < COUNTS.face; f++) {
+    const m = drawFace(f, head, N);
+    if (m) for (const p of ["skin", "rest"]) fs.rmSync(`${OUT}/${sex}-face-${f}-${p}.png`, { force: true }); // the edit's own
+    if (m) k.face[f] = { skin: await write(`${sex}-face-${f}-skin`, m.skin), rest: await write(`${sex}-face-${f}-rest`, m.rest) };
+  }
+  for (let h = 1; h < COUNTS.hair; h++) {
+    const m = drawHair(h, head, N);
+    if (m) { k.hair[h] = { hair: await write(`${sex}-hair-${h}`, m) }; report.push(`${sex} hair ${h}: drawn`); }
   }
   kit[sex] = k;
 }

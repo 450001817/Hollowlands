@@ -12,6 +12,7 @@ import { signedIn } from '../storage';
 import { AccountPanel } from './AccountPanel';
 import { CARDS } from '../game/cards';
 import { SoulFireSprite } from './SoulFire';
+import { SoulBraziers } from './SoulBraziers';
 import { sfx } from './sound';
 import { Orb } from './Orb';
 import './front.css';
@@ -33,7 +34,11 @@ export function Landing({ onStart }: { onStart: () => void }) {
   }, [ready, onStart]);
   return (
     <div className="front landing">
-      <img className="front-bg" src="front/landing.png" alt="" />
+      {/* The art and its brazier flames share one box with the art's shape, so the flames stay on their braziers. */}
+      <div className="landing-scene">
+        <img className="landing-art" src="front/landing.png" alt="" />
+        <SoulBraziers src="front/landing.png" />
+      </div>
       <div className="front-vignette" />
       <Orb res={112} className="landing-orb" />
       <div className="title-card">

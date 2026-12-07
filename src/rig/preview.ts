@@ -2,7 +2,7 @@
 // through the same code the game uses (src/ui/character.ts).
 import { FACES, HAIRS, HAIR_CHOICES, ROBES, type Look } from '../campaign/profile';
 import { drawLook, loadKit } from '../ui/character';
-import { OUT_H, OUT_W, POSES, type PoseName } from './rig';
+import { blend, OUT_H, OUT_W, OX, OY, POSES, type PoseName } from './rig';
 
 await loadKit();
 const root = document.getElementById('sheet')!;
@@ -22,6 +22,61 @@ function row(title: string, figs: HTMLElement[]) {
   const r = document.createElement('div'); r.className = 'strip'; r.append(...figs);
   root.append(h, r);
 }
+// ?heads=m|f: every hairstyle and face mark as enlarged head close-ups.
+function head(look: Look, label: string) {
+  const src = document.createElement('canvas');
+  src.width = OUT_W; src.height = OUT_H;
+  drawLook(src.getContext('2d', { willReadFrequently: true })!, look, POSES.idle, false);
+  const [x, y, w, h] = [OX + 38, OY + 8, 52, 44], z = 6;
+  const f = document.createElement('figure'), c = document.createElement('canvas');
+  c.width = w * z; c.height = h * z;
+  c.style.cssText = `width:${w * z}px !important;height:${h * z}px !important`;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, x, y, w, h, 0, 0, w * z, h * z);
+  const cap = document.createElement('figcaption'); cap.textContent = label;
+  f.append(c, cap);
+  return f;
+}
+if (params.has('heads')) {
+  const sex = (params.get('heads') || 'm') as 'm' | 'f';
+  const look: Look = { sex, skin, hair: 0, hairColor, face: 0, robe: +(params.get('robe') ?? 0) };
+  row('hair', HAIR_CHOICES.map((hair) => head({ ...look, hair }, HAIRS[sex][hair])));
+  row('faces', FACES[sex].map((n, face) => head({ ...look, face }, n)));
+} else
+// ?fit=m|f: every robe (rows) in every pose (columns), with a hairstyle and face mark, to check how clothes move.
+if (params.has('fit')) {
+  const sex = (params.get('fit') || 'm') as 'm' | 'f';
+  const css = document.createElement('style');
+  const px = +(params.get('px') ?? 200);
+  css.textContent = `canvas { width: ${px}px !important; height: ${Math.round(px * 0.95)}px !important; } h4 { margin: 2px 0; }`;
+  document.head.append(css);
+  ROBES.forEach((name, robe) => {
+    const look: Look = { sex, skin, hair: [3, 6, 4, 1, 0, 2, 5][robe], hairColor, face: robe % 6, robe };
+    row(name, (Object.keys(POSES) as PoseName[]).map((p) => figure(look, p, p)));
+  });
+} else
+// ?joints: every pose and the frames between idle and it, enlarged, to check the joints for gaps and wobble.
+if (params.has('joints')) {
+  document.body.style.setProperty('--z', '4');
+  const css = document.createElement('style');
+  const px = +(params.get('px') ?? 300);
+  css.textContent = `canvas { width: ${px}px !important; height: ${Math.round(px * 0.95)}px !important; }`;
+  document.head.append(css);
+  const sex = (params.get('joints') || 'm') as 'm' | 'f';
+  const look: Look = { sex, skin, hair: +(params.get('hair') ?? 0), hairColor, face: +(params.get('face') ?? 0), robe: +(params.get('robe') ?? 0) };
+  const only = params.get('pose');
+  for (const p of (only ? [only] : ['cast', 'point', 'hit', 'victory', 'defeat']) as PoseName[]) {
+    row(`${p}: idle → ${p} (animation frames)`, [0.17, 0.33, 0.5, 0.67, 1].map((t) => {
+      const f = document.createElement('figure'), c = document.createElement('canvas');
+      c.width = OUT_W; c.height = OUT_H;
+      drawLook(c.getContext('2d', { willReadFrequently: true })!, look, blend(POSES.idle, POSES[p], t), false);
+      const cap = document.createElement('figcaption'); cap.textContent = `${Math.round(t * 100)}%`;
+      f.append(c, cap);
+      return f;
+    }));
+  }
+} else
 for (const sex of ['m', 'f'] as const) {
   const look: Look = { sex, skin, hair: 2, hairColor, face: 0, robe: 2 };
   row(`${sex === 'm' ? 'Male' : 'Female'}: robes`, ROBES.map((n, robe) => figure({ ...look, robe }, 'idle', n)));

@@ -3,11 +3,12 @@
 // chosen ramp at runtime. Still sprites (menus, map, duels) are the idle pose; the creator animates the same parts.
 import { useSyncExternalStore } from 'react';
 import { HAIR_COLORS, SKINS, hairShown, type Look, type Ramp } from '../campaign/profile';
-import { cutParts, drawPose, outline, OUT_H, OUT_W, OX, OY, POSES, SKELETONS, N, type Parts, type Pose, type Skeleton } from '../rig/rig';
+import { cutParts, drawPose, outline, OUT_H, OUT_W, OX, OY, POSES, SKELETONS, N, type HandFrame, type Parts, type Pose, type Skeleton } from '../rig/rig';
 
 /** One layer: `rest` is drawn as is; `skin` and `hair` are shade maps painted with the skin or hair ramp. */
 interface Layer { rest?: string; skin?: string; hair?: string }
-interface SexKit { base: Layer; hair: (Layer | null)[]; face: (Layer | null)[]; robe: (Layer | null)[] }
+/** hands: alternative hand frames (the base with only its hands redrawn), which poses switch between. */
+interface SexKit { base: Layer; hair: (Layer | null)[]; face: (Layer | null)[]; robe: (Layer | null)[]; hands?: Partial<Record<HandFrame, Layer>> }
 type Rect = [number, number, number, number];
 interface Kit { size: number; m: SexKit; f: SexKit; eyes: Rect[]; hands: Rect[] }
 
@@ -40,7 +41,7 @@ export function loadKit(): Promise<void> {
     try {
       const k: Kit = await (await fetch('rig/kit.json')).json();
       const files = new Set<string>();
-      for (const sex of [k.m, k.f]) for (const l of [sex.base, ...sex.hair, ...sex.face, ...sex.robe]) if (l) for (const f of Object.values(l)) if (f) files.add(f);
+      for (const sex of [k.m, k.f]) for (const l of [sex.base, ...sex.hair, ...sex.face, ...sex.robe, ...Object.values(sex.hands ?? {})]) if (l) for (const f of Object.values(l)) if (f) files.add(f);
       await Promise.all([...files].map(loadImg));
       kit = k;
     } catch { /* no kit yet: sprites stay empty */ }
@@ -75,6 +76,13 @@ function layer(l: Layer | null | undefined, look: Look): ImageData[] {
     .filter((d): d is ImageData => !!d);
 }
 
+/** Several images on the 128 grid as one, later ones on top. */
+function flatten(ds: ImageData[]): ImageData {
+  const out = new ImageData(N, N);
+  for (const d of ds) for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] > 40) { out.data[i] = d.data[i]; out.data[i + 1] = d.data[i + 1]; out.data[i + 2] = d.data[i + 2]; out.data[i + 3] = 255; }
+  return out;
+}
+
 const skeleton = (look: Look): Skeleton => SKELETONS[look.sex] ?? SKELETONS.m;
 const partsCache = new Map<string, Parts>();
 /** The look cut into rig parts (cached); null until the kit has loaded. */
@@ -85,8 +93,13 @@ export function lookParts(look: Look): Parts | null {
   if (!parts) {
     const k = kit[look.sex] ?? kit.m;
     // Bottom to top: body, robe, face, hair.
-    const datas = [k.base, k.robe[look.robe], k.face[look.face], k.hair[hairShown(look.hair)]].flatMap((l) => layer(l, look));
-    parts = cutParts(datas, skeleton(look));
+    const over = [k.robe[look.robe], k.face[look.face], k.hair[hairShown(look.hair)]];
+    const datas = [k.base, ...over].flatMap((l) => layer(l, look));
+    // Each hand frame: its hands in place of the body's own, under the same robe (a sleeve still covers the wrist).
+    const frames: Partial<Record<HandFrame, ImageData[]>> = {};
+    // (The frame's own images are merged into one, which the rig reads alone for the hand itself.)
+    for (const [frame, l] of Object.entries(k.hands ?? {}) as [HandFrame, Layer][]) frames[frame] = [flatten(layer(l, look)), ...over.flatMap((x) => layer(x, look))];
+    parts = cutParts(datas, skeleton(look), frames);
     if (partsCache.size > 60) partsCache.clear();
     partsCache.set(key, parts);
   }
