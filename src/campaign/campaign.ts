@@ -53,7 +53,7 @@ function rewardValue(r: Reward): number {
 }
 export const CHAMPION_POINTS = 3;
 export const PACKS = 3;
-export const PACK_SIZE = 7;
+export const PACK_SIZE = 8;
 /** Cards each player drafts in total. */
 export const DRAFT_TOTAL = PACK_SIZE * 3;
 /** Decks are built to exactly this many cards from everything a player owns. */

@@ -186,7 +186,9 @@ function DraftView({ c }: { c: Campaign }) {
   const waitingOn = c.humans.filter((p) => d.chosen && d.chosen[p.seat] === null && p.seat !== c.me).map((p) => p.name);
   return (
     <div className="draft">
-      <div className="panel draft-pack">
+      {/* The ritual dais in the depths of the Acropolis: the pack is laid out on it. */}
+      <img className="draft-scene" src="draft/dais.png" alt="" />
+      <div className="draft-pack">
         <div className="panel-head"><h2>{picked === null ? 'Choose a card' : `Waiting for ${waitingOn.join(', ') || 'the others'} to pick…`}</h2><span className="muted small">The rest of the pack passes {d.round % 2 ? 'right' : 'left'}.</span></div>
         <div className="draft-grid">
           {pack.map((id, i) => (
