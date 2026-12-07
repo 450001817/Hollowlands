@@ -39,6 +39,12 @@ function head(look: Look, label: string, pose: Pose = POSES.idle, box = [OX + 38
   return f;
 }
 // ?hinge=m|f: the right shoulder and elbow close up, swept through their range, to check the joints' seams.
+// ?robes=m|f: every robe on the body, full length and enlarged, to check how each fits the body under it.
+if (params.has('robes')) {
+  const sex = (params.get('robes') || 'm') as 'm' | 'f';
+  const pose = (params.get('pose') || 'idle') as PoseName;
+  row('robes', ROBES.map((n, robe) => head({ sex, skin, hair: 0, hairColor, face: 0, robe }, n, POSES[pose], [OX + 26, OY + 26, 76, 102], 3)));
+} else
 if (params.has('hinge')) {
   const sex = (params.get('hinge') || 'm') as 'm' | 'f';
   const look: Look = { sex, skin, hair: 0, hairColor, face: 0, robe: +(params.get('robe') ?? 0) };

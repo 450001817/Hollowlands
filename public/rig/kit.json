@@ -35,25 +35,32 @@
   },
   "robe": [
    {
-    "rest": "m-robe-0.png"
+    "rest": "m-robe-0.png",
+    "cut": "m-robe-0-cut.png"
    },
    {
-    "rest": "m-robe-1.png"
+    "rest": "m-robe-1.png",
+    "cut": "m-robe-1-cut.png"
    },
    {
-    "rest": "m-robe-2.png"
+    "rest": "m-robe-2.png",
+    "cut": "m-robe-2-cut.png"
    },
    {
-    "rest": "m-robe-3.png"
+    "rest": "m-robe-3.png",
+    "cut": "m-robe-3-cut.png"
    },
    {
-    "rest": "m-robe-4.png"
+    "rest": "m-robe-4.png",
+    "cut": "m-robe-4-cut.png"
    },
    {
-    "rest": "m-robe-5.png"
+    "rest": "m-robe-5.png",
+    "cut": "m-robe-5-cut.png"
    },
    {
-    "rest": "m-robe-6.png"
+    "rest": "m-robe-6.png",
+    "cut": "m-robe-6-cut.png"
    }
   ],
   "hair": [
@@ -120,25 +127,30 @@
   },
   "robe": [
    {
-    "rest": "f-robe-0.png"
+    "rest": "f-robe-0.png",
+    "cut": "f-robe-0-cut.png"
    },
    {
     "rest": "f-robe-1.png"
    },
    {
-    "rest": "f-robe-2.png"
+    "rest": "f-robe-2.png",
+    "cut": "f-robe-2-cut.png"
    },
    {
-    "rest": "f-robe-3.png"
+    "rest": "f-robe-3.png",
+    "cut": "f-robe-3-cut.png"
    },
    {
-    "rest": "f-robe-4.png"
+    "rest": "f-robe-4.png",
+    "cut": "f-robe-4-cut.png"
    },
    {
     "rest": "f-robe-5.png"
    },
    {
-    "rest": "f-robe-6.png"
+    "rest": "f-robe-6.png",
+    "cut": "f-robe-6-cut.png"
    }
   ],
   "hair": [

@@ -6,7 +6,8 @@ import { HAIR_COLORS, SKINS, hairShown, type Look, type Ramp } from '../campaign
 import { cutParts, drawPose, outline, OUT_H, OUT_W, OX, OY, POSES, SKELETONS, N, type HandFrame, type Parts, type Pose, type Skeleton } from '../rig/rig';
 
 /** One layer: `rest` is drawn as is; `skin` and `hair` are shade maps painted with the skin or hair ramp. */
-interface Layer { rest?: string; skin?: string; hair?: string }
+/** cut (robes): a mask of the body's pixels the robe hides, where the body would stick out past it. */
+interface Layer { rest?: string; skin?: string; hair?: string; cut?: string }
 /** hands: alternative hand frames (the base with only its hands redrawn), which poses switch between. */
 interface SexKit { base: Layer; hair: (Layer | null)[]; face: (Layer | null)[]; robe: (Layer | null)[]; hands?: Partial<Record<HandFrame, Layer>> }
 type Rect = [number, number, number, number];
@@ -94,7 +95,11 @@ export function lookParts(look: Look): Parts | null {
     const k = kit[look.sex] ?? kit.m;
     // Bottom to top: body, robe, face, hair.
     const over = [k.robe[look.robe], k.face[look.face], k.hair[hairShown(look.hair)]];
-    const datas = [k.base, ...over].flatMap((l) => layer(l, look));
+    // The robe's cut hides the body where it would stick out past the robe.
+    const cut = paint(k.robe[look.robe]?.cut);
+    const body = layer(k.base, look);
+    if (cut) for (const d of body) for (let i = 3; i < d.data.length; i += 4) if (cut.data[i] > 40) d.data[i] = 0;
+    const datas = [...body, ...over.flatMap((l) => layer(l, look))];
     // Each hand frame: its hands in place of the body's own, under the same robe (a sleeve still covers the wrist).
     const frames: Partial<Record<HandFrame, ImageData[]>> = {};
     // (The frame's own images are merged into one, which the rig reads alone for the hand itself.)

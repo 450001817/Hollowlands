@@ -13,7 +13,9 @@ const SRC = 'scripts/out/rig', OUT = 'public/rig', N = 128;
 const COUNTS = { robe: 7, hair: 7, face: 6 }; // hair 0 and face 0 are the base itself
 /**
  * The edits, per body: what each one dresses. hairBottom: the lowest row its hair reaches (long hair falls past the
- * jaw; next to a grey robe, wisps are kept above the collar so the robe isn't taken for hair).
+ * jaw; next to a grey robe, wisps are kept above the collar so the robe isn't taken for hair). bareSkin: the robe leaves
+ * skin bare (shoulders), redrawn a shade off; skin-like pixels near the body's own skin tone stay skin, painted in the
+ * chosen colour, instead of being kept as robe in the base's grey.
  */
 const EDITS = {
   m: [
@@ -31,8 +33,8 @@ const EDITS = {
     { file: 'f-robe1-hair2-face2', robe: 1, hair: 2, face: 2, hairBottom: 48 },
     { file: 'f-robe2-hair5', robe: 2, hair: 5 },
     { file: 'f-robe3-hair3-face3', robe: 3, hair: 3, face: 3 },
-    { file: 'f-robe4-face4', robe: 4, face: 4 },
-    { file: 'f-robe5-face5', robe: 5, face: 5 },
+    { file: 'f-robe4-face4', robe: 4, face: 4, bareSkin: true },
+    { file: 'f-robe5-face5', robe: 5, face: 5, bareSkin: true },
     { file: 'f-robe6', robe: 6 },
   ],
 };
@@ -163,6 +165,11 @@ for (const sex of ['m', 'f']) {
       if (isHair && c.lum < 120 && (x <= 59 || x >= 69)) { hanging.push([i, c.lum, x, y, c]); continue; }
       if (e.robe !== undefined && y >= 28) {
         if (handOrFoot(x, y) && c.sat < 30 && c.lum > 90) continue; // a redrawn hand or foot stays the base's
+        // Bare skin redrawn a shade off stays skin (painted in the chosen colour), not robe in the base's grey: the
+        // neck above any neckline, and shoulders a robe leaves bare.
+        const neck = y <= 37 && x >= 54 && x <= 74;
+        if (neck && skinLike(c) && c.lum >= 90) continue; // the body's own neck shows instead
+        if (e.bareSkin && b && skinLike(c) && skinLike(b) && Math.abs(c.lum - b.lum) <= 25) continue;
         // Below the sleeve cuff a robe never draws on the hand: edits redraw its outline a pixel off and line its
         // fingers, which painted over the hand turns it into a dark blob (and fights the rig's hand frames).
         if (y >= 76 && HANDS.some(([x0, y0, x1, y1]) => x >= x0 - 1 && x <= x1 + 1 && y <= y1 + 2)
@@ -176,7 +183,37 @@ for (const sex of ['m', 'f']) {
       if ([-1, 0, 1].some((dx) => hairAt.has((y - 1) * N + x + dx))) { hairPx.push([i, l]); hairAt.add(i / 4); }
       else if (e.robe !== undefined) put(robe, i, c.r, c.g, c.b);
     }
-    if (e.robe !== undefined) k.robe[e.robe] = { rest: await write(`${sex}-robe-${e.robe}`, robe) };
+    if (e.robe !== undefined) {
+      // Fit the robe to the body under it. The edit redraws the whole figure, a pixel or two off in places, so:
+      //  - holes: where the robe's colour happened to match the body, the pixel counted as unchanged and the body
+      //    showed through the cloth; a pixel the robe surrounds is the robe's.
+      //  - cut: where the body sticks out past the robe (the edit drew the arm's edge further out), the body is
+      //    hidden, or it shows beside the sleeve as a ghost outline. Hands and feet stay the body's own.
+      const zone = (x, y) => y >= 34 && !handOrFoot(x, y) && !HANDS.some(([x0, y0, x1, y1]) => x >= x0 - 2 && x <= x1 + 2 && y >= y0 - 2 && y <= y1 + 2);
+      for (let pass = 0; pass < 3; pass++) {
+        const add = [];
+        for (let p = 0; p < N * N; p++) {
+          const i = p * 4, x = p % N, y = Math.floor(p / N);
+          if (robe[i + 3] || d[i + 3] <= 40 || !zone(x, y)) continue;
+          if (y <= 37 && x >= 54 && x <= 74) continue; // the neck: skin left out on purpose
+          if (e.bareSkin && skinLike(info(d, i))) continue; // bare skin left out on purpose
+          let r = 0, o = 0;
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const k2 = ((y + dy) * N + x + dx) * 4;
+            if (d[k2 + 3] <= 40) continue;
+            o++; if (robe[k2 + 3]) r++;
+          }
+          if (r >= 0.6 * o) add.push(i);
+        }
+        for (const i of add) put(robe, i, d[i], d[i + 1], d[i + 2]);
+      }
+      const cut = Buffer.alloc(N * N * 4);
+      for (let p = 0; p < N * N; p++) {
+        const i = p * 4, x = p % N, y = Math.floor(p / N);
+        if (base[i + 3] > 40 && d[i + 3] <= 40 && zone(x, y)) put(cut, i, 255, 255, 255);
+      }
+      k.robe[e.robe] = { rest: await write(`${sex}-robe-${e.robe}`, robe), cut: await write(`${sex}-robe-${e.robe}-cut`, cut) };
+    }
     if (e.face !== undefined) k.face[e.face] = { skin: await write(`${sex}-face-${e.face}-skin`, fSkin), rest: await write(`${sex}-face-${e.face}-rest`, fRest) };
     if (e.hair !== undefined) {
       // Hair as a shade map, cut by its own tones. Dark pixels on or beside the body's outline are the head's outline
