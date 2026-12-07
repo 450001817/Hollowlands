@@ -48,7 +48,7 @@ export function SoulFireSprite({ src, sex, lit, alt = '', className = '' }: { sr
     const at = (x: number, y: number) => (y + PAD_TOP) * W + (x + PAD_X);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!opaque(x, y)) continue;
-      if (inRect(x, y, info.hands) && isSkin(x, y)) {
+      if (info.hands.some((r) => inRect(x, y, r)) && isSkin(x, y)) {
         handAll.push(at(x, y));
         // Flames lick up from every hand pixel with open air (or cloth) above it.
         if (!opaque(x, y - 1) || !isSkin(x, y - 1)) handTop.push(at(x, y));

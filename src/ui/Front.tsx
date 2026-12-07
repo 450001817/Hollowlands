@@ -1,10 +1,12 @@
 // The front of the game: landing page, lore, character creator and main menu.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FACES, HAIRS, HAIR_CHOICES, HAIR_COLORS, hairShown, ROBES, SKINS, randomLook,
   type Look, type Profile, type Sex,
 } from '../campaign/profile';
 import { useCharacter } from './character';
+import { RigFigure, type RigFigureHandle } from './RigFigure';
+import type { PoseName } from '../rig/rig';
 import { CHAMPION_POINTS, loadCampaign, loadCareer, loadCollection } from '../campaign/campaign';
 import { signedIn } from '../storage';
 import { AccountPanel } from './AccountPanel';
@@ -104,16 +106,22 @@ export function CharacterCreator({ initial, title = 'Shape your Soul Mage', conf
   const [name, setName] = useState(initial?.name ?? '');
   const [look, setLook] = useState<Look>(initial?.look ?? randomLook(Math.random));
   const [soul, setSoul] = useState(false);
-  const sprite = useCharacter(look, soul);
-  const set = (k: keyof Look) => (v: number) => setLook({ ...look, [k]: v });
-  const setSex = (sex: Sex) => setLook({ ...look, sex, hair: hairShown(look.hair), face: Math.min(look.face, FACES[sex].length - 1) });
+  const figure = useRef<RigFigureHandle>(null);
+  /** The figure reacts to being remade: a gesture for each change. */
+  const react = (pose: PoseName, holdMs?: number) => figure.current?.play(pose, holdMs);
+  const REACT: Partial<Record<keyof Look, PoseName>> = { robe: 'cast', hair: 'point', face: 'point' };
+  const set = (k: keyof Look) => (v: number) => { setLook({ ...look, [k]: v }); const r = REACT[k]; if (r) react(r, 900); };
+  const setSex = (sex: Sex) => { setLook({ ...look, sex, hair: hairShown(look.hair), face: Math.min(look.face, FACES[sex].length - 1) }); react('victory', 900); };
   const finalName = name.trim() || 'Nameless';
   return (
     <div className="front creator">
       <img className="front-bg dim" src="front/overlook.png" alt="" />
       <div className="front-vignette" />
       <div className="cc-stage">
-        <div className={`cc-figure${soul ? ' soul' : ''}`}>{sprite ? <img src={sprite} alt="Your Soul Mage" /> : <div className="cc-loading muted">…</div>}</div>
+        {/* Click your Soul Mage and it flinches. */}
+        <div className={`cc-figure${soul ? ' soul' : ''}`} onClick={() => react('hit')}>
+          <RigFigure ref={figure} look={look} soul={soul} title="Your Soul Mage" />
+        </div>
         <div className="cc-view seg">
           <button className={soul ? '' : 'on'} onClick={() => setSoul(false)}>Body</button>
           <button className={soul ? 'on' : ''} onClick={() => setSoul(true)}>Soul</button>
@@ -133,13 +141,13 @@ export function CharacterCreator({ initial, title = 'Shape your Soul Mage', conf
         <Swatches label="Skin" ramps={SKINS} value={look.skin} onChange={set('skin')} />
         <Cycle label="Face" value={look.face} count={FACES[look.sex].length} names={FACES[look.sex]} onChange={set('face')} />
         <Cycle label="Hair" value={Math.max(0, HAIR_CHOICES.indexOf(hairShown(look.hair)))} count={HAIR_CHOICES.length}
-          names={HAIR_CHOICES.map((h) => HAIRS[look.sex][h])} onChange={(v) => setLook({ ...look, hair: HAIR_CHOICES[v] })} />
+          names={HAIR_CHOICES.map((h) => HAIRS[look.sex][h])} onChange={(v) => { setLook({ ...look, hair: HAIR_CHOICES[v] }); react('point', 900); }} />
         <Swatches label="Hair colour" ramps={HAIR_COLORS} value={look.hairColor} onChange={set('hairColor')} />
         <Cycle label="Robe" value={look.robe} count={ROBES.length} names={ROBES} onChange={set('robe')} />
         <div className="cc-actions">
-          <button className="btn ghost" onClick={() => setLook(randomLook(Math.random))}>Randomise</button>
+          <button className="btn ghost" onClick={() => { setLook(randomLook(Math.random)); react('victory', 900); }}>Randomise</button>
           {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}
-          <button className="btn primary" onClick={() => onDone({ name: finalName, look, loreSeen: true })}>{confirm}, {finalName}</button>
+          <button className="btn primary" onClick={() => { react('cast'); window.setTimeout(() => onDone({ name: finalName, look, loreSeen: true }), 450); }}>{confirm}, {finalName}</button>
         </div>
       </div>
     </div>

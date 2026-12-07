@@ -1,0 +1,169 @@
+{
+ "size": 128,
+ "eyes": [
+  [
+   59,
+   20,
+   62,
+   22
+  ],
+  [
+   66,
+   20,
+   69,
+   22
+  ]
+ ],
+ "hands": [
+  [
+   34,
+   74,
+   47,
+   88
+  ],
+  [
+   81,
+   74,
+   94,
+   88
+  ]
+ ],
+ "m": {
+  "base": {
+   "skin": "m-base-skin.png",
+   "rest": "m-base-rest.png"
+  },
+  "robe": [
+   {
+    "rest": "m-robe-0.png"
+   },
+   {
+    "rest": "m-robe-1.png"
+   },
+   {
+    "rest": "m-robe-2.png"
+   },
+   {
+    "rest": "m-robe-3.png"
+   },
+   {
+    "rest": "m-robe-4.png"
+   },
+   {
+    "rest": "m-robe-5.png"
+   },
+   {
+    "rest": "m-robe-6.png"
+   }
+  ],
+  "hair": [
+   null,
+   {
+    "hair": "m-hair-1.png"
+   },
+   {
+    "hair": "m-hair-2.png"
+   },
+   {
+    "hair": "m-hair-3.png"
+   },
+   null,
+   {
+    "hair": "m-hair-5.png"
+   },
+   null
+  ],
+  "face": [
+   null,
+   {
+    "skin": "m-face-1-skin.png",
+    "rest": "m-face-1-rest.png"
+   },
+   {
+    "skin": "m-face-2-skin.png",
+    "rest": "m-face-2-rest.png"
+   },
+   {
+    "skin": "m-face-3-skin.png",
+    "rest": "m-face-3-rest.png"
+   },
+   {
+    "skin": "m-face-4-skin.png",
+    "rest": "m-face-4-rest.png"
+   },
+   {
+    "skin": "m-face-5-skin.png",
+    "rest": "m-face-5-rest.png"
+   }
+  ]
+ },
+ "f": {
+  "base": {
+   "skin": "f-base-skin.png",
+   "rest": "f-base-rest.png"
+  },
+  "robe": [
+   {
+    "rest": "f-robe-0.png"
+   },
+   {
+    "rest": "f-robe-1.png"
+   },
+   {
+    "rest": "f-robe-2.png"
+   },
+   {
+    "rest": "f-robe-3.png"
+   },
+   {
+    "rest": "f-robe-4.png"
+   },
+   {
+    "rest": "f-robe-5.png"
+   },
+   {
+    "rest": "f-robe-6.png"
+   }
+  ],
+  "hair": [
+   null,
+   {
+    "hair": "f-hair-1.png"
+   },
+   {
+    "hair": "f-hair-2.png"
+   },
+   {
+    "hair": "f-hair-3.png"
+   },
+   null,
+   {
+    "hair": "f-hair-5.png"
+   },
+   null
+  ],
+  "face": [
+   null,
+   {
+    "skin": "f-face-1-skin.png",
+    "rest": "f-face-1-rest.png"
+   },
+   {
+    "skin": "f-face-2-skin.png",
+    "rest": "f-face-2-rest.png"
+   },
+   {
+    "skin": "f-face-3-skin.png",
+    "rest": "f-face-3-rest.png"
+   },
+   {
+    "skin": "f-face-4-skin.png",
+    "rest": "f-face-4-rest.png"
+   },
+   {
+    "skin": "f-face-5-skin.png",
+    "rest": "f-face-5-rest.png"
+   }
+  ]
+ }
+}

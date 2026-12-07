@@ -737,8 +737,8 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
 // ───────────── Other players in the wilds ─────────────
 /** Where other players' shades stand: along the foreground, clear of the exits. */
 const SHADE_SPOTS: Spot[] = [22, 78, 36, 64, 50, 13, 87, 29].map((x) => ({ x, y: 97, scale: 1, depth: 190, layer: null }));
-/** A shade stands as tall as a medium husk (the character art is 78×128). */
-const SHADE_H = (BODY_HEIGHT.medium / SCENE_H) * 100, SHADE_W = ((BODY_HEIGHT.medium * 78) / 128 / SCENE_W) * 100;
+/** A shade stands as tall as a medium husk (the character art is 78×124). */
+const SHADE_H = (BODY_HEIGHT.medium / SCENE_H) * 100, SHADE_W = ((BODY_HEIGHT.medium * 78) / 124 / SCENE_W) * 100;
 /** How long a departing shade's mist lingers (matches .shade-vanish in campaign.css). */
 const VANISH_MS = 2100;
 type Vanish = { id: number; name: string; look: Look; spot: Spot; x: number; width: number; dir: Exit | 'home' };
