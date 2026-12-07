@@ -166,9 +166,20 @@ async function retext(id) {
     return far;
   };
   const PL = edge(-1), PR = edge(1); // first and last parchment columns
+  // The badge notches into the box's bottom middle, edged with the same brown bevel as the box: found on the untouched
+  // card (no ink is bevel-brown), so clearing never paints over it and the text is kept clear of it.
+  const bevel = px(img, PL - 2, (BOX.y0 + BOX.y1) >> 1);
+  const isBevel = (q) => Math.abs(q[0] - bevel[0]) + Math.abs(q[1] - bevel[1]) + Math.abs(q[2] - bevel[2]) < 24;
+  let notch = img.H;
+  for (const nx of [345, 375, 405]) { let y = (BOX.y0 + BOX.y1) >> 1; while (y < img.H - 1 && !isBevel(px(img, nx, y))) y++; notch = Math.min(notch, y); }
+  let nx0 = 375, nx1 = 375;
+  while (isBevel(px(img, nx0 - 1, notch))) nx0--;
+  while (isBevel(px(img, nx1 + 1, notch))) nx1++;
+  const inNotch = (x, y) => y >= notch && x >= nx0 - 16 && x <= nx1 + 16 && (isBevel(px(img, x, y)) || luma(px(img, x, y)) < 60);
   // Clear the old text: battle spells back to their watermarked text box, everything else to plain parchment.
   const blank = info.kind === 'spell' && isBattleSpell(id) ? await battleBox() : null;
   for (let y = BOX.y0; y < BOX.y1; y++) for (let x = PL; x <= PR; x++) {
+    if (inNotch(x, y)) continue; // the badge's bevel and outline stay
     const i = (y * img.W + x) * 4;
     const c = blank && x >= BOX.x0 && x < BOX.x1 ? blank.px(x, y) : parch;
     img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
@@ -177,16 +188,39 @@ async function retext(id) {
   // Try roomy settings first; long texts fall back to tighter line spacing and a smaller margin.
   // Side margins stay fixed; only the vertical margin and line gap tighten.
   const boxW = BOX.x1 - BOX.x0 - PAD * 2 - 8;
+  // The text box's real top and bottom (measured in its left margin, where no text or watermark is), and the top of
+  // the badge that notches into its bottom middle. Text is centred on the box and kept clear of the notch.
+  // (Read away from the bevelled corners, after the old text is cleared; the watermark only sits in the middle.)
+  const vEdge = (dir) => Math.max(...[200, 550].map((x) => { let y = (BOX.y0 + BOX.y1) >> 1; while (luma(px(img, x, y + dir)) >= 150) y += dir; return dir * y; })) * dir;
+  const PT = vEdge(-1), PB = vEdge(1);
+  // Old text can run past the nominal box: clear the whole parchment, badge excepted (and its bevelled corners kept).
+  for (let y = PT; y <= PB; y++) for (let x = PL; x <= PR; x++) {
+    if (y >= BOX.y0 && y < BOX.y1) continue; // done above
+    const q = px(img, x, y);
+    if (inNotch(x, y) || luma(q) >= 150 || isBevel(q)) continue; // only ink goes; parchment, bevel and badge stay
+    const i = (y * img.W + x) * 4;
+    img.data[i] = parch[0]; img.data[i + 1] = parch[1]; img.data[i + 2] = parch[2];
+  }
+  const midY = (PT + PB + 1) / 2;
+  const room = (py) => 2 * Math.min(midY - (PT + py), Math.min(PB + 1, notch) - py - midY); // symmetric about the middle
+  // A block's ink, in font pixels from the first line's top: the tallest glyph on the first line down to the deepest
+  // descender on the last. Text is fitted and centred by its ink, not its nominal line boxes.
+  const vSpan = (line) => {
+    let up = 0, down = 0;
+    for (const t of line.words) for (const ch of t.w) { const g = glyphs[ch]; if (g) { up = Math.max(up, g.above); down = Math.max(down, g.rows.length - g.above); } }
+    return [up, down];
+  };
+  const inkOf = (ls, line) => [8 - vSpan(ls[0])[0], (ls.length - 1) * line + 8 + vSpan(ls[ls.length - 1])[1]];
   let k = s, lines = [], LINE = 12, padY = PAD, fitted = false;
   for (const [mult, line, py] of [[2, 12, PAD], [1.75, 12, PAD], [1.5, 12, PAD], [1.25, 12, PAD], [1, 12, PAD], [1, 11, 8], [1, 10, 6], [0.875, 10, 6], [0.75, 10, 6]]) { // last two: a smaller type for the longest texts
-    const kk = s * mult, bh = BOX.y1 - BOX.y0 - py * 2;
+    const kk = s * mult, bh = room(py);
     const ls = layout(info.text, Math.floor(boxW / kk), info.kind !== 'spell');
-    if ((ls.length * line - (line - 8)) * kk <= bh && ls.every((l) => l.w * kk <= boxW)) { k = kk; lines = ls; LINE = line; padY = py; fitted = true; break; }
+    const [a, b] = inkOf(ls, line);
+    if ((b - a) * kk <= bh && ls.every((l) => l.w * kk <= boxW)) { k = kk; lines = ls; LINE = line; padY = py; fitted = true; break; }
   }
   if (!fitted) throw new Error(`${id}: text doesn't fit the box; shorten it`);
-  const boxH = BOX.y1 - BOX.y0 - padY * 2;
-  const blockH = (lines.length * LINE - (LINE - 8)) * k;
-  let top = BOX.y0 + padY + (boxH - blockH) / 2;
+  const [inkTop, inkBot] = inkOf(lines, LINE);
+  let top = Math.round(midY - ((inkTop + inkBot) / 2) * k);
   // Each line is centred by its ink (glyphs carry blank columns, so advance widths would push the text right).
   const centre = (PL + PR + 1) / 2;
   const inkSpan = (line) => {
