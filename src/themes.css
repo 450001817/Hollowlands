@@ -12,6 +12,8 @@ body[data-theme='Bloodflats'] {
   --tile-floor0: url('./assets/themes/Bloodflats/floor0.png');
   --tile-floor1: url('./assets/themes/Bloodflats/floor1.png');
   --tile-floor2: url('./assets/themes/Bloodflats/floor2.png');
+  --tile-gate-left: url('./assets/themes/Bloodflats/gate-left.png');
+  --tile-gate-right: url('./assets/themes/Bloodflats/gate-right.png');
 }
 body[data-theme='DarkForest'] {
   --frame-stone: url('./assets/themes/DarkForest/frame-stone.png');
@@ -24,6 +26,8 @@ body[data-theme='DarkForest'] {
   --tile-floor0: url('./assets/themes/DarkForest/floor0.png');
   --tile-floor1: url('./assets/themes/DarkForest/floor1.png');
   --tile-floor2: url('./assets/themes/DarkForest/floor2.png');
+  --tile-gate-left: url('./assets/themes/DarkForest/gate-left.png');
+  --tile-gate-right: url('./assets/themes/DarkForest/gate-right.png');
 }
 body[data-theme='Peaks'] {
   --frame-stone: url('./assets/themes/Peaks/frame-stone.png');
@@ -36,6 +40,8 @@ body[data-theme='Peaks'] {
   --tile-floor0: url('./assets/themes/Peaks/floor0.png');
   --tile-floor1: url('./assets/themes/Peaks/floor1.png');
   --tile-floor2: url('./assets/themes/Peaks/floor2.png');
+  --tile-gate-left: url('./assets/themes/Peaks/gate-left.png');
+  --tile-gate-right: url('./assets/themes/Peaks/gate-right.png');
 }
 body[data-theme='Vast'] {
   --frame-stone: url('./assets/themes/Vast/frame-stone.png');
@@ -48,7 +54,18 @@ body[data-theme='Vast'] {
   --tile-floor0: url('./assets/themes/Vast/floor0.png');
   --tile-floor1: url('./assets/themes/Vast/floor1.png');
   --tile-floor2: url('./assets/themes/Vast/floor2.png');
+  --tile-gate-left: url('./assets/themes/Vast/gate-left.png');
+  --tile-gate-right: url('./assets/themes/Vast/gate-right.png');
 }
+
+/* Region boards: high-resolution floors (128px squares, scaled to the board) and Kill Zones of steps leading down,
+   away from the board, in the region's own ground. The Acropolis keeps its own tiles. */
+body[data-theme] .duel-ui .cell { image-rendering: pixelated; }
+body[data-theme] .duel-ui .gate-theirs .gate-cell { background: var(--tile-gate-left) center / cover; image-rendering: pixelated; }
+body[data-theme] .duel-ui .gate-mine .gate-cell { background: var(--tile-gate-right) center / cover; image-rendering: pixelated; }
+/* A lighter team wash, so the steps show through. */
+body[data-theme] .duel-ui .gate-mine .gate-cell::before { background: linear-gradient(90deg, rgba(91, 168, 232, 0.08), rgba(91, 168, 232, 0.4)); }
+body[data-theme] .duel-ui .gate-theirs .gate-cell::before { background: linear-gradient(270deg, rgba(232, 96, 80, 0.08), rgba(232, 96, 80, 0.4)); }
 
 /* Kill Zone labels stay readable on light edges (snow, surf). */
 .kill-label { background: rgba(8, 6, 12, 0.55); padding: 0 6px; }
