@@ -153,11 +153,24 @@ async function retext(id) {
   for (let y = BOX.y0; y < BOX.y1; y += 3) for (let x = BOX.x0; x < BOX.x1; x += 3) inner.push(px(img, x, y));
   const parch = mode(inner);
   const ink = mode(inner.filter((c) => luma(c) < 90));
+  // The parchment's real left and right edges (inside the brown bevel): the text is centred on them, and old ink is
+  // cleared right up to them. Scanned outward from the middle on several rows; the outermost stop is the bevel.
+  const edge = (dir) => {
+    let far = dir < 0 ? img.W : 0;
+    for (let y = BOX.y0 + 20; y < BOX.y1 - 20; y += 6) {
+      let run = 0;
+      for (let x = 375; x > 40 && x < img.W - 40; x += dir) {
+        if (luma(px(img, x, y)) < 150) { if (++run >= 6) { const e = x - dir * 6; far = dir < 0 ? Math.min(far, e) : Math.max(far, e); break; } } else run = 0;
+      }
+    }
+    return far;
+  };
+  const PL = edge(-1), PR = edge(1); // first and last parchment columns
   // Clear the old text: battle spells back to their watermarked text box, everything else to plain parchment.
   const blank = info.kind === 'spell' && isBattleSpell(id) ? await battleBox() : null;
-  for (let y = BOX.y0; y < BOX.y1; y++) for (let x = BOX.x0; x < BOX.x1; x++) {
+  for (let y = BOX.y0; y < BOX.y1; y++) for (let x = PL; x <= PR; x++) {
     const i = (y * img.W + x) * 4;
-    const c = blank ? blank.px(x, y) : parch;
+    const c = blank && x >= BOX.x0 && x < BOX.x1 ? blank.px(x, y) : parch;
     img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
   }
   // Largest scale (a multiple of the original pixel size) at which the text fits.
@@ -174,8 +187,24 @@ async function retext(id) {
   const boxH = BOX.y1 - BOX.y0 - padY * 2;
   const blockH = (lines.length * LINE - (LINE - 8)) * k;
   let top = BOX.y0 + padY + (boxH - blockH) / 2;
+  // Each line is centred by its ink (glyphs carry blank columns, so advance widths would push the text right).
+  const centre = (PL + PR + 1) / 2;
+  const inkSpan = (line) => {
+    let u = 0, lo = Infinity, hi = -Infinity;
+    for (const [wi, t] of line.words.entries()) {
+      if (wi) u += SPACE;
+      for (const ch of t.w) {
+        const g = glyphs[ch];
+        if (!g) { u += SPACE; continue; }
+        g.rows.forEach((row) => [...row].forEach((c, cx) => { if (c === '#') { lo = Math.min(lo, u + cx); hi = Math.max(hi, u + cx + 1 + (t.bold ? 1 : 0)); } }));
+        u += g.w + 1 + (t.bold ? 1 : 0);
+      }
+    }
+    return [lo, hi];
+  };
   for (const line of lines) {
-    let x = BOX.x0 + PAD + 4 + (boxW - line.w * k) / 2;
+    const [lo, hi] = inkSpan(line);
+    let x = Math.round(centre - ((lo + hi) / 2) * k);
     const base = top + 8 * k; // baseline
     for (const [wi, t] of line.words.entries()) {
       if (wi) x += SPACE * k;
