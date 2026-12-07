@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAMPION_POINTS, CHALLENGE_RATE, Campaign, isRareCard, type CPlayer, DECK_SIZE, DRAFT_TOTAL, type OpenedPack, PACK_SETS, PACK_SET_NAMES, type PackSet, autoBuild, type Duel, type Encounter, type EngageOpts, PACK_SIZE, START_SOUL,
+  CHAMPION_POINTS, CHALLENGE_RATE, challengeGain, Campaign, isRareCard, type CPlayer, DECK_SIZE, DRAFT_TOTAL, type OpenedPack, PACK_SETS, PACK_SET_NAMES, type PackSet, autoBuild, type Duel, type Encounter, type EngageOpts, PACK_SIZE, START_SOUL,
   type ScenarioResult, loadCampaign, regionName, saveCampaign,
 } from '../campaign/campaign';
 import { BODY_HEIGHT, REGION_INFO, WAGER_DISCOUNT, bodySize } from '../campaign/regions';
@@ -768,7 +768,7 @@ function ChallengePanel({ c, target, onClose, onChallenge }: { c: Campaign; targ
   const img = useCharacter(look, true);
   const max = Math.max(CHALLENGE_RATE, p.soul);
   const [wager, setWager] = useState(Math.min(p.soul, CHALLENGE_RATE * 2) >= CHALLENGE_RATE ? Math.min(p.soul, CHALLENGE_RATE * 2) : CHALLENGE_RATE);
-  const gain = Math.floor(wager / CHALLENGE_RATE);
+  const gain = challengeGain(wager);
   const why = c.cannotChallenge(c.me, target.seat, wager);
   const war = c.knows(p, 'warbinding') && !p.run?.warUsed;
   return (
@@ -779,10 +779,10 @@ function ChallengePanel({ c, target, onClose, onChallenge }: { c: Campaign; targ
           <h2 className="shade-title">{target.name}</h2>
           <p className="muted small">Their shade wanders here. Challenge it: a bot plays {target.name}'s deck, and they carry on exploring undisturbed.</p>
           <label className="wager">Wager
-            <input type="range" min={CHALLENGE_RATE} max={max} value={Math.min(wager, max)} disabled={p.soul < CHALLENGE_RATE} onChange={(ev) => setWager(+ev.target.value)} /> <b>{wager}</b> soul
+            <input type="range" min={CHALLENGE_RATE} max={max} step={CHALLENGE_RATE} value={Math.min(wager, max)} disabled={p.soul < CHALLENGE_RATE} onChange={(ev) => setWager(+ev.target.value)} /> <b>{wager}</b> soul
           </label>
           <div className="wager-math">
-            <span>Win: <b className="gold">+{gain} empowerment{gain === 1 ? '' : 's'}</b> ({CHALLENGE_RATE} soul : 1), and keep your soul</span>
+            <span>Win: <b className="gold">+{gain} empowerment{gain === 1 ? '' : 's'}</b> (2 soul: +1, every 2 more: +2), and keep your soul</span>
             <span>Lose: {war ? 'nothing (War Binding)' : `−${wager} soul`}</span>
           </div>
           <div className="setup-actions">

@@ -138,7 +138,7 @@ All sound effects are chiptune with a grim-dark tone, synthesised live in `src/u
 
 ## Empowerment and the wilds' tiers
 
-- **Earning Empowerment:** +1 for every battle won against a Husk during a run, +1 for every 2 soul wagered on a won challenge against another player's shade, +5 for every champion match lost (Acropolis duels and standoff rounds).
+- **Earning Empowerment:** +1 for every battle won against a Husk during a run, on a won challenge against another player's shade: +1 for wagering 2 soul and +2 more for every further 2 (4 soul: +3, 6 soul: +5; odd wagers round down), +5 for every champion match lost (Acropolis duels and standoff rounds).
 - **Skill tree** (`src/campaign/skills.ts`). Tiers replace each other rather than stacking.
   - **Wellspring** costs 1, 2 and 4 for +2, +3 and +5 soul energy per run.
   - **Binder** costs 2, 3 and 5 to make every binding 1, 2 or 3 cheaper, to a minimum of 1.

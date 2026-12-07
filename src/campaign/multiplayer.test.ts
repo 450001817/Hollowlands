@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Campaign, DRAFT_TOTAL, autoBuild, botNames } from './campaign';
+import { Campaign, DRAFT_TOTAL, challengeGain, autoBuild, botNames } from './campaign';
 import { Rng } from './rng';
 import { DEFAULT_LOOK } from './profile';
 
@@ -112,7 +112,7 @@ describe('a game with several real players', () => {
     c.setBuild(0, []);
     expect(c.canFight(0)).toBe(false);
   });
-  it("lets a player challenge another player's shade in the same scene, once a run, for empowerment at 2 soul : 1", () => {
+  it("lets a player challenge another player's shade in the same scene, once a run, for empowerment: 2 soul earns 1, each 2 more earns 2", () => {
     const c = three();
     while (c.s.phase === 'draft') for (const seat of [0, 1, 2]) c.draftPick(0, seat);
     for (const seat of [0, 1, 2]) { c.setBuild(seat, autoBuild(c.player(seat).deck)); c.finishBuild(seat); }
@@ -128,7 +128,8 @@ describe('a game with several real players', () => {
     expect(c.cannotChallenge(0, 1, 3)).toMatch(/already challenged/);
     const skill = ana.skill;
     c.endChallenge(0, 1, 7, true);
-    expect(ana.skill).toBe(skill + 3); // 7 soul: three empowerments
+    expect(ana.skill).toBe(skill + 5); // 7 soul rounds down to 6: five empowerments
+    expect([1, 2, 3, 4, 6, 8].map(challengeGain)).toEqual([0, 1, 1, 3, 5, 7]);
     expect(ana.soul).toBe(10); // a win keeps the wager
     expect(bo.skill).toBe(boSkill); expect(bo.soul).toBe(boSoul); // Bo risked nothing
     expect(bo.run!.log.at(-1)).toMatch(/challenged your shade and won/);

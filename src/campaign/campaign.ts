@@ -58,8 +58,13 @@ export const PACK_SIZE = 8;
 export const DRAFT_TOTAL = PACK_SIZE * 3;
 /** Decks are built to exactly this many cards from everything a player owns. */
 export const DECK_SIZE = 20;
-/** Challenging another player's shade: +1 empowerment on a win for every CHALLENGE_RATE soul wagered. */
+/** Challenging another player's shade: the least soul that can be wagered, and the step wagers pay out in. */
 export const CHALLENGE_RATE = 2;
+/** Empowerment for a won challenge: 2 soul earns 1, 4 earns 3, 6 earns 5, and so on (odd wagers round down). */
+export function challengeGain(wager: number): number {
+  const steps = Math.floor(wager / CHALLENGE_RATE);
+  return steps < 1 ? 0 : 2 * steps - 1;
+}
 /** Chance that a pack's rare slot actually holds a rare. */
 export const RARE_CHANCE = 0.25;
 export const SPELL_SLOTS = 2;
@@ -607,12 +612,12 @@ export class Campaign {
     this.emit();
     return { deck: [...this.deckFor(target)], name: `${t.name}'s shade` };
   }
-  /** A challenge is over. Win: +1 empowerment for every ${CHALLENGE_RATE} soul wagered. Lose: the wager is paid. */
+  /** A challenge is over. Win: challengeGain(wager) empowerment. Lose: the wager is paid. */
   endChallenge(seat: number, target: number, wager: number, won: boolean | 'draw') {
     const p = this.player(seat), t = this.player(target);
     const run = p.run;
     if (!run) return;
-    const gain = Math.floor(wager / CHALLENGE_RATE);
+    const gain = challengeGain(wager);
     if (won === 'draw') run.log.push(`You and ${t.name}'s shade fight to a standstill. You keep your ${wager} soul wager.`);
     else if (won) {
       p.skill += gain;
