@@ -692,12 +692,15 @@ export class Game {
     if (wasActive && d.onDeath && !risen.includes(topInst)) await d.onDeath(this, p, topInst);
     // Bloodlust on the other side.
     const o = other(p);
+    // Who died, for Bloodlust risings: named, so a Deathlord rising never looks like it came back on its own.
+    const fallen = dead.map((i) => this.def(i).name).join(', ');
     for (const src of this.activeUnits()) if (src.owner === o) await this.topDef(src).onBloodlust?.(this, src);
     for (const i of [...this.pl(o).purgatory]) {
       // Bloodlust answers other husks' deaths: never the card's own (a Deathlord that died in the same battle).
       if (!i.faceDown && this.def(i).purgatoryBloodlust && !this.dyingTogether?.has(i.iid) && this.pl(o).purgatory.includes(i) && this.summonSpaces(o, i).length) {
-        if (await this.choose(o, { kind: 'yesno', text: `Bloodlust: summon ${this.def(i).name} from your Purgatory?` })) {
-          this.flash(this.def(i).name, 'Bloodlust — summoned from Purgatory');
+        if (await this.choose(o, { kind: 'yesno', text: `Bloodlust (${this.poss(p)} ${fallen} died): summon ${this.def(i).name} from your Purgatory?` })) {
+          this.log(`Bloodlust: ${this.poss(p)} ${fallen} died, so ${this.def(i).name} rises from Purgatory.`);
+          this.flash(this.def(i).name, `Bloodlust — ${fallen} died: rises from Purgatory`);
           await this.effectSummon(o, i, this.pl(o).purgatory);
         }
       }

@@ -35,6 +35,10 @@ function outline(ctx: CanvasRenderingContext2D, w: number, h: number, col: numbe
 /** The translucent purple a soul is drawn in, darkest to lightest. */
 const SOUL: Ramp = ['#1c0b33', '#3d1a6b', '#6a33b0', '#9d66e6', '#d9bcff'];
 
+declare const __CHARS_VERSION__: string | undefined;
+/** The kit's build hash: the server lets browsers keep public files for a week, so a changed kit needs new URLs. */
+const V = typeof __CHARS_VERSION__ === 'undefined' ? '' : `?v=${__CHARS_VERSION__}`;
+
 let kit: Kit | null = null;
 let loading: Promise<void> | null = null;
 const imgs = new Map<string, HTMLImageElement>();
@@ -46,14 +50,14 @@ function loadImg(src: string) {
     const im = new Image();
     im.onload = () => { imgs.set(src, im); res(); };
     im.onerror = () => res();
-    im.src = `chars/${src}`;
+    im.src = `chars/${src}${V}`;
   });
 }
 /** Load the kit and all its images (once). */
 export function loadKit(): Promise<void> {
   loading ??= (async () => {
     try {
-      const k: Kit = await (await fetch('chars/kit.json')).json();
+      const k: Kit = await (await fetch(`chars/kit.json${V}`)).json();
       const files = new Set<string>();
       for (const sex of [k.m, k.f]) for (const l of [sex.base, ...sex.hair, ...sex.face, ...sex.robe]) if (l) for (const f of Object.values(l)) if (f) files.add(f);
       await Promise.all([...files].map(loadImg));

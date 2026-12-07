@@ -17,11 +17,25 @@ function cardVersions(): Record<string, string> {
   return out;
 }
 
+/** One hash of the whole character kit (public/chars): its URLs carry it, so new hair, faces and robes aren't cached. */
+function charsVersion(): string {
+  const h = createHash('sha1');
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p); else h.update(e.name).update(fs.readFileSync(p));
+    }
+  };
+  const dir = path.resolve(__dirname, 'public/chars');
+  if (fs.existsSync(dir)) walk(dir);
+  return h.digest('hex').slice(0, 8);
+}
+
 // base: './' so the production build in dist/ works when opened from any folder.
 // In development, /ws (online play), /api and /auth (accounts) are passed through to the game server (npm run server, port 8787).
 export default defineConfig({
   base: './',
   plugins: [react()],
-  define: { __CARD_VERSIONS__: JSON.stringify(cardVersions()) },
+  define: { __CARD_VERSIONS__: JSON.stringify(cardVersions()), __CHARS_VERSION__: JSON.stringify(charsVersion()) },
   server: { proxy: { '/ws': { target: 'ws://localhost:8787', ws: true }, '/api': { target: 'http://localhost:8787', changeOrigin: false }, '/auth': { target: 'http://localhost:8787', changeOrigin: false } } },
 });
