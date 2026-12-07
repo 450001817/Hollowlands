@@ -500,8 +500,9 @@ function hintText(g: Game, prompt: Choice | null, idle: boolean, selUnit?: Unit,
   if (!idle) return '';
   if (selUnit) return `Move ${g.topDef(selUnit).name}`;
   if (selHand) return `Summon ${g.def(selHand).name} to your back row`;
-  if (s.phase === 'cast' && g.castable(0, false).length) return 'Cast a glowing spell';
-  if (g.canMovePhase(0) && g.movableUnits(0).length) return 'Move a husk';
+  // The phases run in order; say how to reach the next one so no one hunts for a dimmed hand.
+  if (s.phase === 'cast') return g.castable(0, false).length ? 'Cast a glowing spell, or press Move ▸' : 'Press Move ▸ to move a husk';
+  if (s.phase === 'move') return g.movableUnits(0).length ? 'Move a husk, or press Summon ▸' : 'Press Summon ▸ to summon a husk';
   if (g.canSummonPhase(0)) return 'Summon a husk';
   return '';
 }

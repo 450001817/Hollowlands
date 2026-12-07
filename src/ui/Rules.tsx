@@ -11,6 +11,7 @@ export function RulesPanel() {
         <li><b>Move</b> one husk 1 space forward, back or sideways, or use its <b>Command</b>. Moving onto an ally swaps places; onto an enemy starts a <b>Battle</b>.</li>
         <li><b>Summon</b> one husk from your hand onto an empty space in your back row.</li>
       </ol>
+      <p className="muted small">The phases go strictly in order: press the next-phase button (or N) to go from Cast to Move to Summon. Once you leave a phase you can't go back to it this turn.</p>
       <h2>Battles</h2>
       <p>The attacker may cast one Battle Spell, then the defender may. The husk with lower Power dies (both on a tie). If the defender dies, the attacker takes its space.</p>
       <h2>Winning</h2>

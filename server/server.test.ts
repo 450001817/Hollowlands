@@ -70,6 +70,11 @@ describe('online duels', () => {
     // Whoever is active (player 0 in their own view) summons a husk onto their back row.
     const [me, them] = sa.s.active === 0 ? [a, b] : [b, a];
     const mine = (await me.wait<Extract<ServerMsg, { t: 'state' }>>(isState)).s.players[0].hand[0];
+    // The phases run strictly in order: step from Cast through Move to reach Summon.
+    await me.send({ t: 'action', action: { kind: 'advance' } });
+    await me.wait((m) => m.t === 'state' && m.s.phase === 'move');
+    await me.send({ t: 'action', action: { kind: 'advance' } });
+    await me.wait((m) => m.t === 'state' && m.s.phase === 'summon');
     await me.send({ t: 'action', action: { kind: 'summon', iid: mine.iid, pos: { r: 2, c: 0 }, faceDown: false } });
     // Each sees it from their own side: at the bottom for its owner, at the top (turned around) for the opponent.
     const mineSeen = await me.wait<Extract<ServerMsg, { t: 'state' }>>((m) => m.t === 'state' && m.s.units.length === 1);

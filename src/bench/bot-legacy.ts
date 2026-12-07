@@ -146,7 +146,7 @@ function castCandidates(g: Game, p: PlayerId): BotAction[] {
   return out;
 }
 function moveCandidates(g: Game, p: PlayerId): BotAction[] {
-  if (!g.canMovePhase(p)) return [];
+  if (!g.canStillMove(p)) return [];
   const out: BotAction[] = [];
   for (const u of g.unitsOf(p)) {
     if (!g.canCommand(u)) continue;
@@ -156,7 +156,7 @@ function moveCandidates(g: Game, p: PlayerId): BotAction[] {
   return out;
 }
 function summonCandidates(g: Game, p: PlayerId): BotAction[] {
-  if (!g.canSummonPhase(p)) return [];
+  if (!g.canStillSummon(p)) return [];
   const out: BotAction[] = [];
   const seen = new Set<string>();
   for (const i of g.hand(p)) {
@@ -174,9 +174,9 @@ function summonCandidates(g: Game, p: PlayerId): BotAction[] {
 export async function applyAction(g: Game, p: PlayerId, a: BotAction) {
   switch (a.t) {
     case 'cast': return g.castAction(p, a.iid, a.target);
-    case 'move': return g.moveAction(p, a.uid, a.dest);
-    case 'command': return g.commandAction(p, a.uid);
-    case 'summon': return g.summonAction(p, a.iid, a.pos, a.faceDown);
+    case 'move': await g.advanceTo(p, 'move'); return g.moveAction(p, a.uid, a.dest);
+    case 'command': await g.advanceTo(p, 'move'); return g.commandAction(p, a.uid);
+    case 'summon': await g.advanceTo(p, 'summon'); return g.summonAction(p, a.iid, a.pos, a.faceDown);
   }
 }
 

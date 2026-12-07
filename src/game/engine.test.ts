@@ -77,12 +77,39 @@ describe('rules', () => {
     const u = g.unitsOf(0)[0];
     expect(g.moveOptions(u).some((x) => x.r === -1)).toBe(true);
     const handBefore = g.hand(0).length;
+    await g.advanceTo(0, 'move');
     await g.moveAction(0, u.uid, { r: -1, c: 1 });
     expect(g.pl(0).points).toBe(1);
     expect(g.s.winner).toBe(0); // one crossing wins
     expect(g.unitsOf(0).length).toBe(0);
     expect(g.hand(0).length).toBe(handBefore);
     expect(g.pl(0).purgatory.map((i) => i.cardId)).toEqual(['Drake']); // the scorer goes to Purgatory
+  });
+
+  it('phases run strictly in order: no summoning before the Summon phase, no moving in the Cast phase', async () => {
+    const deck = Array(20).fill('Drake');
+    const g = Game.create({ decks: [deck, deck], names: ['A', 'B'], seed: 1, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
+    await g.startAction();
+    const inst = g.hand(0)[0];
+    await g.run(async () => { g.removeFrom(g.hand(0), inst); await g.summonCard(0, inst, { r: 2, c: 1 }); });
+    const u = g.unitsOf(0)[0];
+    const card = g.hand(0)[0];
+    expect(g.s.phase).toBe('cast');
+    expect(g.canMovePhase(0)).toBe(false);
+    expect(g.canSummonPhase(0)).toBe(false);
+    await g.summonAction(0, card.iid, { r: 2, c: 0 }, false);
+    await g.moveAction(0, u.uid, { r: 1, c: 1 });
+    expect(g.s.phase).toBe('cast'); // both refused: casting is still open
+    expect(g.unitsOf(0).length).toBe(1);
+    await g.advancePhase(0);
+    expect(g.s.phase).toBe('move');
+    await g.summonAction(0, card.iid, { r: 2, c: 0 }, false);
+    expect(g.s.phase).toBe('move'); // still refused: moving is still open
+    await g.moveAction(0, u.uid, { r: 1, c: 1 });
+    expect(g.s.phase).toBe('summon');
+    await g.summonAction(0, card.iid, { r: 2, c: 0 }, false);
+    expect(g.unitsOf(0).length).toBe(2);
+    expect(g.s.phase).toBe('end');
   });
 
   it('damage kills at Power and heals at end of turn', async () => {
@@ -131,6 +158,7 @@ describe('rules', () => {
       const b = g.hand(1)[0]; g.removeFrom(g.hand(1), b); await g.summonCard(1, b, { r: 0, c: 0 });
     });
     const drake = g.unitsOf(0)[0];
+    await g.advanceTo(0, 'move');
     await g.moveAction(0, drake.uid, { r: 0, c: 0 });
     expect(g.unitsOf(1).length).toBe(0);
     expect(g.pl(1).souls.map((i) => i.cardId)).toEqual(['GoblinWarrior']);
@@ -190,6 +218,7 @@ describe('battle stage events', () => {
       const b = g.hand(1)[0]; g.removeFrom(g.hand(1), b); await g.summonCard(1, b, { r: 0, c: 0 });
     });
     const drake = g.unitsOf(0)[0];
+    await g.advanceTo(0, 'move');
     await g.moveAction(0, drake.uid, { r: 0, c: 0 }); // Drake 5 attacks Giant Crab 2 (+4 defending = 6)
     const ev = g.fx.filter((f) => f.kind === 'battle');
     expect(ev.map((f) => f.kind === 'battle' && f.stage)).toEqual(['start', 'resolve']);
@@ -378,6 +407,7 @@ describe('Undead Skeleton revive inside a Horde', () => {
     const lord = await (async () => { await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'VampireDeathlord' }, { r: 1, c: 1 }); }); return g.unitAt({ r: 1, c: 1 })!; })();
     await g.run(async () => { await g.summonCard(1, { iid: g.newIid(), cardId: 'Bludwurm' }, { r: 0, c: 1 }); });
     expect(g.power(lord)).toBe(g.power(g.unitAt({ r: 0, c: 1 })!));
+    await g.advanceTo(0, 'move');
     await g.moveAction(0, lord.uid, { r: 0, c: 1 });
     expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'VampireDeathlord')).toBe(false);
     expect(g.pl(0).purgatory.some((i) => i.cardId === 'VampireDeathlord')).toBe(true);

@@ -1079,15 +1079,29 @@ export class Game {
 
   // ---------- public actions (validated) ----------
   movableUnits(p: PlayerId) {
-    if (this.s.active !== p || this.s.moved || this.s.phase === 'end' || this.s.phase === 'summon' && this.s.moved) return [];
+    if (!this.canMovePhase(p)) return [];
     return this.unitsOf(p).filter((u) => this.canCommand(u) && (this.moveOptions(u).length || this.commandAvailable(u)));
   }
   commandAvailable(u: Unit) {
     const c = this.active(u) ? this.topDef(u).command : undefined;
     return !!c && this.canCommand(u) && c.can(this, u);
   }
-  canMovePhase(p: PlayerId) { return this.s.active === p && !this.s.moved && (this.s.phase === 'cast' || this.s.phase === 'move') && !this.s.winner; }
-  canSummonPhase(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase !== 'end' && !this.s.winner; }
+  /** The phases run strictly in order: moving needs the Move phase, summoning the Summon phase (advance to reach them). */
+  canMovePhase(p: PlayerId) { return this.s.active === p && !this.s.moved && this.s.phase === 'move' && !this.s.winner; }
+  canSummonPhase(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase === 'summon' && !this.s.winner; }
+  /** Whether p can still move this turn, now or after advancing to the Move phase (for bots planning a turn). */
+  canStillMove(p: PlayerId) { return this.s.active === p && !this.s.moved && (this.s.phase === 'cast' || this.s.phase === 'move') && !this.s.winner; }
+  /** Whether p can still summon this turn, now or after advancing to the Summon phase (for bots planning a turn). */
+  canStillSummon(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase !== 'end' && !this.s.winner; }
+  /** Advance (never back) until the given phase is reached. */
+  async advanceTo(p: PlayerId, phase: 'move' | 'summon') {
+    const order: GameState['phase'][] = ['cast', 'move', 'summon', 'end'];
+    while (this.s.active === p && !this.s.winner && order.indexOf(this.s.phase) < order.indexOf(phase)) {
+      const was = this.s.phase;
+      await this.advancePhase(p);
+      if (this.s.phase === was) return; // busy: nothing advanced
+    }
+  }
 
   castAction(p: PlayerId, iid: number, target?: any) {
     return this.run(async () => { if (this.canCastNow(p, iid, false)) await this.castSpell(p, iid, { target }); });
