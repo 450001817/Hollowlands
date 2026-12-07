@@ -59,7 +59,7 @@ export const DRAFT_TOTAL = PACK_SIZE * 3;
 /** Decks are built to exactly this many cards from everything a player owns. */
 export const DECK_SIZE = 20;
 /** Challenging another player's shade: +1 empowerment on a win for every CHALLENGE_RATE soul wagered. */
-export const CHALLENGE_RATE = 3;
+export const CHALLENGE_RATE = 2;
 /** Chance that a pack's rare slot actually holds a rare. */
 export const RARE_CHANCE = 0.25;
 export const SPELL_SLOTS = 2;
