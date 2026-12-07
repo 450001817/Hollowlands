@@ -30,19 +30,19 @@ export const HAIR_COLORS: { name: string; ramp: Ramp }[] = [
   { name: 'Bleached straw', ramp: ['#2e281a', '#5a4f33', '#8a7b52', '#b5a575', '#dccd9c'] },
 ];
 export const HAIRS: Record<Sex, string[]> = {
-  m: ['Bald', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids'],
-  f: ['Shorn', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids'],
+  m: ['Bald', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids', 'Ragged crop', 'Dreadlocks', 'Shaved crest'],
+  f: ['Shorn', 'Thin wisps', 'Long and lank', 'Matted braid', 'Topknot', 'Tangled mane', 'Twin braids', 'Ragged crop', 'Dreadlocks', 'Shaved crest'],
 };
 /** The hairstyles offered (indices into HAIRS and the art kit). Topknot (4) and Twin braids (6) are withdrawn for now. */
-export const HAIR_CHOICES = [0, 1, 2, 3, 5];
+export const HAIR_CHOICES = [0, 1, 2, 3, 5, 7, 8, 9];
 /** What a withdrawn hairstyle shows as, for characters made before it was withdrawn. */
 const HAIR_STANDIN: Record<number, number> = { 4: 2, 6: 3 };
 export const hairShown = (hair: number) => HAIR_STANDIN[hair] ?? hair;
 export const FACES: Record<Sex, string[]> = {
-  m: ['Hollow-eyed', 'Scarred', 'Sewn eye', 'Rune-branded', 'Ash-painted', 'Blood tears'],
-  f: ['Hollow-eyed', 'Scarred', 'Sewn eye', 'Rune-branded', 'Ash-painted', 'Blood tears'],
+  m: ['Hollow-eyed', 'Scarred', 'Sewn eye', 'Rune-branded', 'Ash-painted', 'Blood tears', 'Milk-blind', 'Grave coin', 'Black veins'],
+  f: ['Hollow-eyed', 'Scarred', 'Sewn eye', 'Rune-branded', 'Ash-painted', 'Blood tears', 'Milk-blind', 'Grave coin', 'Black veins'],
 };
-export const ROBES: string[] = ['Tattered grey', 'Bone shaman', 'Blood cultist', 'Frost mantle', 'Drowned shroud', 'Thorn vestment', 'Ember-scorched'];
+export const ROBES: string[] = ['Tattered grey', 'Bone shaman', 'Blood cultist', 'Frost mantle', 'Drowned shroud', 'Thorn vestment', 'Ember-scorched', "Gravedigger's burlap", 'Fallen priest', 'Raven mantle'];
 
 export const DEFAULT_LOOK: Look = { sex: 'm', skin: 0, hair: 1, hairColor: 0, face: 0, robe: 0 };
 

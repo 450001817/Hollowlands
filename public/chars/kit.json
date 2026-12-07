@@ -29,6 +29,18 @@
    },
    {
     "hair": "m/hair-6-hair.png"
+   },
+   {
+    "skin": "m/hair-7-skin.png",
+    "hair": "m/hair-7-hair.png"
+   },
+   {
+    "skin": "m/hair-8-skin.png",
+    "hair": "m/hair-8-hair.png"
+   },
+   {
+    "skin": "m/hair-9-skin.png",
+    "hair": "m/hair-9-hair.png"
    }
   ],
   "face": [
@@ -52,6 +64,18 @@
    {
     "rest": "m/face-5-rest.png",
     "skin": "m/face-5-skin.png"
+   },
+   {
+    "rest": "m/face-6-rest.png",
+    "skin": "m/face-6-skin.png"
+   },
+   {
+    "rest": "m/face-7-rest.png",
+    "skin": "m/face-7-skin.png"
+   },
+   {
+    "rest": "m/face-8-rest.png",
+    "skin": "m/face-8-skin.png"
    }
   ],
   "robe": [
@@ -82,6 +106,18 @@
    {
     "rest": "m/robe-6-rest.png",
     "skin": "m/robe-6-skin.png"
+   },
+   {
+    "rest": "m/robe-7-rest.png",
+    "skin": "m/robe-7-skin.png"
+   },
+   {
+    "rest": "m/robe-8-rest.png",
+    "skin": "m/robe-8-skin.png"
+   },
+   {
+    "rest": "m/robe-9-rest.png",
+    "skin": "m/robe-9-skin.png"
    }
   ]
  },
@@ -113,6 +149,18 @@
    },
    {
     "hair": "f/hair-6-hair.png"
+   },
+   {
+    "skin": "f/hair-7-skin.png",
+    "hair": "f/hair-7-hair.png"
+   },
+   {
+    "skin": "f/hair-8-skin.png",
+    "hair": "f/hair-8-hair.png"
+   },
+   {
+    "skin": "f/hair-9-skin.png",
+    "hair": "f/hair-9-hair.png"
    }
   ],
   "face": [
@@ -136,6 +184,18 @@
    {
     "rest": "f/face-5-rest.png",
     "skin": "f/face-5-skin.png"
+   },
+   {
+    "rest": "f/face-6-rest.png",
+    "skin": "f/face-6-skin.png"
+   },
+   {
+    "rest": "f/face-7-rest.png",
+    "skin": "f/face-7-skin.png"
+   },
+   {
+    "rest": "f/face-8-rest.png",
+    "skin": "f/face-8-skin.png"
    }
   ],
   "robe": [
@@ -166,6 +226,18 @@
    {
     "rest": "f/robe-6-rest.png",
     "skin": "f/robe-6-skin.png"
+   },
+   {
+    "rest": "f/robe-7-rest.png",
+    "skin": "f/robe-7-skin.png"
+   },
+   {
+    "rest": "f/robe-8-rest.png",
+    "skin": "f/robe-8-skin.png"
+   },
+   {
+    "rest": "f/robe-9-rest.png",
+    "skin": "f/robe-9-skin.png"
    }
   ]
  },
