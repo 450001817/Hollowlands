@@ -163,6 +163,10 @@ for (const sex of ['m', 'f']) {
       if (isHair && c.lum < 120 && (x <= 59 || x >= 69)) { hanging.push([i, c.lum, x, y, c]); continue; }
       if (e.robe !== undefined && y >= 28) {
         if (handOrFoot(x, y) && c.sat < 30 && c.lum > 90) continue; // a redrawn hand or foot stays the base's
+        // Below the sleeve cuff a robe never draws on the hand: edits redraw its outline a pixel off and line its
+        // fingers, which painted over the hand turns it into a dark blob (and fights the rig's hand frames).
+        if (y >= 76 && HANDS.some(([x0, y0, x1, y1]) => x >= x0 - 1 && x <= x1 + 1 && y <= y1 + 2)
+          && (c.lum < 70 || [0, 1, -1, N, -N].some((o) => base[(p + o) * 4 + 3] > 40))) continue;
         put(robe, i, c.r, c.g, c.b);
       }
     }
@@ -182,6 +186,17 @@ for (const sex of ['m', 'f']) {
       const hairCuts = shadeCuts(hairPx.filter(([i, l]) => !ring(i, l)).map(([, l]) => l));
       const hb = Buffer.alloc(N * N * 4);
       for (const [i, l] of hairPx) { const v = ring(i, l) ? 0 : shade(l, hairCuts); put(hb, i, v, v, v); }
+      // Specks: a hair pixel with at most one hair pixel round it is noise from the edit, not a strand.
+      for (let pass = 0; pass < 2; pass++) {
+        const drop = [];
+        for (const [i] of hairPx) {
+          const q = i / 4;
+          if (!hb[i + 3]) continue;
+          const n = [-N - 1, -N, -N + 1, -1, 1, N - 1, N, N + 1].filter((o) => hb[(q + o) * 4 + 3]).length;
+          if (n <= 1) drop.push(i);
+        }
+        for (const i of drop) hb[i + 3] = 0;
+      }
       k.hair[e.hair] = { hair: await write(`${sex}-hair-${e.hair}`, hb) };
       report.push(`${sex} hair ${e.hair}: ${hairPx.length}px`);
     }

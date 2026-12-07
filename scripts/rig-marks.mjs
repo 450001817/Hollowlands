@@ -139,6 +139,27 @@ export function drawHair(hair, head, N) {
     return pts;
   };
 
+  if (hair === 1) {
+    // Thin wisps: a balding scalp with a few strands combed across it, and straggly strands hanging past the ears.
+    for (const d of [-4, -1, 2, 5]) {
+      for (let y = top + 1; y <= top + 6; y++) {
+        const x = Math.round(cx + d * (1 + (y - top) * 0.25));
+        const [L, R] = rows[y];
+        if (x <= L || x >= R) continue;
+        P(x, y, (y + d) % 3 ? 192 : 128);
+      }
+    }
+    for (const s of [-1, 1]) for (const k of [0, 1, 2]) {
+      const len = 12 + k * 3 + (s > 0 ? 2 : 0), y0 = top + 3 + k;
+      for (let y = y0; y <= y0 + len; y++) {
+        const [L, R] = rows[Math.min(y, top + 22)];
+        const x = (s < 0 ? L : R) + s * (k === 1 ? 2 : 1) + (k === 2 ? -s : 0) + Math.round(Math.sin(y * 0.45 + k * 2) * 0.7);
+        P(x, y, y > y0 + len - 2 ? 128 : (y + k) % 4 ? 192 : 255);
+        if (!has(x + s, y)) P(x + s, y, 0); // a dark edge against the background
+      }
+    }
+    return out;
+  }
   if (hair === 3) {
     // Matted braid: a heavy matted cap and one thick braid over the left shoulder.
     cap(top + 4, top + 9, (x, y) => [128, 192, 192, 255][Math.floor(hash(Math.floor((x - cx) / 2), Math.floor(y / 2), 3) * 4)] - (y > top + 5 ? 64 : 0));
