@@ -2,7 +2,7 @@
 // through the same code the game uses (src/ui/character.ts).
 import { FACES, HAIRS, HAIR_CHOICES, ROBES, type Look } from '../campaign/profile';
 import { drawLook, loadKit } from '../ui/character';
-import { blend, OUT_H, OUT_W, OX, OY, POSES, type PoseName } from './rig';
+import { blend, OUT_H, OUT_W, OX, OY, POSES, type Pose, type PoseName } from './rig';
 
 await loadKit();
 const root = document.getElementById('sheet')!;
@@ -23,11 +23,11 @@ function row(title: string, figs: HTMLElement[]) {
   root.append(h, r);
 }
 // ?heads=m|f: every hairstyle and face mark as enlarged head close-ups.
-function head(look: Look, label: string) {
+function head(look: Look, label: string, pose: Pose = POSES.idle, box = [OX + 38, OY + 8, 52, 44], z = 6) {
   const src = document.createElement('canvas');
   src.width = OUT_W; src.height = OUT_H;
-  drawLook(src.getContext('2d', { willReadFrequently: true })!, look, POSES.idle, false);
-  const [x, y, w, h] = [OX + 38, OY + 8, 52, 44], z = 6;
+  drawLook(src.getContext('2d', { willReadFrequently: true })!, look, pose, false);
+  const [x, y, w, h] = box;
   const f = document.createElement('figure'), c = document.createElement('canvas');
   c.width = w * z; c.height = h * z;
   c.style.cssText = `width:${w * z}px !important;height:${h * z}px !important`;
@@ -38,6 +38,15 @@ function head(look: Look, label: string) {
   f.append(c, cap);
   return f;
 }
+// ?hinge=m|f: the right shoulder and elbow close up, swept through their range, to check the joints' seams.
+if (params.has('hinge')) {
+  const sex = (params.get('hinge') || 'm') as 'm' | 'f';
+  const look: Look = { sex, skin, hair: 0, hairColor, face: 0, robe: +(params.get('robe') ?? 0) };
+  const box = [OX + 60, OY + 14, 50, 50];
+  const at = (s: number, e: number): Pose => ({ ...POSES.idle, R: { s, e, w: 0, h: 'rest' } });
+  row('shoulder (elbow straight)', [0, 20, 45, 70, 90, 120, 150].map((a) => head(look, `${a}°`, at(a, 0), box, 5)));
+  row('elbow (shoulder at 60°)', [-40, -20, 0, 30, 60, 90].map((a) => head(look, `${a}°`, at(60, a), box, 5)));
+} else
 if (params.has('heads')) {
   const sex = (params.get('heads') || 'm') as 'm' | 'f';
   const look: Look = { sex, skin, hair: 0, hairColor, face: 0, robe: +(params.get('robe') ?? 0) };

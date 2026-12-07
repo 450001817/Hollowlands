@@ -41,9 +41,26 @@ const ARM_REACH = 7, HAND_REACH = 7.5;
 const HAND_REACH_OUT = 13;
 
 export type Side = 'L' | 'R';
-export type PartId = 'torso' | 'head' | 'Lupper' | 'Lfore' | 'Lhand' | 'Rupper' | 'Rfore' | 'Rhand';
-/** Draw order: upper arms tuck under the torso's shoulders, forearms and hands come in front of everything. */
-const ORDER: PartId[] = ['Lupper', 'Rupper', 'torso', 'head', 'Lfore', 'Rfore', 'Lhand', 'Rhand'];
+export type PartId = 'torso' | 'head' | 'Lupper' | 'Lcap' | 'Lfore' | 'Lhand' | 'Rupper' | 'Rcap' | 'Rfore' | 'Rhand';
+/**
+ * Draw order: upper arms tuck under the torso's shoulders; the shoulder caps cover the seam; forearms and hands come
+ * in front of everything.
+ */
+const ORDER: PartId[] = ['Lupper', 'Rupper', 'torso', 'Lcap', 'Rcap', 'head', 'Lfore', 'Rfore', 'Lhand', 'Rhand'];
+/**
+ * The shoulder cap: the round of the shoulder (the ball, and the arm's top just past it), drawn over the seam and
+ * turned half as far as the arm. Between the torso's line (not turned) and the arm's (turned all the way) it makes a
+ * curve, so a raised arm grows out of a rounded shoulder instead of meeting the torso at a corner.
+ */
+const CAP_R = 6.5;
+/**
+ * How far the cap turns for a shoulder angle: half the arm's, so it bridges torso and arm; past 100° it catches up
+ * with the arm (at full raise half a turn would leave it pointing out sideways as a lump), lying along it by 150°.
+ */
+const capTurn = (s: number) => {
+  const a = Math.abs(s), sign = Math.sign(s);
+  return sign * (a <= 100 ? a / 2 : Math.min(a, 50 + (a - 100) * 2));
+};
 /** Hand shapes a pose can use: the hand as drawn, or one of the alternative hands in the kit. */
 export type HandFrame = 'rest' | 'open' | 'fist' | 'point';
 export const HAND_FRAMES: HandFrame[] = ['rest', 'open', 'fist', 'point'];
@@ -121,6 +138,12 @@ export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Recor
   /** Past the wrist, along the forearm. */
   const hand = (j: ArmJoints, x: number, y: number) => (x - j.wrist[0]) * (j.wrist[0] - j.elbow[0]) + (y - j.wrist[1]) * (j.wrist[1] - j.elbow[1]) > 0;
   const near = (p: P, x: number, y: number, r: number) => Math.hypot(x - p[0], y - p[1]) <= r;
+  /** On the outer side of the upper arm's bone (away from the body), give or take a pixel: the round of the shoulder. */
+  const outer = (side: Side, x: number, y: number) => {
+    const j = sk[side], dx = j.elbow[0] - j.shoulder[0], dy = j.elbow[1] - j.shoulder[1];
+    const nx = Math.abs(dy) * (side === 'L' ? -1 : 1), ny = -Math.abs(dx); // perpendicular, outward and up
+    return (x - j.shoulder[0]) * nx + (y - j.shoulder[1]) * ny >= -Math.hypot(dx, dy);
+  };
   /** Which parts a pixel is drawn in (more than one near a joint). */
   const partsOf = (x: number, y: number): PartId[] => {
     if (y < sk.neck[1]) return ['head'];
@@ -136,14 +159,39 @@ export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Recor
       }
       const out: PartId[] = [`${side}upper`];
       if (near(j.elbow, x, y, ELBOW_BALL)) out.push(`${side}fore`);
-      if (near(j.shoulder, x, y, SHOULDER_BALL)) out.push('torso');
+      // The torso keeps the armpit side of the ball (it fills the seam under a raised arm); the outer round is the
+      // cap's, or the torso would keep the resting shoulder as a lump beside a raised arm.
+      if (near(j.shoulder, x, y, SHOULDER_BALL) && !outer(side, x, y)) out.push('torso');
       return out;
     }
     // The torso's side of the shoulder ball goes with the arm too, so the arm's end is round under the shoulder.
     for (const side of ['L', 'R'] as Side[]) if (near(sk[side].shoulder, x, y, SHOULDER_BALL)) return ['torso', `${side}upper`];
     return ['torso'];
   };
-  const ids = Array.from({ length: N * N }, (_, q) => partsOf(q % N, Math.floor(q / N)));
+  const withCap = (x: number, y: number): PartId[] => {
+    const ids = partsOf(x, y);
+    for (const side of ['L', 'R'] as Side[]) {
+      // Only the outer round (away from the body); the armpit side stays under the torso, or it would swing out
+      // from the side as a lump when the arm is raised.
+      if (ids.includes(`${side}upper`) && near(sk[side].shoulder, x, y, CAP_R) && outer(side, x, y)) return [...ids, `${side}cap`];
+    }
+    return ids;
+  };
+  const ids = Array.from({ length: N * N }, (_, q) => withCap(q % N, Math.floor(q / N)));
+  /**
+   * The art's own outline round the hinges: dark pixels on the figure's edge near a shoulder or elbow. They are left
+   * out of every part, because once a part turns they would lie inside the figure as a crease; drawPose's outline,
+   * drawn round the posed figure, replaces them.
+   */
+  const lum = (d: ImageData, i: number) => 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+  const top = (q: number) => { for (let k = datas.length - 1; k >= 0; k--) if (datas[k].data[q * 4 + 3] > 40) return k; return -1; };
+  const nearHinge = (x: number, y: number) => (['L', 'R'] as Side[]).some((s) => near(sk[s].shoulder, x, y, SHOULDER_BALL + 4) || near(sk[s].elbow, x, y, ELBOW_BALL + 3));
+  const seam = new Uint8Array(N * N);
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+    const q = y * N + x, k = top(q);
+    if (k < 0 || !nearHinge(x, y) || y < sk.neck[1] || lum(datas[k], q * 4) >= 50) continue;
+    if ([q - 1, q + 1, q - N, q + N].some((o) => !solid(o % N, Math.floor(o / N)))) seam[q] = 1;
+  }
   /**
    * Pixels of the given parts, from layers drawn bottom to top. With `handOwn`, the hand itself (past the wrist ball)
    * comes from the first layer alone: robe layers carry the outline of the hand they were drawn over, which would
@@ -154,6 +202,7 @@ export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Recor
     for (const id of want) pdata[id] = new ImageData(N, N);
     for (let q = 0; q < N * N; q++) {
       const i = q * 4;
+      if (seam[q] && !handOwn) continue;
       const own = handOwn && ids[q].length === 1 && ids[q][0].endsWith('hand');
       for (const d of own ? layers.slice(0, 1) : layers) {
         if (d.data[i + 3] <= 40) continue;
@@ -216,6 +265,7 @@ export function drawPose(ctx: CanvasRenderingContext2D, parts: Parts, sk: Skelet
   for (const side of ['L', 'R'] as Side[]) {
     const j = sk[side], sign = side === 'L' ? 1 : -1, a = p[side];
     m[`${side}upper`] = about(body, j.shoulder, sign * a.s);
+    m[`${side}cap`] = about(body, j.shoulder, sign * capTurn(a.s));
     m[`${side}fore`] = about(m[`${side}upper`], j.elbow, sign * a.e);
     m[`${side}hand`] = about(m[`${side}fore`], j.wrist, sign * (a.w ?? 0));
   }
@@ -230,8 +280,52 @@ export function drawPose(ctx: CanvasRenderingContext2D, parts: Parts, sk: Skelet
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const d = ctx.getImageData(0, 0, OUT_W, OUT_H);
   for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] >= 110 ? 255 : 0;
+  // Round the hinges: near each shoulder and elbow (where they are now), fill the notches the turn left.
+  const hinges: [number, number][] = [];
+  for (const side of ['L', 'R'] as Side[]) {
+    const j = sk[side];
+    for (const [mm, pt] of [[m[`${side}upper`], j.shoulder], [m[`${side}fore`], j.elbow]] as [DOMMatrix, P][]) {
+      const q = mm.transformPoint(new DOMPoint(pt[0], pt[1]));
+      hinges.push([q.x, q.y]);
+    }
+  }
+  fillNotches(d, hinges, HINGE_FILL_R);
   if (outlineCol) outline(d, outlineCol, 255);
   ctx.putImageData(d, 0, 0);
+}
+
+/** How far from a hinge notches are filled. */
+const HINGE_FILL_R = 10;
+/**
+ * Fill notches near the given points: an empty pixel with at least 5 of its 8 neighbours filled is a dent in the
+ * outline (a convex edge never has more than 3), so it takes its filled neighbours' most common colour. Two passes
+ * round off a two-pixel dent; edges that bulge out are left alone.
+ */
+export function fillNotches(d: ImageData, at: [number, number][], r: number) {
+  const w = d.width, h = d.height, px = d.data;
+  for (let pass = 0; pass < 2; pass++) {
+    const fills: [number, number][] = [];
+    for (const [cx, cy] of at) {
+      for (let y = Math.max(1, Math.floor(cy - r)); y <= Math.min(h - 2, Math.ceil(cy + r)); y++) {
+        for (let x = Math.max(1, Math.floor(cx - r)); x <= Math.min(w - 2, Math.ceil(cx + r)); x++) {
+          if (px[(y * w + x) * 4 + 3] || Math.hypot(x - cx, y - cy) > r) continue;
+          const cols = new Map<number, number>();
+          let n = 0, best = -1, bestN = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const k = ((y + dy) * w + x + dx) * 4;
+            if (!px[k + 3]) continue;
+            n++;
+            const key = k, c = (px[k] << 16) | (px[k + 1] << 8) | px[k + 2], cn = (cols.get(c) ?? 0) + 1;
+            cols.set(c, cn);
+            if (cn > bestN) { bestN = cn; best = key; }
+          }
+          if (n >= 5) fills.push([(y * w + x) * 4, best]);
+        }
+      }
+    }
+    for (const [k, from] of fills) { px[k] = px[from]; px[k + 1] = px[from + 1]; px[k + 2] = px[from + 2]; px[k + 3] = 255; }
+  }
 }
 
 /** A bold outline: every empty pixel touching the figure (including diagonally) is filled with `col`. */
