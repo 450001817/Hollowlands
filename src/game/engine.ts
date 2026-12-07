@@ -831,8 +831,12 @@ export class Game {
     const a = this.unit(b.attacker), d = this.unit(b.defender);
     // Show the outcome on the battle stage (bump & shatter) before anything leaves the board.
     const sa = this.battleSide(b.attacker, start?.att), sd = this.battleSide(b.defender, start?.def);
+    // Each side deals its Power as combat damage to the other, on top of any damage already taken this turn (spells):
+    // a husk dies once its total damage reaches its Power. With no earlier damage this is "the lower Power dies".
+    const pa = a ? this.power(a) : 0, pd = d ? this.power(d) : 0;
+    const aDies = !!a && !!d && a.damage + pd >= pa, dDies = !!a && !!d && d.damage + pa >= pd;
     const outcome: BattleOutcome = b.ended ? 'ended' : !a && !d ? 'both' : !d ? 'att' : !a ? 'def'
-      : sa!.power > sd!.power ? 'att' : sd!.power > sa!.power ? 'def' : 'both';
+      : aDies && dDies ? 'both' : dDies ? 'att' : 'def';
     if (sa && sd) {
       this.pushFx({ kind: 'battle', bid: start?.bid ?? ++this.battleSeq, stage: 'resolve', att: sa, def: sd, outcome });
       await this.beat(5);
@@ -843,9 +847,16 @@ export class Game {
       await this.afterBattle(a, d, false, false);
       return;
     }
-    const pa = this.power(a), pd = this.power(d);
-    this.log(`${this.topDef(a).name} (${pa}) vs ${this.topDef(d).name} (${pd}).`);
-    const losers = pa < pd ? [a] : pd < pa ? [d] : [a, d];
+    const hurt = (u: Unit) => (u.damage ? ` with ${u.damage} damage` : '');
+    this.log(`${this.topDef(a).name} (${pa}${hurt(a)}) vs ${this.topDef(d).name} (${pd}${hurt(d)}).`);
+    const losers = [...(aDies ? [a] : []), ...(dDies ? [d] : [])];
+    // The survivor keeps the combat damage it took until the end of the turn, like any other damage.
+    for (const [u, n] of [[a, pd], [d, pa]] as [Unit, number][]) {
+      if (losers.includes(u) || n <= 0) continue;
+      u.damage += n;
+      this.log(`${this.topDef(u).name} suffers ${n} combat damage.`);
+      this.pushFx({ kind: 'damage', uid: u.uid, amount: n });
+    }
     // Both sides of a tie die together: neither one's death is "another husk dying" for the other.
     this.dyingTogether = new Set(losers.flatMap((l) => l.stack.map((i) => i.iid)));
     try {
@@ -1079,29 +1090,15 @@ export class Game {
 
   // ---------- public actions (validated) ----------
   movableUnits(p: PlayerId) {
-    if (!this.canMovePhase(p)) return [];
+    if (this.s.active !== p || this.s.moved || this.s.phase === 'end' || this.s.phase === 'summon' && this.s.moved) return [];
     return this.unitsOf(p).filter((u) => this.canCommand(u) && (this.moveOptions(u).length || this.commandAvailable(u)));
   }
   commandAvailable(u: Unit) {
     const c = this.active(u) ? this.topDef(u).command : undefined;
     return !!c && this.canCommand(u) && c.can(this, u);
   }
-  /** The phases run strictly in order: moving needs the Move phase, summoning the Summon phase (advance to reach them). */
-  canMovePhase(p: PlayerId) { return this.s.active === p && !this.s.moved && this.s.phase === 'move' && !this.s.winner; }
-  canSummonPhase(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase === 'summon' && !this.s.winner; }
-  /** Whether p can still move this turn, now or after advancing to the Move phase (for bots planning a turn). */
-  canStillMove(p: PlayerId) { return this.s.active === p && !this.s.moved && (this.s.phase === 'cast' || this.s.phase === 'move') && !this.s.winner; }
-  /** Whether p can still summon this turn, now or after advancing to the Summon phase (for bots planning a turn). */
-  canStillSummon(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase !== 'end' && !this.s.winner; }
-  /** Advance (never back) until the given phase is reached. */
-  async advanceTo(p: PlayerId, phase: 'move' | 'summon') {
-    const order: GameState['phase'][] = ['cast', 'move', 'summon', 'end'];
-    while (this.s.active === p && !this.s.winner && order.indexOf(this.s.phase) < order.indexOf(phase)) {
-      const was = this.s.phase;
-      await this.advancePhase(p);
-      if (this.s.phase === was) return; // busy: nothing advanced
-    }
-  }
+  canMovePhase(p: PlayerId) { return this.s.active === p && !this.s.moved && (this.s.phase === 'cast' || this.s.phase === 'move') && !this.s.winner; }
+  canSummonPhase(p: PlayerId) { return this.s.active === p && !this.s.summoned && this.s.phase !== 'end' && !this.s.winner; }
 
   castAction(p: PlayerId, iid: number, target?: any) {
     return this.run(async () => { if (this.canCastNow(p, iid, false)) await this.castSpell(p, iid, { target }); });

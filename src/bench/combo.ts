@@ -25,12 +25,12 @@ function actions(g: Game, p: PlayerId): BotAction[] {
     if (t) t.forEach((target, k) => out.push({ t: 'cast', iid, target: d.target?.kind === 'line' ? k : target }));
     else out.push({ t: 'cast', iid });
   }
-  if (g.canStillMove(p)) for (const u of g.unitsOf(p)) {
+  if (g.canMovePhase(p)) for (const u of g.unitsOf(p)) {
     if (!g.canCommand(u)) continue;
     for (const dest of g.moveOptions(u)) out.push({ t: 'move', uid: u.uid, dest });
     if (g.commandAvailable(u)) out.push({ t: 'command', uid: u.uid });
   }
-  if (g.canStillSummon(p)) {
+  if (g.canSummonPhase(p)) {
     const seen = new Set<string>();
     for (const i of g.hand(p)) {
       if (seen.has(i.cardId)) continue;

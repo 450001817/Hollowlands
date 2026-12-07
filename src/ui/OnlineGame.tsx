@@ -45,6 +45,16 @@ export function OnlineGameScreen({ onMatchChange, resume }: { onMatchChange: (b:
         onExit={() => connection.leaveMatch()} />
     );
   }
+  // Watching another player's match (your own deck is ready, or your duel is over).
+  const w = on.watching;
+  if (c && w?.game) {
+    return (
+      <Match key={w.matchId} game={w.game} spectating title={`Watching · ${w.title ?? `${w.game.s.players[0].name} vs ${w.game.s.players[1].name}`}`}
+        musicPlace={(w.theme as MusicPlace | undefined) ?? 'Acropolis'}
+        duelists={{ left: characterUrl(w.looks[0], !!w.oppSprite || !!w.souls), right: w.oppSprite ?? characterUrl(w.looks[1], !!w.souls) }}
+        onExit={() => connection.stopWatching()} />
+    );
+  }
   if (c) {
     return (
       <>

@@ -17,20 +17,22 @@ export class OnlineGame extends Game {
   readonly online = true;
   drawOffer: MatchView['draw'] = 'none';
   oppAway?: number;
-  constructor(private conn: Connection, s: GameState) { super(s, [NO_AGENT, NO_AGENT], false, 0); }
+  /** Watching someone else's match: nothing can be done in it. */
+  readonly spectating: boolean;
+  constructor(private conn: Connection, s: GameState, spectating = false) { super(s, [NO_AGENT, NO_AGENT], false, 0); this.spectating = spectating; }
 
   /** A new view from the server: the state, new visual events and any choice waiting on this player. */
   apply(v: MatchView) {
     this.s = v.s;
     for (const f of v.fx) this.fx.push(f);
     if (this.fx.length > 60) this.fx.splice(0, this.fx.length - 60);
-    this.prompt = v.prompt ? { p: 0, choice: v.prompt, resolve: (x: unknown) => this.conn.send({ t: 'answer', v: x }) } : null;
+    this.prompt = v.prompt && !this.spectating ? { p: 0, choice: v.prompt, resolve: (x: unknown) => this.conn.send({ t: 'answer', v: x }) } : null;
     this.busy = v.busy;
     this.drawOffer = v.draw;
     this.oppAway = v.oppAway;
     this.emit();
   }
-  private act(a: Action) { this.conn.send({ t: 'action', action: a }); return Promise.resolve(); }
+  private act(a: Action) { if (!this.spectating) this.conn.send({ t: 'action', action: a }); return Promise.resolve(); }
   override answer(v: unknown) { const pr = this.prompt; if (pr) { this.prompt = null; pr.resolve(v); this.emit(); } }
   override summonAction(_p: PlayerId, iid: number, pos: Pos, faceDown: boolean) { return this.act({ kind: 'summon', iid, pos, faceDown }); }
   override moveAction(_p: PlayerId, uid: number, dest: Pos) { return this.act({ kind: 'move', uid, dest }); }
@@ -60,6 +62,8 @@ export interface OnlineState {
   campaign: OnlineCampaign | null;
   /** The current battle's title, region and the wild husk's sprite (in a full game). */
   matchInfo: { title?: string; theme?: string; oppSprite?: string; souls?: boolean } | null;
+  /** Another player's match being watched (full games), and its result once it's over. */
+  watching: { game: OnlineGame | null; matchId: string; title?: string; theme?: string; oppSprite?: string; souls?: boolean; looks: [Look, Look]; ended: boolean } | null;
 }
 const GAME_KEY = 'hollowlands.online.game';
 /** Battle steps with animations are shown at least this far apart (ms)… */
@@ -74,7 +78,7 @@ export class Connection {
   private listeners = new Set<() => void>();
   private hello: { name: string; look: Look } | null = null;
   private retry = 0;
-  state: OnlineState = { status: 'offline', queued: false, room: null, error: null, game: null, you: null, opp: null, ended: null, lobby: null, campaign: null, matchInfo: null };
+  state: OnlineState = { status: 'offline', queued: false, room: null, error: null, game: null, you: null, opp: null, ended: null, lobby: null, campaign: null, matchInfo: null, watching: null };
 
   subscribe(f: () => void) { this.listeners.add(f); return () => { this.listeners.delete(f); }; }
   private set(p: Partial<OnlineState>) { this.state = { ...this.state, ...p }; this.listeners.forEach((f) => f()); }
@@ -152,8 +156,9 @@ export class Connection {
   }
 
   private onMessage(m: ServerMsg, played = false) {
-    if (!played && (m.t === 'state' || m.t === 'ended')) { this.playback(m); return; }
-    if (m.t === 'match') { this.drain(); this.leftMatch = false; }
+    if (!played && (m.t === 'state' || m.t === 'ended' || m.t === 'watchState' || m.t === 'watchEnded')) { this.playback(m); return; }
+    if (m.t === 'match') { this.drain(); this.leftMatch = false; if (this.state.watching) this.set({ watching: null }); }
+    if (m.t === 'watchStart') this.drain();
     switch (m.t) {
       case 'welcome': this.set({ status: 'online', error: null }); break;
       case 'queued': this.set({ queued: true, room: null, error: null }); break;
@@ -170,7 +175,8 @@ export class Connection {
         let c = this.state.campaign;
         if (!c || c.gameId !== m.gameId) { c = new OnlineCampaign((a) => this.send({ t: 'gameAction', action: a }), m.gameId, m.view, m.me); this.set({ campaign: c, lobby: null }); }
         c.solo = !!m.solo;
-        c.applyView(m.view, m.me, m.timer, m.absent);
+        c.watch = (id) => this.watch(id);
+        c.applyView(m.view, m.me, m.timer, m.absent, m.live);
         { const a = currentAccount(); if (m.solo && a && !a.hasSolo) setAccount({ ...a, hasSolo: true }); }
         break;
       }
@@ -190,6 +196,23 @@ export class Connection {
         let g = this.state.game;
         if (!g || this.state.ended) { g = new OnlineGame(this, m.s); this.set({ game: g, ended: null }); }
         g.apply(m);
+        break;
+      }
+      case 'watchStart':
+        this.set({ watching: { game: null, matchId: m.matchId, title: m.title, theme: m.theme, oppSprite: m.oppSprite, souls: m.souls, looks: m.looks, ended: false } });
+        break;
+      case 'watchState': {
+        const w = this.state.watching;
+        if (!w) break;
+        let g = w.game;
+        if (!g) { g = new OnlineGame(this, m.s, true); this.set({ watching: { ...w, game: g } }); }
+        g.apply({ s: m.s, fx: m.fx, prompt: null, busy: m.busy, draw: 'none' });
+        break;
+      }
+      case 'watchEnded': {
+        const w = this.state.watching;
+        // Refused, or over before anything was seen: back to the game. Otherwise the result shows on the board.
+        if (w) this.set({ watching: w.game ? { ...w, ended: true } : null });
         break;
       }
       case 'ended':
@@ -215,6 +238,16 @@ export class Connection {
     this.set({ game: null, ended: null, opp: null, matchInfo: null });
   }
   // ── full games ──
+  /** Watch another player's match in this game. */
+  watch(matchId: string) { this.send({ t: 'watch', matchId }); }
+  /** Stop watching: back to the game. */
+  stopWatching() {
+    if (this.state.watching && !this.state.watching.ended) this.send({ t: 'unwatch' });
+    if (this.playTimer) { clearTimeout(this.playTimer); this.playTimer = null; }
+    this.playQueue = this.playQueue.filter((q) => q.t !== 'watchState' && q.t !== 'watchEnded');
+    this.set({ watching: null });
+    this.pump();
+  }
   hostGame(seats: number) { this.send({ t: 'hostGame', seats }); }
   joinGame(code: string) { this.send({ t: 'joinGame', code }); }
   quickGame() { this.send({ t: 'quickGame' }); }
@@ -226,6 +259,7 @@ export class Connection {
     const a = currentAccount();
     if (a?.hasSolo && this.state.campaign?.solo) setAccount({ ...a, hasSolo: false });
     localStorage.removeItem(GAME_KEY);
+    if (this.state.watching) this.stopWatching();
     this.set({ lobby: null, campaign: null });
   }
   /** Is there a game this browser can return to? */

@@ -5,6 +5,7 @@ import { Campaign, type CampaignState, type EngageOpts, type OpenedPack, type Pa
 import type { WorldRegion, Exit } from '../campaign/world';
 import type { SkillId } from '../campaign/skills';
 import type { GameAction } from './campaign-view';
+import type { LiveMatch } from './protocol';
 import { signedIn } from '../storage';
 
 const PRIZES_KEY = 'hollowlands.online.prizes';
@@ -15,14 +16,19 @@ export class OnlineCampaign extends Campaign {
   absent = false;
   /** This is the player's own solo game (on their account). */
   solo = false;
+  /** Other players' matches being fought now, which this player may watch. */
+  live: LiveMatch[] = [];
+  /** Watch one of them (the server sends it as a spectated match). */
+  watch?: (matchId: string) => void;
   constructor(private sendAction: (a: GameAction) => void, public gameId: string, view: CampaignState, me: number) {
     super(view);
     this.me = me;
   }
 
   /** A new view from the server. */
-  applyView(view: CampaignState, me: number, timer: { label: string; left: number } | null, absent: boolean) {
+  applyView(view: CampaignState, me: number, timer: { label: string; left: number } | null, absent: boolean, live: LiveMatch[] = []) {
     this.s = view;
+    this.live = live;
     this.me = me;
     this.timer = timer ? { label: timer.label, until: Date.now() + timer.left * 1000 } : null;
     this.absent = absent;

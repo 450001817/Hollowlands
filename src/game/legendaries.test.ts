@@ -63,7 +63,7 @@ describe('Legendaries', () => {
     expect(g.summonSpaces(0, krusc)).toEqual([]);
     for (const c of [0, 1, 2]) await put(g, 0, 'GoblinWarrior', { r: 2, c });
     expect(g.summonSpaces(0, krusc).length).toBe(3);
-    g.s.summoned = false; g.s.phase = 'summon';
+    g.s.summoned = false;
     await g.summonAction(0, krusc.iid, { r: 2, c: 1 }, false);
     expect(g.unitsOf(0).map((u) => g.topDef(u).id)).toEqual(['KruscVoracious']);
     expect(g.pl(0).souls.filter((i) => i.cardId === 'GoblinWarrior').length).toBe(3);
@@ -86,7 +86,7 @@ describe('Legendaries', () => {
     g.pl(0).purgatory.push(card(g, 'Drake'));
     const mine = await put(g, 0, 'Ogre', { r: 1, c: 0 });
     const theirs = await put(g, 1, 'Ogre', { r: 1, c: 2 });
-    g.s.summoned = false; g.s.phase = 'summon';
+    g.s.summoned = false;
     await g.summonAction(0, lev.iid, { r: 2, c: 1 }, false);
     expect(g.pl(0).purgatory.filter((i) => i.faceDown).length).toBe(5);
     expect(mine.pos).toEqual({ r: 0, c: 0 });

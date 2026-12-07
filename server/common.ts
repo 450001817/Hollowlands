@@ -17,6 +17,8 @@ export interface Client {
   /** The match this player is in right now (a duel, or a battle inside a full game). */
   match?: NetMatch;
   seat?: PlayerId;
+  /** Another player's match this player is watching (full games). */
+  watching?: NetMatch;
   /** Full games: the lobby they're waiting in, or the game they're playing and their seat in it. */
   lobby?: GameLobby;
   game?: GameHost;

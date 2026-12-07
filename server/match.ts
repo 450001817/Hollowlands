@@ -6,6 +6,7 @@ import { BotAgent, runBotTurn } from '../src/game/bot';
 import type { Agent, Choice, PlayerId, Region } from '../src/game/types';
 import type { Look } from '../src/campaign/profile';
 import { actionFrom, answerFrom, choiceFor, fxFor, viewFor, type Action } from '../src/net/view';
+import type { ServerMsg } from '../src/net/protocol';
 import { type Client, log, send } from './common';
 
 /** How long a dropped player has to come back. */
@@ -57,6 +58,9 @@ export class NetMatch {
   private strikes: [number, number] = [0, 0];
   private acted: [number, number] = [0, 0];
   private ticker: ReturnType<typeof setInterval> | null = null;
+  /** Other players watching (full games): they get the public view, from seat 0's side. */
+  watchers = new Set<Client>();
+  private lastFxWatch = 0;
 
   constructor(public o: MatchOpts) {
     this.seats = o.seats.map((x) => (x === 'bot' ? null : x)) as [Client | null, Client | null];
@@ -115,6 +119,7 @@ export class NetMatch {
   private announce(p: PlayerId) {
     const c = this.seats[p];
     if (!c) return;
+    c.watching?.unwatch(c); // your own match takes over the screen
     c.match = this; c.seat = p;
     const o = (1 - p) as PlayerId;
     send(c, {
@@ -146,6 +151,12 @@ export class NetMatch {
           timeLeft: this.clock?.p === p ? Math.max(0, Math.ceil((this.clock.until - Date.now()) / 1000)) : undefined,
         });
       }
+      const fresh = g.fx.filter((f) => f.id > this.lastFxWatch);
+      if (fresh.length) this.lastFxWatch = fresh[fresh.length - 1].id;
+      if (this.watchers.size) {
+        const msg: ServerMsg = { t: 'watchState', s: viewFor(g.s, 0, true), fx: fresh, busy: g.busy };
+        for (const w of this.watchers) send(w, msg);
+      }
       if (g.s.winner !== null && !this.over) { this.finish(g.s.winner === 'draw' ? 'draw' : 'win'); return; }
       this.driveBot();
     });
@@ -173,6 +184,7 @@ export class NetMatch {
       if (this.away[p]) clearTimeout(this.away[p]!);
     }
     this.pending = [null, null]; // an abandoned choice is never answered with something the engine didn't offer
+    this.endWatching(w);
     setTimeout(() => matches.delete(this.id), 5 * 60_000);
     log('match over', this.id.slice(0, 8), reason, w);
     try { this.o.onEnd?.(w); } catch (e) { log('onEnd failed', e); }
@@ -189,7 +201,28 @@ export class NetMatch {
       if (this.away[p]) clearTimeout(this.away[p]!);
     }
     this.pending = [null, null];
+    this.endWatching(null);
     matches.delete(this.id);
+  }
+
+  // ───── spectators ─────
+  /** Start watching this match: its title and looks, then the current state at once. */
+  watch(c: Client) {
+    if (this.over || c.match || this.seats.includes(c)) return false;
+    c.watching?.unwatch(c);
+    this.watchers.add(c); c.watching = this;
+    const ex = this.o.extras?.[0];
+    send(c, { t: 'watchStart', matchId: this.id, title: ex?.title, theme: ex?.theme, oppSprite: ex?.oppSprite, souls: ex?.souls, looks: this.o.looks });
+    send(c, { t: 'watchState', s: viewFor(this.g.s, 0, true), fx: [], busy: this.g.busy });
+    return true;
+  }
+  unwatch(c: Client) {
+    this.watchers.delete(c);
+    if (c.watching === this) c.watching = undefined;
+  }
+  private endWatching(winner: PlayerId | 'draw' | null) {
+    for (const w of this.watchers) { send(w, { t: 'watchEnded', winner }); if (w.watching === this) w.watching = undefined; }
+    this.watchers.clear();
   }
 
   act(p: PlayerId, raw: Action) {

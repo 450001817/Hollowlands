@@ -7,6 +7,7 @@
 // answers the opponent's. Choices inside effects ("pick a creature", "pick a space") use quick rules of thumb.
 import { Game, GameOver, other, scoreRow } from './engine';
 import { breathe } from './breathe';
+import { UNKNOWN_CARD } from './cards';
 import type { Agent, Choice, Inst, PlayerId, Pos, Unit } from './types';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -156,8 +157,21 @@ export class BotAgent extends HeuristicAgent {
 const H = new HeuristicAgent();
 const simAgents: [Agent, Agent] = [H, H];
 
-async function scoreBattle(g: Game, p: PlayerId, iid: number | null): Promise<number> {
+/**
+ * A copy of g for p to plan on, holding only what p could know: the opponent's hand, Spell Pool and deck become
+ * unknown cards (as many as there are, in the same places, but they can't be played), so the bot can't plan around
+ * cards it hasn't seen.
+ */
+export function botView(g: Game, p: PlayerId): Game {
   const sim = g.clone(simAgents);
+  const them = sim.s.players[other(p)];
+  const blank = (xs: Inst[]) => xs.map((i) => ({ iid: i.iid, cardId: UNKNOWN_CARD.id }));
+  them.hand = blank(them.hand); them.spells = blank(them.spells); them.deck = blank(them.deck);
+  return sim;
+}
+
+async function scoreBattle(g: Game, p: PlayerId, iid: number | null): Promise<number> {
+  const sim = botView(g, p);
   try {
     if (iid != null) await sim.castSpell(p, iid, {});
     if (sim.s.battle) await sim.resolveBattle();
@@ -188,7 +202,7 @@ function castCandidates(g: Game, p: PlayerId): BotAction[] {
   return out;
 }
 function moveCandidates(g: Game, p: PlayerId): BotAction[] {
-  if (!g.canStillMove(p)) return [];
+  if (!g.canMovePhase(p)) return [];
   const out: BotAction[] = [];
   for (const u of g.unitsOf(p)) {
     if (!g.canCommand(u)) continue;
@@ -198,7 +212,7 @@ function moveCandidates(g: Game, p: PlayerId): BotAction[] {
   return out;
 }
 function summonCandidates(g: Game, p: PlayerId): BotAction[] {
-  if (!g.canStillSummon(p)) return [];
+  if (!g.canSummonPhase(p)) return [];
   const out: BotAction[] = [];
   const seen = new Set<string>();
   for (const i of g.hand(p)) {
@@ -216,16 +230,16 @@ function summonCandidates(g: Game, p: PlayerId): BotAction[] {
 export async function applyAction(g: Game, p: PlayerId, a: BotAction) {
   switch (a.t) {
     case 'cast': return g.castAction(p, a.iid, a.target);
-    case 'move': await g.advanceTo(p, 'move'); return g.moveAction(p, a.uid, a.dest);
-    case 'command': await g.advanceTo(p, 'move'); return g.commandAction(p, a.uid);
-    case 'summon': await g.advanceTo(p, 'summon'); return g.summonAction(p, a.iid, a.pos, a.faceDown);
+    case 'move': return g.moveAction(p, a.uid, a.dest);
+    case 'command': return g.commandAction(p, a.uid);
+    case 'summon': return g.summonAction(p, a.iid, a.pos, a.faceDown);
   }
 }
 
 /** A copy of g with action a played (or null if it failed). */
 async function after(g: Game, p: PlayerId, a: BotAction | null): Promise<Game | null> {
   await breathe(); // on the server, let other games' messages out between candidates
-  const sim = g.clone(simAgents);
+  const sim = botView(g, p);
   if (!a) return sim;
   try { await applyAction(sim, p, a); return sim; } catch { return null; }
 }

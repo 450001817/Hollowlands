@@ -58,17 +58,20 @@ function redactPlayer(pl: PlayerState, mine: boolean): PlayerState {
     purgatory: pl.purgatory.map((i) => (i.faceDown ? hide(i) : i)),
   };
 }
-function redactUnit(u: Unit, seat: PlayerId): Unit {
+function redactUnit(u: Unit, seat: PlayerId | null): Unit {
   if (!u.faceDown || u.owner === seat) return u;
   return { ...u, stack: u.stack.map(hide) };
 }
 
-/** The match as one seat may see it: redacted, and turned so the viewer is player 0. */
-export function viewFor(s: GameState, seat: PlayerId): GameState {
+/**
+ * The match as one seat may see it: redacted, and turned so the viewer is player 0. A spectator sees it from seat 0's
+ * side with nothing hidden revealed: both hands, both Spell Pools and every face-down husk stay hidden.
+ */
+export function viewFor(s: GameState, seat: PlayerId, spectator = false): GameState {
   const red: GameState = {
     ...s,
-    players: [redactPlayer(s.players[0], seat === 0), redactPlayer(s.players[1], seat === 1)],
-    units: s.units.map((u) => redactUnit(u, seat)),
+    players: [redactPlayer(s.players[0], !spectator && seat === 0), redactPlayer(s.players[1], !spectator && seat === 1)],
+    units: s.units.map((u) => redactUnit(u, spectator ? null : seat)),
     rng: 0,
     history: [],
   };

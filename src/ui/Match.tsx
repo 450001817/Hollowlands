@@ -22,6 +22,8 @@ export class HumanAgent implements Agent {
 
 type Sel = { kind: 'unit'; uid: number } | { kind: 'hand'; iid: number } | null;
 const PHASES = ['cast', 'move', 'summon', 'end'] as const;
+/** The player turned off the warning about skipping past phases. */
+const NO_SKIP_WARN_KEY = 'hollowlands.noSkipWarn';
 const PHASE_LABEL: Record<string, string> = { cast: 'Cast', move: 'Move', summon: 'Summon', end: 'End' };
 
 function useGameVersion(g: Game) {
@@ -123,8 +125,9 @@ function battleBackdrop(seed: number) {
 /**
  * `onRematch` omitted = the match is part of a bigger game: the end screen offers only "Continue".
  * `duelists`: the sprites in the two side panels (your Soul Mage, and the husk or mage you face).
+ * `spectating`: watching another player's match (online): nothing can be done, and both hands stay hidden.
  */
-export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace = 'Acropolis' }: { game: Game; onExit: () => void; onRematch?: () => void; title?: string; duelists?: { left?: string; right?: string }; musicPlace?: MusicPlace }) {
+export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace = 'Acropolis', spectating = false }: { game: Game; onExit: () => void; onRematch?: () => void; title?: string; duelists?: { left?: string; right?: string }; musicPlace?: MusicPlace; spectating?: boolean }) {
   // The battle theme, derived from the theme of the place it's fought in.
   useMusic('battle', musicPlace);
   useGameVersion(g);
@@ -161,6 +164,16 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
   const [picked, setPicked] = useState<number[]>([]);
   const [pile, setPile] = useState<{ title: string; cards: Inst[] } | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Moving ends the Cast phase, and summoning ends both Cast and Move: warn before an action gives up one still usable.
+  const [skipWarn, setSkipWarn] = useState<{ text: string; go: () => void } | null>(null);
+  const [noWarn, setNoWarn] = useState(() => localStorage.getItem(NO_SKIP_WARN_KEY) === '1');
+  const guarded = (kind: 'move' | 'summon', go: () => void) => {
+    const lose: string[] = [];
+    if (s.phase === 'cast' && g.castable(0, false).length) lose.push('cast your spells');
+    if (kind === 'summon' && g.canMovePhase(0) && g.movableUnits(0).length) lose.push('move a husk');
+    if (!lose.length || noWarn) { go(); return; }
+    setSkipWarn({ text: `${kind === 'move' ? 'Moving' : 'Summoning'} now ends your chance to ${lose.join(' or ')} this turn.`, go });
+  };
   // Offering a draw: confirm, then the opponent answers. One offer per turn.
   const [drawAsk, setDrawAsk] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -190,14 +203,14 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
   const rightIsMage = !duelists?.right || duelists.right.startsWith('data:');
   // The result waits for the shatter to play out.
   const [showEnd, setShowEnd] = useState(false);
-  useEffect(() => { if (showEnd) sfx(s.winner === 0 ? 'victory' : s.winner === 1 ? 'defeat' : 'draw'); }, [showEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (showEnd && !spectating) sfx(s.winner === 0 ? 'victory' : s.winner === 1 ? 'defeat' : 'draw'); }, [showEnd]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (s.winner === null) { setShowEnd(false); return; }
     const t = window.setTimeout(() => setShowEnd(true), broken !== null ? 1900 : 300);
     return () => clearTimeout(t);
   }, [s.winner, broken]);
 
-  const myTurn = s.active === 0 && s.winner === null;
+  const myTurn = !spectating && s.active === 0 && s.winner === null;
   const idle = myTurn && !g.busy && !prompt;
 
   // Drive the bot whenever it's its turn and nothing is in flight.
@@ -218,7 +231,7 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') { setSel(null); return; }
-      if (!(s.active === 0 && s.winner === null && !g.busy && !g.prompt) || document.querySelector('.modal-backdrop')) return;
+      if (!(myTurn && !g.busy && !g.prompt) || document.querySelector('.modal-backdrop')) return;
       const k = e.key.toLowerCase();
       if (k === 'e') { setSel(null); void g.endTurnAction(0); }
       else if (k === 'n' && s.phase !== 'end') { setSel(null); void g.advancePhase(0); }
@@ -251,8 +264,8 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
       return;
     }
     if (!idle) return;
-    if (selUnit && isTargetSpace(x)) { setSel(null); void g.moveAction(0, selUnit.uid, x); return; }
-    if (selHand && isTargetSpace(x)) { setSel(null); void g.summonAction(0, selHand.iid, x, faceDown); return; }
+    if (selUnit && isTargetSpace(x)) { const uid = selUnit.uid; setSel(null); guarded('move', () => void g.moveAction(0, uid, x)); return; }
+    if (selHand && isTargetSpace(x)) { const iid = selHand.iid, fd = faceDown; setSel(null); guarded('summon', () => void g.summonAction(0, iid, x, fd)); return; }
     if (u && movable.includes(u.uid)) { if (!(sel?.kind === 'unit' && sel.uid === u.uid)) sfx('select'); setSel(sel?.kind === 'unit' && sel.uid === u.uid ? null : { kind: 'unit', uid: u.uid }); return; }
     setSel(null);
   };
@@ -326,14 +339,14 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
       <div className="duel-center">
         <div className="duel-top">
           <div className="duel-left-btns">
-            <button className="btn small ghost" onClick={() => (winner !== null ? onExit() : setConfirmLeave(true))}>Leave</button>
+            <button className="btn small ghost" onClick={() => (winner !== null || spectating ? onExit() : setConfirmLeave(true))}>{spectating ? 'Stop watching' : 'Leave'}</button>
             <button className="btn small ghost" title="How to play" onClick={() => setShowRules(true)}>?</button>
-            {winner === null && <button className="btn small ghost" disabled={offeredTurn === s.turn || online?.drawOffer === 'sent'} title={online?.drawOffer === 'sent' ? 'Waiting for your opponent to answer' : offeredTurn === s.turn ? 'You can offer again next turn' : 'Offer your opponent a draw'} onClick={() => setDrawAsk(true)}>{online?.drawOffer === 'sent' ? 'Draw offered…' : 'Draw'}</button>}
+            {winner === null && !spectating && <button className="btn small ghost" disabled={offeredTurn === s.turn || online?.drawOffer === 'sent'} title={online?.drawOffer === 'sent' ? 'Waiting for your opponent to answer' : offeredTurn === s.turn ? 'You can offer again next turn' : 'Offer your opponent a draw'} onClick={() => setDrawAsk(true)}>{online?.drawOffer === 'sent' ? 'Draw offered…' : 'Draw'}</button>}
           </div>
           {title && <span className="duel-title">{title}</span>}
           {s.arena && <span className={`arena-note region-${s.arena}`} title={`Husks from ${REGION_NAMES[s.arena]} fight here at +${Game.HOME_BONUS} Power`}>✦ Home ground: {REGION_NAMES[s.arena].replace('The ', '')} husks +{Game.HOME_BONUS}</span>}
           <div className={`turn-pill ${myTurn ? 'mine' : 'theirs'}`}>
-            {winner !== null ? 'Match over' : myTurn ? 'Your turn' : `${s.players[1].name}'s turn`}
+            {winner !== null ? 'Match over' : myTurn ? 'Your turn' : `${s.players[spectating ? s.active : 1].name}'s turn`}
             {myTurn && <span className="phase-dots">{PHASES.map((ph, k) => <i key={ph} className={k === phaseIdx ? 'on' : k < phaseIdx ? 'done' : ''} title={PHASE_LABEL[ph]}>{PHASE_LABEL[ph]}</i>)}</span>}
           </div>
         </div>
@@ -397,7 +410,7 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
               <label className="check"><input type="checkbox" checked={faceDown} onChange={(e) => setFaceDown(e.target.checked)} /> Face-down</label>
             )}
             {idle && selUnit && g.commandAvailable(selUnit) && (
-              <button className="btn" onClick={() => { setSel(null); void g.commandAction(0, selUnit.uid); }} title={g.topDef(selUnit).command!.text}>Command</button>
+              <button className="btn" onClick={() => { const uid = selUnit.uid; setSel(null); guarded('move', () => void g.commandAction(0, uid)); }} title={g.topDef(selUnit).command!.text}>Command</button>
             )}
             {idle && s.phase !== 'end' && <button className="btn ghost" title="Next phase (N)" onClick={() => { setSel(null); void g.advancePhase(0); }}>{PHASE_LABEL[PHASES[phaseIdx + 1]]} ▸</button>}
             {idle && <button className="btn primary" title="End your turn (E)" onClick={() => { setSel(null); void g.endTurnAction(0); }}>End turn</button>}
@@ -461,6 +474,19 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
           </div>
         </div>
       )}
+      {skipWarn && idle && (
+        <div className="modal-backdrop" onClick={() => setSkipWarn(null)}>
+          <div className="modal end-modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Skip ahead?</h2>
+            <p>{skipWarn.text}</p>
+            <label className="check"><input type="checkbox" checked={noWarn} onChange={(e) => { setNoWarn(e.target.checked); localStorage.setItem(NO_SKIP_WARN_KEY, e.target.checked ? '1' : '0'); }} /> Don't warn me again</label>
+            <div className="setup-actions">
+              <button className="btn primary" onClick={() => { const go = skipWarn.go; setSkipWarn(null); go(); }}>Go ahead</button>
+              <button className="btn ghost" onClick={() => setSkipWarn(null)}>Go back</button>
+            </div>
+          </div>
+        </div>
+      )}
       {confirmLeave && winner === null && (
         <div className="modal-backdrop" onClick={() => setConfirmLeave(false)}>
           <div className="modal end-modal" onClick={(e) => e.stopPropagation()}>
@@ -473,7 +499,16 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
           </div>
         </div>
       )}
-      {winner !== null && showEnd && (
+      {winner !== null && showEnd && spectating && (
+        <div className="modal-backdrop">
+          <div className="modal end-modal">
+            <h1>{winner === 'draw' ? 'Stalemate' : `${s.players[winner].name} wins`}</h1>
+            <p>{winner === 'draw' ? 'Neither soul could claim the Plateau.' : `${s.players[winner === 0 ? 1 : 0].name} is banished from the Plateau.`}</p>
+            <div className="setup-actions"><button className="btn primary" onClick={onExit}>Back to the game</button></div>
+          </div>
+        </div>
+      )}
+      {winner !== null && showEnd && !spectating && (
         <div className="modal-backdrop">
           <div className="modal end-modal">
             <h1>{winner === 0 ? 'Victory' : winner === 1 ? 'Defeat' : 'Stalemate'}</h1>
@@ -500,9 +535,8 @@ function hintText(g: Game, prompt: Choice | null, idle: boolean, selUnit?: Unit,
   if (!idle) return '';
   if (selUnit) return `Move ${g.topDef(selUnit).name}`;
   if (selHand) return `Summon ${g.def(selHand).name} to your back row`;
-  // The phases run in order; say how to reach the next one so no one hunts for a dimmed hand.
-  if (s.phase === 'cast') return g.castable(0, false).length ? 'Cast a glowing spell, or press Move ▸' : 'Press Move ▸ to move a husk';
-  if (s.phase === 'move') return g.movableUnits(0).length ? 'Move a husk, or press Summon ▸' : 'Press Summon ▸ to summon a husk';
+  if (s.phase === 'cast' && g.castable(0, false).length) return 'Cast a glowing spell';
+  if (g.canMovePhase(0) && g.movableUnits(0).length) return 'Move a husk';
   if (g.canSummonPhase(0)) return 'Summon a husk';
   return '';
 }

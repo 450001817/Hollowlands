@@ -978,6 +978,7 @@ function PrepView({ c }: { c: Campaign }) {
             : 'Everyone is home. Finish your deck.'}
           {' '}{c.timer && <Countdown until={c.timer.until} label={c.timer.label} />}
         </p>
+        <WatchList c={c} />
       </div>
       {!c.human.ready && <DeckEditor c={c} onDone={() => c.finishBuild()} doneLabel="Ready" />}
     </div>
@@ -1055,7 +1056,24 @@ function Duels({ c, fight }: { c: Campaign; fight: Fight }) {
         {!mine && done && !online && <button className="btn primary" onClick={() => (finals ? c.finishBracketRound() : c.finishDuels())}>Continue</button>}
         {!mine && done && online && <span className="muted">The next round begins…</span>}
         {!mine && !done && <span className="muted">The other duels are still being fought…</span>}
+        <WatchList c={c} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Other players' matches you can watch (online): once your deck is ready for the champion match, or once your own
+ * duel is over. Bot-only duels are decided at once, so there's nothing of theirs to watch.
+ */
+function WatchList({ c }: { c: Campaign }) {
+  if (!isOnline(c) || !c.watch || !c.live.length || !c.canSpectate()) return null;
+  return (
+    <div className="watch-list">
+      <span className="muted small">Being fought now:</span>
+      {c.live.map((m) => (
+        <button key={m.id} className="btn small" title={m.title} onClick={() => c.watch!(m.id)}>Watch {m.names[0]} vs {m.names[1]}</button>
+      ))}
     </div>
   );
 }

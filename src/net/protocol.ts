@@ -31,6 +31,9 @@ export type ClientMsg =
   | { t: 'startGame' }
   | { t: 'leaveGame' }
   | { t: 'gameAction'; action: GameAction }
+  /** Watch another player's match in the same game (one of the game's `live` matches), or stop watching. */
+  | { t: 'watch'; matchId: string }
+  | { t: 'unwatch' }
   /** Back into a game after a reload. `solo`: it was your solo game (if it has been put away, it's picked up again). */
   | { t: 'rejoinGame'; gameId: string; key: string; solo?: boolean }
   // ── Solo games (signed in): run on the server like any game, so their prizes are real ──
@@ -52,6 +55,9 @@ export interface AccountView {
   /** Dev test mode: the whole card pool unlocked for testing the metagame. */
   devTest?: boolean;
 }
+
+/** A match being fought inside a full game, open to the other players to watch. */
+export interface LiveMatch { id: string; title: string; names: [string, string] }
 
 /** A game being gathered: who has joined so far. */
 export interface LobbyView { code: string; seats: number; members: { name: string; look: Look; host: boolean }[]; youHost: boolean; quick: boolean }
@@ -90,7 +96,13 @@ export type ServerMsg =
   /** A full game: this player's view of it, their seat, and the key to rejoin it later. */
   | { t: 'game'; gameId: string; key: string; me: number; view: CampaignState; solo?: boolean;
       /** The clock running on this player now (seconds left), and whether a bot has taken their seat. */
-      timer: { label: string; left: number } | null; absent: boolean }
+      timer: { label: string; left: number } | null; absent: boolean;
+      /** Other players' matches being fought right now, which this player can watch. */
+      live?: LiveMatch[] }
+  /** Spectating: the match being watched, seen from its first player's side with every hidden card kept hidden. */
+  | { t: 'watchStart'; matchId: string; title?: string; theme?: string; oppSprite?: string; souls?: boolean; looks: [Look, Look] }
+  | { t: 'watchState'; s: GameState; fx: Fx[]; busy: boolean }
+  | { t: 'watchEnded'; winner: PlayerId | 'draw' | null }
   | { t: 'gameOver' }
   /** The signed-in account changed on the server (prize cards, career): the browser's copy. */
   | { t: 'account'; me: AccountView };

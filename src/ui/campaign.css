@@ -402,6 +402,8 @@
 /* Deck building before a champion match, and online timers. */
 .prep { display: flex; flex-direction: column; gap: 12px; }
 .prep-head h2 { margin: 0 0 4px; }
+.watch-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; }
+.prep-head .watch-list { justify-content: flex-start; }
 .countdown { display: inline-block; margin-left: 6px; padding: 1px 8px; color: var(--gold); background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px var(--soul-deep); white-space: nowrap; }
 .countdown.urgent { color: #ff8a7a; box-shadow: 0 0 0 2px #a03030; }
 .deck-readonly p { margin: 0 0 10px; }

@@ -127,6 +127,8 @@ function onMessage(c: Client, m: ClientMsg) {
       else if (c.game && c.gameSeat !== undefined) { c.game.leave(c.gameSeat); send(c, { t: 'gameOver' }); }
       return;
     case 'gameAction': if (c.game && c.gameSeat !== undefined && m.action && typeof m.action === 'object') c.game.act(c.gameSeat, m.action); return;
+    case 'watch': if (c.game && c.gameSeat !== undefined && !c.match) c.game.watch(c.gameSeat, c, String(m.matchId)); return;
+    case 'unwatch': c.watching?.unwatch(c); return;
     case 'rejoinGame': {
       const g = games.get(String(m.gameId));
       const seat = g ? g.keys.indexOf(String(m.key)) : -1;
@@ -229,6 +231,7 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => {
     leaveAll(c);
+    c.watching?.unwatch(c);
     if (c.game && c.gameSeat !== undefined) c.game.drop(c.gameSeat);
     else if (c.match && c.seat !== undefined) c.match.drop(c.seat);
   });

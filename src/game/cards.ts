@@ -182,7 +182,7 @@ export const CARDS: CardDef[] = [
     canCast: (g, p) => g.hand(other(p)).length > 0,
     resolve: (g, p) => g.condemnFromHand(p, other(p), 1),
   }),
-  sp('Basics', 'Portal', 'Portal', 3, 'Immediately place target husk you own onto any empty space. It cannot move this turn.', { flash: 'Teleports a husk',
+  sp('Basics', 'Portal', 'Portal', 4, 'Immediately place target husk you own onto any empty space. It cannot move this turn.', { flash: 'Teleports a husk',
     target: { kind: 'unit', text: 'choose one of your husks', filter: own, intent: 'own' },
     resolve: async (g, p, uid) => {
       const u = g.unit(uid);
@@ -819,6 +819,9 @@ const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
  */
 export const HIDDEN_CARD: CardDef = { id: 'Hidden', name: 'Hidden card', region: 'Basics', type: 'creature', img: 'cards/CardBack.png?v=2', text: '', power: 0, souls: 0 };
 BY_ID.set(HIDDEN_CARD.id, HIDDEN_CARD);
+/** A card a bot can't see (the opponent's hand, Spell Pool and deck, in the bot's own simulations): it can't be played. */
+export const UNKNOWN_CARD: CardDef = { id: 'Unknown', name: 'Unknown card', region: 'Basics', type: 'spell', img: 'cards/CardBack.png?v=2', text: '', cost: 99, canCast: () => false };
+BY_ID.set(UNKNOWN_CARD.id, UNKNOWN_CARD);
 export function getCard(id: string): CardDef {
   const c = BY_ID.get(id);
   if (!c) throw new Error(`Unknown card ${id}`);

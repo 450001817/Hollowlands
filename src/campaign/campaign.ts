@@ -373,6 +373,15 @@ export class Campaign {
     else this.maybeEndPrep();
     this.emit();
   }
+  /**
+   * May this player watch other players' matches? Once their deck is built for the coming champion match (home and
+   * ready while others are still out), or once their own champion duel is over (or they have a bye).
+   */
+  canSpectate(seat = this.me) {
+    const ph = this.s.phase, p = this.player(seat);
+    if (ph === 'duels' || ph === 'finals') return !this.humanDuel(ph === 'finals' ? this.s.bracket : this.s.duels, seat);
+    return !!p.ready && (ph === 'prep' || ((ph === 'explore' || ph === 'region' || ph === 'others') && !!p.recalled));
+  }
   /** Deck building before a champion match: everyone must be ready (a time limit online fills in the rest). */
   startPrep(kind: 'duels' | 'finals') {
     this.s.phase = 'prep';

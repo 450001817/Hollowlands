@@ -19,7 +19,7 @@ import { Rng } from '../src/campaign/rng';
 import { getCard } from '../src/game/cards';
 import type { PlayerId, Region } from '../src/game/types';
 import { campaignViewFor, type GameAction } from '../src/net/campaign-view';
-import { ROOM_CODE_LETTERS, type LobbyView } from '../src/net/protocol';
+import { ROOM_CODE_LETTERS, type LiveMatch, type LobbyView } from '../src/net/protocol';
 import { type Client, log, send } from './common';
 import { NetMatch } from './match';
 
@@ -203,18 +203,39 @@ export class GameHost {
       const w = this.waits.get(seat);
       const prep = this.prepUntil && (this.c.s.phase === 'prep' || this.c.s.phase === 'build') && !this.c.player(seat).ready;
       const view = JSON.stringify(campaignViewFor(this.c.s, seat, false));
-      const sig = `${w ? `w${w.until}` : prep ? `p${this.prepUntil}` : '-'}|${this.absent[seat]}|${view}`;
+      const live = this.liveFor(seat);
+      const sig = `${w ? `w${w.until}` : prep ? `p${this.prepUntil}` : '-'}|${this.absent[seat]}|${live.map((m) => m.id).join(',')}|${view}`;
       if (this.sent[seat] === sig) return;
       this.sent[seat] = sig;
       const timer = w ? { label: w.label, left: Math.max(0, Math.ceil((w.until - now) / 1000)) }
         : prep ? { label: 'Deck building', left: Math.max(0, Math.ceil((this.prepUntil - now) / 1000)) } : null;
       // The view is already JSON: splice it in rather than encode it twice.
-      const head = JSON.stringify({ t: 'game', gameId: this.id, key: this.keys[seat], me: seat, solo: this.solo, timer, absent: this.absent[seat] });
+      const head = JSON.stringify({ t: 'game', gameId: this.id, key: this.keys[seat], me: seat, solo: this.solo, timer, absent: this.absent[seat], live });
       cl.ws.send(`${head.slice(0, -1)},"view":${view}}`);
     });
   }
   /** What each seat was last sent (so an unchanged view isn't sent again). */
   private sent: string[] = [];
+
+  // ───── spectating ─────
+  /** The seats playing each match (a bot side is 'bot'). */
+  private sides = new Map<NetMatch, [number, number | 'bot']>();
+  /** The other players' matches this seat may watch right now (none until it's allowed to: see Campaign.canSpectate). */
+  liveFor(seat: number): LiveMatch[] {
+    if (this.solo || !this.c.canSpectate(seat)) return [];
+    const out: LiveMatch[] = [];
+    for (const [m, sides] of this.sides) {
+      if (m.over || sides.includes(seat)) continue;
+      out.push({ id: m.id, title: m.o.extras?.[0].title ?? `${m.o.names[0]} vs ${m.o.names[1]}`, names: m.o.names });
+    }
+    return out;
+  }
+  /** Start watching one of the matches this seat may watch. */
+  watch(seat: number, cl: Client, matchId: string) {
+    const m = [...this.sides.keys()].find((x) => x.id === matchId);
+    if (!m || !this.liveFor(seat).some((x) => x.id === matchId)) { send(cl, { t: 'watchEnded', winner: null }); return; }
+    m.watch(cl);
+  }
 
   // ───── what each player may do ─────
   act(seat: number, a: GameAction) {
@@ -307,8 +328,10 @@ export class GameHost {
       onAbandon: 'bot',
       actionMs: this.solo ? undefined : timing.action,
       onTimeout: this.solo ? undefined : (p) => this.strike(sides[p] as number),
-      onEnd,
+      onEnd: (w) => { this.sides.delete(m); onEnd(w); },
     });
+    this.sides.set(m, sides);
+    this.changed(); // the others can watch it now
     // A disconnected player's seat in this match waits for them (and their clock keeps running).
     sides.forEach((x, k) => { if (x !== 'bot' && !this.absent[x] && !this.seats[x]) m.drop(k as PlayerId); });
     return m;
