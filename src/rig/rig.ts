@@ -93,13 +93,15 @@ export type PoseName = keyof typeof POSES;
 
 /** Each part twice: at 1× and enlarged 4× with Scale2x for rotation. Hands once per frame. */
 export interface PartImg { small: HTMLCanvasElement; big: HTMLCanvasElement }
-export type Parts = Record<PartId, PartImg> & { hands: Record<Side, Partial<Record<HandFrame, PartImg>>> };
+/** turn: per hand frame, degrees (clockwise) that bring the frame's hand in line with the forearm. */
+export type HandTurn = Partial<Record<HandFrame, Record<Side, number>>>;
+export type Parts = Record<PartId, PartImg> & { hands: Record<Side, Partial<Record<HandFrame, PartImg>>>; turn: HandTurn };
 
 /**
  * Cut layers (already painted, on the 128 grid) into parts. The arm/torso split follows the gap between them.
  * `frames`: per hand frame, the same layers with that frame's hands in place of the body's own (only the hands are cut).
  */
-export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Record<HandFrame, ImageData[]>> = {}): Parts {
+export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Record<HandFrame, ImageData[]>> = {}, turn: HandTurn = {}): Parts {
   // Union silhouette, to find for every row where each arm ends and the torso begins.
   const solid = (x: number, y: number) => datas.some((d) => d.data[(y * N + x) * 4 + 3] > 40);
   const split: Record<Side, number[]> = { L: [], R: [] };
@@ -213,7 +215,7 @@ export function cutParts(datas: ImageData[], sk: Skeleton, frames: Partial<Recor
   };
   const img = (d: ImageData): PartImg => ({ small: toCanvas(d), big: toCanvas(scale2x(scale2x(d))) });
   const all = cut(datas, ORDER);
-  const parts = { hands: { L: {}, R: {} } } as Parts;
+  const parts = { hands: { L: {}, R: {} }, turn } as Parts;
   for (const id of ORDER) parts[id] = img(all[id]);
   parts.hands.L.rest = parts.Lhand; parts.hands.R.rest = parts.Rhand;
   for (const [frame, layers] of Object.entries(frames) as [HandFrame, ImageData[]][]) {
@@ -267,7 +269,7 @@ export function drawPose(ctx: CanvasRenderingContext2D, parts: Parts, sk: Skelet
     m[`${side}upper`] = about(body, j.shoulder, sign * a.s);
     m[`${side}cap`] = about(body, j.shoulder, sign * capTurn(a.s));
     m[`${side}fore`] = about(m[`${side}upper`], j.elbow, sign * a.e);
-    m[`${side}hand`] = about(m[`${side}fore`], j.wrist, sign * (a.w ?? 0));
+    m[`${side}hand`] = about(m[`${side}fore`], j.wrist, sign * (a.w ?? 0) + (parts.turn?.[a.h ?? 'rest']?.[side] ?? 0));
   }
   for (const id of ORDER) {
     ctx.setTransform(m[id]);

@@ -118,6 +118,20 @@
     "skin": "m-hand-point-skin.png",
     "rest": "m-hand-point-rest.png"
    }
+  },
+  "handTurn": {
+   "open": {
+    "L": -1,
+    "R": 1
+   },
+   "fist": {
+    "L": -1,
+    "R": 1
+   },
+   "point": {
+    "L": 0,
+    "R": 2
+   }
   }
  },
  "f": {
@@ -207,6 +221,20 @@
    "point": {
     "skin": "f-hand-point-skin.png",
     "rest": "f-hand-point-rest.png"
+   }
+  },
+  "handTurn": {
+   "open": {
+    "L": -1,
+    "R": 1
+   },
+   "fist": {
+    "L": 0,
+    "R": -3
+   },
+   "point": {
+    "L": 0,
+    "R": 0
    }
   }
  }

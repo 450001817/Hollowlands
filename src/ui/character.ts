@@ -3,13 +3,13 @@
 // chosen ramp at runtime. Still sprites (menus, map, duels) are the idle pose; the creator animates the same parts.
 import { useSyncExternalStore } from 'react';
 import { HAIR_COLORS, SKINS, hairShown, type Look, type Ramp } from '../campaign/profile';
-import { cutParts, drawPose, outline, OUT_H, OUT_W, OX, OY, POSES, SKELETONS, N, type HandFrame, type Parts, type Pose, type Skeleton } from '../rig/rig';
+import { cutParts, drawPose, outline, OUT_H, OUT_W, OX, OY, POSES, SKELETONS, N, type HandFrame, type HandTurn, type Parts, type Pose, type Skeleton } from '../rig/rig';
 
 /** One layer: `rest` is drawn as is; `skin` and `hair` are shade maps painted with the skin or hair ramp. */
 /** cut (robes): a mask of the body's pixels the robe hides, where the body would stick out past it. */
 interface Layer { rest?: string; skin?: string; hair?: string; cut?: string }
 /** hands: alternative hand frames (the base with only its hands redrawn), which poses switch between. */
-interface SexKit { base: Layer; hair: (Layer | null)[]; face: (Layer | null)[]; robe: (Layer | null)[]; hands?: Partial<Record<HandFrame, Layer>> }
+interface SexKit { base: Layer; hair: (Layer | null)[]; face: (Layer | null)[]; robe: (Layer | null)[]; hands?: Partial<Record<HandFrame, Layer>>; handTurn?: HandTurn }
 type Rect = [number, number, number, number];
 interface Kit { size: number; m: SexKit; f: SexKit; eyes: Rect[]; hands: Rect[] }
 
@@ -104,7 +104,7 @@ export function lookParts(look: Look): Parts | null {
     const frames: Partial<Record<HandFrame, ImageData[]>> = {};
     // (The frame's own images are merged into one, which the rig reads alone for the hand itself.)
     for (const [frame, l] of Object.entries(k.hands ?? {}) as [HandFrame, Layer][]) frames[frame] = [flatten(layer(l, look)), ...over.flatMap((x) => layer(x, look))];
-    parts = cutParts(datas, skeleton(look), frames);
+    parts = cutParts(datas, skeleton(look), frames, k.handTurn);
     if (partsCache.size > 60) partsCache.clear();
     partsCache.set(key, parts);
   }

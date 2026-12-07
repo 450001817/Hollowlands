@@ -53,6 +53,23 @@ const HAND_FRAMES = {
 const inHandBox = (x, y) => y >= 62 && y <= 96 && (x <= 52 || x >= 76);
 /** The wrists (as in src/rig/rig.ts): a hand frame keeps only what is joined to them, never the thigh beside it. */
 const WRISTS = [[39, 72], [88, 72]];
+const ELBOWS = [[42, 57], [85, 57]];
+/**
+ * Where a hand frame's forearm runs, just above the wrist (rows 60–72), per side: the line through each row's middle,
+ * fitted. The frames were drawn with the arms where the edit put them, up to 6 px off the body's; fitting this line
+ * to the skeleton's forearm puts each hand on its wrist and in line with its arm.
+ */
+function forearmLine(keep, side) {
+  const pts = [];
+  for (let y = 60; y <= 72; y++) {
+    let n = 0, sx = 0;
+    for (let x = side ? 64 : 0; x < (side ? N : 64); x++) if (keep[y * N + x]) { n++; sx += x; }
+    if (n) pts.push([y, sx / n]);
+  }
+  const my = pts.reduce((a, p) => a + p[0], 0) / pts.length, mx = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const slope = pts.reduce((a, p) => a + (p[0] - my) * (p[1] - mx), 0) / pts.reduce((a, p) => a + (p[0] - my) ** 2, 0);
+  return { x72: mx + slope * (72 - my), angle: Math.atan(slope) * 180 / Math.PI };
+}
 /** Pixels of an image joined (side by side, not corner to corner) to a start point, within the hand boxes. */
 function joined(d, starts) {
   const seen = new Uint8Array(N * N), stack = starts.map(([x, y]) => y * N + x);
@@ -126,13 +143,24 @@ for (const sex of ['m', 'f']) {
   for (const [frame, src] of Object.entries(HAND_FRAMES)) {
     const d = await load(src[sex]);
     const hSkin = Buffer.alloc(N * N * 4), hRest = Buffer.alloc(N * N * 4);
-    const keep = joined(d, WRISTS.flatMap(([x, y]) => [-2, -1, 0, 1, 2].flatMap((dx) => [-2, 0, 2].map((dy) => [x + dx, y + dy]))));
-    for (let i = 0; i < d.length; i += 4) {
-      if (!keep[i / 4]) continue;
-      const c = info(d, i);
-      if (skinLike(c)) { const v = shade(c.lum, cuts); put(hSkin, i, v, v, v); } else put(hRest, i, c.r, c.g, c.b);
+    const keep = joined(d, WRISTS.flatMap(([x, y]) => [-4, -2, -1, 0, 1, 2, 4].flatMap((dx) => [-2, 0, 2].map((dy) => [x + dx, y + dy]))));
+    // Per side: shift the frame so its wrist is the skeleton's, and note how far the rig must turn the hand so it
+    // runs in line with the forearm (clockwise degrees on screen, as DOMMatrix.rotate takes them).
+    const fit = [0, 1].map((side) => {
+      const line = forearmLine(keep, side), [wx, wy] = WRISTS[side], [ex, ey] = ELBOWS[side];
+      const bone = Math.atan((wx - ex) / (wy - ey)) * 180 / Math.PI;
+      return { dx: Math.round(wx - line.x72), turn: Math.round(line.angle - bone) };
+    });
+    for (let p = 0; p < N * N; p++) {
+      if (!keep[p]) continue;
+      const i = p * 4, x = p % N, side = x >= 64 ? 1 : 0, nx = x + fit[side].dx;
+      if (nx < 0 || nx >= N) continue;
+      const o = (p - x + nx) * 4, c = info(d, i);
+      if (skinLike(c)) { const v = shade(c.lum, cuts); put(hSkin, o, v, v, v); } else put(hRest, o, c.r, c.g, c.b);
     }
     k.hands[frame] = { skin: await write(`${sex}-hand-${frame}-skin`, hSkin), rest: await write(`${sex}-hand-${frame}-rest`, hRest) };
+    (k.handTurn ??= {})[frame] = { L: fit[0].turn, R: fit[1].turn };
+    report.push(`${sex} ${frame} hands shifted ${fit[0].dx}/${fit[1].dx}, turned ${fit[0].turn}°/${fit[1].turn}°`);
   }
 
   for (const e of EDITS[sex]) {
