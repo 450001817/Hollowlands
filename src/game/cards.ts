@@ -412,7 +412,7 @@ export const CARDS: CardDef[] = [
     kw: { stealth: true },
     blocksMove: (_g, src, m) => m.pos.c === src.pos.c && m.pos.r === src.pos.r + fwd(src.owner),
   }),
-  cr('DarkForest', 'GreenDragon', 'Mossback Dragon', 6, 2, 'Acid Breath - Battle: target husk suffer 2 damage.', {
+  cr('DarkForest', 'GreenDragon', 'Mossback Dragon', 6, 2, 'Acid Breath - Battle: target husk suffers 2 damage.', {
     onBattle: async (g, u) => {
       const opts = g.s.units.filter((x) => x !== u).map((x) => x.uid);
       if (!opts.length) return;
@@ -433,7 +433,7 @@ export const CARDS: CardDef[] = [
   cr('DarkForest', 'MurkWarg', 'Murk Warg', 1, 1, 'Stealth. Ambush: Swap this card with another husk from your hand.', {
     kw: { stealth: true },
     onAmbush: async (g, u) => {
-      const opts = g.hand(u.owner).filter((i) => g.def(i).type === 'creature');
+      const opts = g.hand(u.owner).filter((i) => g.def(i).type === 'creature' && !g.def(i).summonReq);
       if (!opts.length) return;
       const ids: number[] = await g.choose(u.owner, { kind: 'cards', text: 'Murk Warg: swap with a husk from your hand?', options: opts, min: 0, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]);
@@ -502,13 +502,14 @@ export const CARDS: CardDef[] = [
     },
   }),
   sp('DarkForest', 'Enshroud', 'Enshroud', 2, 'You may summon a husk from your hand face-down as though it had Stealth.', { flash: 'Extra face-down summon',
-    canCast: (g, p) => g.hand(p).some((i) => g.def(i).type === 'creature') && g.emptyBackRow(p).length > 0,
+    canCast: (g, p) => g.hand(p).some((i) => g.def(i).type === 'creature' && g.summonSpaces(p, i).length > 0),
     resolve: async (g, p) => {
-      const opts = g.hand(p).filter((i) => g.def(i).type === 'creature');
+      const opts = g.hand(p).filter((i) => g.def(i).type === 'creature' && g.summonSpaces(p, i).length > 0);
       const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Enshroud: summon a husk face-down', options: opts, min: 0, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]);
       if (!i) return;
-      const spaces = g.emptyBackRow(p);
+      const spaces = g.summonSpaces(p, i);
+      if (!spaces.length) return;
       const pos = spaces.length === 1 ? spaces[0] : await g.choose(p, { kind: 'space', text: 'Enshroud: choose a space', options: spaces, intent: 'forward' });
       g.removeFrom(g.hand(p), i);
       const at = await g.paySummon(p, i, pos);
@@ -627,7 +628,9 @@ export const CARDS: CardDef[] = [
       spaces: (g, p) => backRowHusks(g, p).map((u) => ({ ...u.pos })),
       pay: async (g, p) => {
         g.flash('Krusc, Voracious', 'Devours your back row');
-        for (const u of backRowHusks(g, p)) while (g.alive(u)) await g.kill(u); // every card of a Horde
+        // Every card of a Horde, once each: a card that rises instead (Undead Skeleton, Zombie) keeps its place, and
+        // killing until the space is empty would never end while it keeps rising back onto the same Horde.
+        for (const u of backRowHusks(g, p)) for (let n = u.stack.length; n > 0 && g.alive(u); n--) await g.kill(u);
       },
     },
     onTurnStart: async (g, u) => { g.log('Krusc hungers.'); await g.cannibalize(u); },
@@ -657,7 +660,7 @@ export const CARDS: CardDef[] = [
       throw new GameOver();
     },
   }),
-  sp('Peaks', 'BuriedinSnow', 'Buried in Snow', 2, "Return target husk to its owner's hand.", {
+  sp('Peaks', 'BuriedinSnow', 'Buried in Snow', 3, "Return target husk to its owner's hand.", {
     target: { kind: 'unit', text: 'choose a husk to return to hand' },
     resolve: async (g, _p, uid) => {
       const u = g.unit(uid); if (!u) return;
@@ -671,7 +674,7 @@ export const CARDS: CardDef[] = [
     canCast: (g, p) => { const u = g.combatant(p); return !!u && g.isDefending(u) && g.hand(p).some((i) => g.def(i).type === 'creature'); },
     resolve: async (g, p) => {
       const u = g.combatant(p); if (!u) return;
-      const opts = g.hand(p).filter((i) => g.def(i).type === 'creature');
+      const opts = g.hand(p).filter((i) => g.def(i).type === 'creature' && !g.def(i).summonReq);
       const ids: number[] = await g.choose(p, { kind: 'cards', text: 'Interupted Hybernation: choose a husk to defend instead', options: opts, min: 1, max: 1, intent: 'best' });
       const i = opts.find((x) => x.iid === ids[0]) ?? opts[0];
       if (i) await g.swapIntoUnit(u, i);
@@ -723,6 +726,8 @@ export const CARDS: CardDef[] = [
   }),
   cr('Vast', 'SeaSerpent', 'Sea Serpent', 5, 0, 'Stealth.', { kw: { stealth: true } }),
   cr('Vast', 'TheKraken', 'The Kraken', 4, 1, 'Summon: you may drown any number of your husks in play. +1 Power for each drowned card.', {
+    note: 'Counts every Drowned card in both Purgatories, however it was Drowned.',
+    powerMod: (g) => g.s.players.reduce((n, pl) => n + pl.purgatory.filter((i) => i.faceDown).length, 0),
     onSummon: async (g, u) => {
       const opts = g.unitsOf(u.owner).filter((x) => x !== u);
       if (!opts.length) return;
@@ -730,17 +735,15 @@ export const CARDS: CardDef[] = [
       for (const id of ids) {
         const x = g.unit(id);
         if (!x) continue;
-        const n = x.stack.length;
-        while (g.alive(x)) await g.drownUnit(x);
-        g.addBuff(u, n, 'devoured');
+        while (g.alive(x)) await g.drownUnit(x); // each Drowned card counts toward its Power
       }
     },
   }),
   cr('Vast', 'Waterhorse', 'Kelpi', 2, 2, 'Command: When this card moves, you may move your adjacent husks with it.', { passengers: 'allAdjacent' }),
 
-  cr('Vast', 'LevianeothSurgingTide', 'Levianeoth, Surging Tide', 10, 3, 'You must drown 5 cards from your purgatory to summon this card. Summon: All husks move 1 space toward the enemy player.', {
+  cr('Vast', 'LevianeothSurgingTide', 'Levianeoth, Surging Tide', 10, 3, 'You must drown 5 cards from your purgatory to summon this card. Summon: All enemy husks move 1 space toward the enemy player.', {
     legendary: true, maxCopies: 1,
-    note: 'Legendary. Your husks pushed off the far edge cross into the Kill Zone.',
+    note: 'Legendary. The tide drives every enemy husk 1 space back toward its owner; yours stay where they are.',
     summonReq: {
       can: (g, p, self) => drownable(g, p, self).length >= 5,
       pay: async (g, p, self) => {
@@ -755,7 +758,7 @@ export const CARDS: CardDef[] = [
     },
     onSummon: async (g, u) => {
       g.flash('Levianeoth, Surging Tide', 'The tide surges forward');
-      await pushToward(g, other(u.owner), [...g.s.units]);
+      await pushToward(g, other(u.owner), g.unitsOf(other(u.owner)));
     },
   }),
 
@@ -822,6 +825,9 @@ BY_ID.set(HIDDEN_CARD.id, HIDDEN_CARD);
 /** A card a bot can't see (the opponent's hand, Spell Pool and deck, in the bot's own simulations): it can't be played. */
 export const UNKNOWN_CARD: CardDef = { id: 'Unknown', name: 'Unknown card', region: 'Basics', type: 'spell', img: 'cards/CardBack.png?v=2', text: '', cost: 99, canCast: () => false };
 BY_ID.set(UNKNOWN_CARD.id, UNKNOWN_CARD);
+/** An enemy face-down husk, in a bot's simulations: it guesses an ordinary 3-Power husk with no abilities. */
+export const UNKNOWN_HUSK: CardDef = { id: 'UnknownHusk', name: 'Face-down husk', region: 'Basics', type: 'creature', img: 'cards/CardBack.png?v=2', text: '', power: 3, souls: 1, kw: { stealth: true } };
+BY_ID.set(UNKNOWN_HUSK.id, UNKNOWN_HUSK);
 export function getCard(id: string): CardDef {
   const c = BY_ID.get(id);
   if (!c) throw new Error(`Unknown card ${id}`);

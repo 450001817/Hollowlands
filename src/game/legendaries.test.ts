@@ -55,6 +55,21 @@ describe('Legendaries', () => {
     expect(g.pl(1).purgatory.some((i) => i.cardId === 'Wrath')).toBe(false);
   });
 
+  it('Krusc kills each back-row card once: Undead Skeletons that rise onto their own Horde don\'t loop forever', async () => {
+    const g = make();
+    await g.startAction();
+    const krusc = card(g, 'KruscVoracious');
+    g.hand(0).push(krusc);
+    await put(g, 0, 'SkeletonWarrior', { r: 2, c: 0 });
+    await put(g, 0, 'SkeletonWarrior', { r: 2, c: 1 });
+    await put(g, 0, 'SkeletonWarrior', { r: 2, c: 1 }); // a Horde of two
+    await put(g, 0, 'GoblinWarrior', { r: 2, c: 2 });
+    g.s.summoned = false;
+    await g.summonAction(0, krusc.iid, { r: 2, c: 2 }, false); // used to never return
+    expect(g.s.summoned).toBe(true);
+    expect(g.pl(0).souls.some((i) => i.cardId === 'GoblinWarrior')).toBe(true);
+  });
+
   it('Krusc can only be summoned onto a full back row of your husks, which it kills; it Cannibalizes each turn', async () => {
     const g = make();
     await g.startAction();
@@ -76,7 +91,7 @@ describe('Legendaries', () => {
     expect(g.unitsOf(0).length).toBe(0);
   });
 
-  it('Levianeoth Drowns 5 Purgatory cards to be summoned, then the tide pushes every husk toward the enemy', async () => {
+  it('Levianeoth Drowns 5 Purgatory cards to be summoned, then the tide pushes every enemy husk back', async () => {
     const g = make();
     await g.startAction();
     const lev = card(g, 'LevianeothSurgingTide');
@@ -89,9 +104,9 @@ describe('Legendaries', () => {
     g.s.summoned = false;
     await g.summonAction(0, lev.iid, { r: 2, c: 1 }, false);
     expect(g.pl(0).purgatory.filter((i) => i.faceDown).length).toBe(5);
-    expect(mine.pos).toEqual({ r: 0, c: 0 });
+    expect(mine.pos).toEqual({ r: 1, c: 0 }); // its own side stays put
     expect(theirs.pos).toEqual({ r: 0, c: 2 }); // pushed back toward its own side
-    expect(g.unitAt({ r: 1, c: 1 }) && g.topDef(g.unitAt({ r: 1, c: 1 })!).id).toBe('LevianeothSurgingTide');
+    expect(g.unitAt({ r: 2, c: 1 }) && g.topDef(g.unitAt({ r: 2, c: 1 })!).id).toBe('LevianeothSurgingTide'); // it doesn't surge itself
   });
 });
 
@@ -114,6 +129,9 @@ describe('Storm Surge and the rebalanced spells', () => {
     const s = card(g, 'BuriedinSnow');
     g.hand(0).push(s);
     g.pl(0).tempSouls = 2;
+    await g.castAction(0, s.iid, foe.uid);
+    expect(g.alive(foe)).toBe(true); // it costs 3 souls
+    g.pl(0).tempSouls = 3;
     await g.castAction(0, s.iid, foe.uid);
     expect(g.alive(foe)).toBe(false);
     expect(g.hand(1).some((i) => i.cardId === 'Ogre')).toBe(true);
@@ -175,5 +193,32 @@ describe('reworked husks', () => {
     expect(g.power(mg)).toBe(4);
     await g.endTurnAction(0);
     expect(g.power(mg)).toBe(2);
+  });
+});
+
+describe('playtest fixes', () => {
+  it('Krusc cannot be slipped into play by a spell or a swap without devouring a full back row', async () => {
+    const g = make();
+    await g.startAction();
+    g.pl(0).hand = [card(g, 'KruscVoracious')];
+    g.pl(0).souls.push(...Array.from({ length: 5 }, () => card(g, 'SoulLilly')));
+    await put(g, 0, 'GoblinWarrior', { r: 2, c: 0 }); // a back row that isn't full
+    expect(g.def('Enshroud').canCast!(g, 0)).toBe(false);
+    const warg = await put(g, 0, 'Ogre', { r: 1, c: 1 });
+    const opts: unknown[] = [];
+    g.agents[0] = { choose: async (_g, _p, c) => { if (c.kind === 'cards') opts.push(...c.options); return HeuristicAgent.prototype.choose.call(new HeuristicAgent(), _g, _p, c); } };
+    await g.run(() => g.def('MurkWarg').onAmbush!(g, warg));
+    expect(opts).toEqual([]); // Murk Warg can't swap Krusc in
+    expect(g.unitsOf(0).some((u) => g.topDef(u).id === 'KruscVoracious')).toBe(false);
+  });
+
+  it('The Kraken has +1 Power for every Drowned card, in either Purgatory', async () => {
+    const g = make();
+    await g.startAction();
+    const k = await put(g, 0, 'TheKraken', { r: 2, c: 1 });
+    expect(g.power(k)).toBe(4);
+    g.pl(0).purgatory.push({ ...card(g, 'Drake'), faceDown: true }, { ...card(g, 'Ogre'), faceDown: true });
+    g.pl(1).purgatory.push({ ...card(g, 'Drake'), faceDown: true }, card(g, 'Thrull')); // a face-up card isn't Drowned
+    expect(g.power(k)).toBe(7);
   });
 });

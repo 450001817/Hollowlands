@@ -923,26 +923,33 @@ export class Campaign {
 
   // ───────────── Duels ─────────────
   pair(seats: number[], avoidRepeats: boolean): Duel[] {
-    let pool = this.rng.shuffled(seats);
+    const pool = this.rng.shuffled(seats);
+    // With an odd number, someone sits out: one of those with the fewest byes so far.
+    const fewest = Math.min(...pool.map((x) => this.player(x).byes));
+    const byes: (number | null)[] = pool.length % 2 ? pool.filter((x) => this.player(x).byes === fewest) : [null];
+    // Every bye and every way to pair up the rest is tried (at most a few hundred, with 8 players): the one with the
+    // fewest rematches wins (in the shuffled order, among equals), and a rematch of last duel's pairing counts extra,
+    // so when one can't be avoided it is never back to back. A greedy pick can leave the last two players with a
+    // rematch that a different bye or pairing would have avoided.
+    let best: { bye: number | null; pairs: [number, number][] } = { bye: byes[0], pairs: [] };
+    let bestCost = Infinity;
+    const last = (x: number) => this.player(x).faced[this.player(x).faced.length - 1];
+    const cost = (a: number, b: number) => (avoidRepeats ? this.timesFaced(a, b) + (last(a) === b || last(b) === a ? 3 : 0) : 0);
+    const search = (bye: number | null, left: number[], acc: [number, number][], c: number) => {
+      if (c >= bestCost) return;
+      if (!left.length) { best = { bye, pairs: [...acc] }; bestCost = c; return; }
+      const [a, ...rest] = left;
+      for (const b of rest) search(bye, rest.filter((x) => x !== b), [...acc, [a, b]], c + cost(a, b));
+    };
+    for (const bye of byes) search(bye, pool.filter((x) => x !== bye), [], 0);
     const duels: Duel[] = [];
-    if (pool.length % 2) {
-      const bye = [...pool].sort((a, b) => this.player(a).byes - this.player(b).byes)[0];
-      this.player(bye).byes++;
-      pool = pool.filter((x) => x !== bye);
-      duels.push({ a: bye, b: null, winner: bye, human: false });
+    if (best.bye !== null) {
+      this.player(best.bye).byes++;
+      duels.push({ a: best.bye, b: null, winner: best.bye, human: false });
     }
-    while (pool.length) {
-      // Pair the most constrained player first.
-      pool.sort((x, y) => this.options(x, pool, avoidRepeats).length - this.options(y, pool, avoidRepeats).length);
-      const a = pool.shift()!;
-      const opts = this.options(a, pool, avoidRepeats);
-      const b = opts.length ? opts[0] : pool.sort((x, y) => this.timesFaced(a, x) - this.timesFaced(a, y))[0];
-      pool = pool.filter((x) => x !== b);
-      duels.push({ a, b, winner: null, human: this.player(a).human || this.player(b).human });
-    }
+    for (const [a, b] of best.pairs) duels.push({ a, b, winner: null, human: this.player(a).human || this.player(b).human });
     return duels;
   }
-  private options(a: number, pool: number[], avoid: boolean) { return pool.filter((b) => b !== a && (!avoid || !this.player(a).faced.includes(b))); }
   private timesFaced(a: number, b: number) { return this.player(a).faced.filter((x) => x === b).length; }
 
   startDuels() {

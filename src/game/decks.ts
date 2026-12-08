@@ -60,19 +60,27 @@ export const PRESET_DECKS: DeckList[] = [
   ]),
 ];
 
-/** Challenge bots: the strongest decks in the game, tuned by simulation (src/bench/deck-gauntlet.test.ts). */
+/** Challenge bots: the strongest decks in the game, brewed and tuned by simulation against each other (src/bench/brew-search.test.ts,
+ * src/bench/deck-gauntlet.test.ts). Ids are new whenever a deck is rebuilt, so a win over an old list isn't carried over. */
 export const CHALLENGE_DECKS: DeckList[] = ([
-  ['challenge-fae', 'Fae Spellweavers', 'ArchFae', 'Every Fae makes spells cheaper. Unicorns and Spriggans hold the back row while Smite and Battle clear the way.', [
-    ['FaeFairy', 3], ['FaeUnicorn', 2], ['ArchFae', 3], ['FaeSpriggan', 2], ['Djinn', 2], ['SmiteTheMighty', 2], ['Battle', 2], ['Empower', 1],
-    ['LightningStrike', 1], ['Swiftness', 2]]],
-  ['challenge-blood', 'Blood Covenant', 'VampireDeathlord', 'Death feeds it: Blud Lords sacrifice to kill, Vampires rise whenever a husk falls, and the Goliath marches over the bodies.', [
-    ['HighBludLord', 3], ['UndeadGoliath', 3], ['VampireSpawn', 3], ['VampireDeathlord', 3], ['Bloodsurge', 3], ['Bloodboil', 3], ['SoulHarvest', 2]]],
-  ['challenge-dragons', 'Dragon Roost', 'PrimevalDragon', 'Three breeds of dragon behind a wall of Unicorns, with Thrulls to feed the Primeval Dragon.', [
-    ['PrimevalDragon', 3], ['GreenDragon', 3], ['CoralDragon', 3], ['FaeUnicorn', 3], ['Thrull', 3], ['Battle', 3], ['Bloodsurge', 2]]],
-  ['challenge-frost', 'Frozen Court', 'SnowHag', 'Allure drags your husks onto Snow Hag\'s defenders, and Arctic Wind and Pitfall stop whatever gets through.', [
-    ['SnowHag', 3], ['FaeUnicorn', 3], ['FaeSpriggan', 3], ['PrimevalDragon', 3], ['GoatBrute', 3], ['ArcticWind', 3], ['Pitfall', 2]]],
-  ['challenge-shadow', 'Shadow Ambush', 'GreenDragon', 'Face-down husks you can\'t read: Forest Drakes, Fear and Green Dragons flip up far stronger than they looked.', [
-    ['GreenDragon', 3], ['Fear', 3], ['ForestDrake', 3], ['FaeSpriggan', 3], ['ArchFae', 2], ['Stalk', 2], ['AcidPit', 2], ['Battle', 2]]],
+  ['challenge-primeval', 'Primeval Roost', 'PrimevalDragon', 'Primeval Dragons cast your spells mid-battle, Bloodsurge and Empower win the fights, and Buried in Snow sends back whatever stands in the way.', [
+    ['BuriedinSnow', 3], ['PrimevalDragon', 2], ['Wendigo', 2], ['Bloodsurge', 2], ['LightKeeper', 1], ['Empower', 1],
+    ['Bloat', 1], ['Meteor', 1], ['Pheonix', 1], ['TheKraken', 1], ['Bloodboil', 1], ['ShadowBoar', 1], ['HagoftheMurk', 1],
+    ['Thrull', 1], ['SoulTeather', 1]]],
+  ['challenge-krusc', "Krusc's Larder", 'KruscVoracious', 'Soul Lillies and Gorging Fish fill the back row for Krusc to devour, while Djinns make Noyade and Buried in Snow cheap enough to clear the board.', [
+    ['Djinn', 2], ['Wendigo', 2], ['BuriedinSnow', 2], ['Noyade', 2], ['KruscVoracious', 1], ['PrimevalDragon', 1],
+    ['FaeSpriggan', 1], ['SoulLilly', 1], ['GorgingFish', 1], ['FaePixie', 1], ['AstralAwakening', 1],
+    ['InteruptedHybernation', 1], ['SmiteTheMighty', 1], ['Empower', 1], ['BindinBlood', 1], ['Rebuke', 1]]],
+  ['challenge-djinn', 'Djinn Blizzard', 'Djinn', 'Djinns make every spell 2 souls cheaper: Snow Blind hides the whole board, Bloodsurge wins the battles, and Buried in Snow undoes the rest.', [
+    ['Djinn', 3], ['BuriedinSnow', 3], ['Bloodsurge', 2], ['SnowBlind', 2], ['Wendigo', 2], ['MigratoryPreditor', 1],
+    ['SmiteTheMighty', 1], ['Protection', 1], ['AcidPit', 1], ['RegalSiren', 1], ['FaePixie', 1], ['SoulHarvest', 1],
+    ['FaeFairy', 1]]],
+  ['challenge-smite', 'Goblin Hexers', 'GoblinMage', 'Goblin Mages cast as they land and Fae Pixies bring spells back: three Smite the Mighty answer every big husk you play.', [
+    ['SmiteTheMighty', 3], ['BuriedinSnow', 3], ['Bloodsurge', 3], ['GoblinMage', 2], ['Djinn', 2], ['FaePixie', 1],
+    ['PrimortialRune', 1], ['Swiftness', 1], ['Rebuke', 1], ['Meteor', 1], ['SnowHag', 1], ['VampireSpawn', 1]]],
+  ['challenge-frostfae', 'Frozen Fae', 'ArchFae', 'Every Fae makes spells cheaper: Freeze stops your husks cold while Spriggans, Arch-Fae and Primeval Dragons march through, and Levianeoth drives the rest back.', [
+    ['FaeSpriggan', 3], ['BuriedinSnow', 3], ['ArchFae', 2], ['PrimevalDragon', 2], ['Freeze', 2], ['Bloodsurge', 2],
+    ['LevianeothSurgingTide', 1], ['BindinBlood', 1], ['FaeUnicorn', 1], ['FaeSprite', 1], ['Bloodboil', 1], ['Bloat', 1]]],
 ] as [string, string, string, string, [string, number][]][]).map(([id, name, signature, blurb, list]) => ({ ...preset(id, name, list), preset: false, challenge: true, signature, blurb }));
 
 // v2: custom decks were wiped along with the collection (they could hold cards that were never earned).

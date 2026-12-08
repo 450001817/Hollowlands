@@ -508,8 +508,9 @@ export class Game {
     const existing = this.unitAt(pos);
     let u: Unit;
     if (existing && existing.owner === p) {
+      // The new card goes on top while its own summon effects resolve (a Goblin Mage under a Goblin Lord still casts);
+      // a Goblin Lord takes the top again once they have.
       existing.stack.push(inst);
-      existing.stack = this.hordeOrder(existing.stack);
       u = existing;
       this.log(`${this.pl(p).name} summon${p === 0 ? '' : 's'} ${this.def(inst).name} onto a Horde (${u.stack.length}).`);
     } else {
@@ -519,6 +520,7 @@ export class Game {
     }
     await this.beat();
     if (!faceDown) await this.onSummoned(u);
+    if (u.stack.length > 1) u.stack = this.hordeOrder(u.stack);
     await this.checkStatics();
     return u;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BotAgent, HeuristicAgent, botView, runBotTurn } from './bot';
+import { BotAgent, HeuristicAgent, botView, evaluate, runBotTurn } from './bot';
 import { CARDS, getCard, isConstructedLegal } from './cards';
 import { DECK_SIZE, PRESET_DECKS, copyLimit, validateDeck } from './decks';
 import { Game } from './engine';
@@ -265,6 +265,18 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(u.stack.length).toBe(3);
     expect(g.topDef(u).id).toBe('GoblinLord');
     expect(g.power(u)).toBe(4 + 3); // base 4, +1 per card in the Horde
+  });
+
+  it('a Goblin summoned under a Goblin Lord still gets its summon effect, then the Lord takes the top again', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const u = await put(g, 0, 'GoblinLord', { r: 2, c: 0 });
+    g.hand(0).push({ iid: g.newIid(), cardId: 'AstralAwakening' });
+    const before = g.hand(0).length;
+    await put(g, 0, 'GoblinMage', { r: 2, c: 0 });
+    expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // the Mage cast it
+    expect(g.hand(0).length).toBe(before - 1 + 2); // and it drew 2
+    expect(u.stack.map((i) => i.cardId)).toEqual(['GoblinMage', 'GoblinLord']);
   });
 
   it('Fae Fairy makes the first spell each turn cost 1 less', async () => {
@@ -546,5 +558,21 @@ describe('bot knowledge', () => {
     expect(v.castable(1, true)).toEqual([]);
     expect(v.hand(0).map((i) => i.cardId)).toEqual(g.hand(0).map((i) => i.cardId)); // its own cards it knows
     expect(g.pl(1).spells.some((i) => i.cardId === 'Bloodsurge')).toBe(true); // the real game is untouched
+  });
+});
+
+describe('bot and stealth', () => {
+  it("can't see under the opponent's face-down husks, and values hiding its own", async () => {
+    const g = Game.create({ decks: [Array(20).fill('Drake'), Array(20).fill('SeaSerpent')], names: ['Bot', 'You'], seed: 12, first: 0 }, [new HeuristicAgent(), new HeuristicAgent()]);
+    await g.startAction();
+    await g.run(async () => { const i = g.pl(1).deck.pop()!; await g.summonCard(1, i, { r: 0, c: 1 }, true); });
+    const v = botView(g, 0);
+    const hidden = v.unitsOf(1)[0];
+    expect(v.topDef(hidden).id).toBe('UnknownHusk'); // not the 5-Power Sea Serpent
+    expect(g.topDef(g.unitsOf(1)[0]).id).toBe('SeaSerpent');
+    // The same husk is worth more to its owner hidden than shown.
+    const shown = g.clone([new HeuristicAgent(), new HeuristicAgent()]);
+    shown.unitsOf(1)[0].faceDown = false;
+    expect(evaluate(g, 1)).toBeGreaterThan(evaluate(shown, 1));
   });
 });

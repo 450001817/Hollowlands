@@ -7,7 +7,7 @@
 // answers the opponent's. Choices inside effects ("pick a creature", "pick a space") use quick rules of thumb.
 import { Game, GameOver, other, scoreRow } from './engine';
 import { breathe } from './breathe';
-import { UNKNOWN_CARD } from './cards';
+import { UNKNOWN_CARD, UNKNOWN_HUSK } from './cards';
 import type { Agent, Choice, Inst, PlayerId, Pos, Unit } from './types';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,6 +24,8 @@ export function cardValue(g: Game, i: Inst) {
   if (d.type === 'creature') return (d.power ?? 0) + (d.souls ?? 0) * 0.5 + Object.keys(d.kw ?? {}).length + (d.kw?.rush ? 1 : 0);
   return (d.cost ?? 0) * 0.6 + 2;
 }
+/** What hiding a husk is worth to its owner: the opponent has to guess, and an Ambush is still to come. */
+const HIDDEN_BONUS = 2, AMBUSH_BONUS = 3;
 const progress = (u: Unit) => (u.owner === 0 ? 2 - u.pos.r : u.pos.r);
 const seenPower = (g: Game, u: Unit, viewer: PlayerId) => (u.faceDown && u.owner !== viewer ? 3 : g.power(u));
 
@@ -54,6 +56,7 @@ export function evaluate(g: Game, p: PlayerId, pNext = false): number {
     const pw = Math.max(0, seenPower(g, u, p));
     const prog = progress(u);
     let val = 8 + pw * 3 + u.stack.length * 2 + prog * 3 + (prog === 2 ? 6 : 0);
+    if (mine && u.faceDown) val += HIDDEN_BONUS + (g.topDef(u).onAmbush ? AMBUSH_BONUS : 0);
     // Exposed to a stronger enemy next to it: likely to die.
     const foes = g.adjacentUnits(u.pos, true).filter((x) => x.owner !== u.owner);
     if (foes.some((x) => seenPower(g, x, p) > pw)) val -= pw * 1.5 + 4;
@@ -159,14 +162,18 @@ const simAgents: [Agent, Agent] = [H, H];
 
 /**
  * A copy of g for p to plan on, holding only what p could know: the opponent's hand, Spell Pool and deck become
- * unknown cards (as many as there are, in the same places, but they can't be played), so the bot can't plan around
- * cards it hasn't seen.
+ * unknown cards (as many as there are, in the same places, but they can't be played), and the opponent's face-down
+ * husks become plain 3-Power husks, so the bot can't plan around cards it hasn't seen. (This works both ways: when
+ * the bot plays out the opponent's reply, the opponent can't see under the bot's own face-down husks, which is what
+ * makes hiding one worth it.)
  */
 export function botView(g: Game, p: PlayerId): Game {
   const sim = g.clone(simAgents);
-  const them = sim.s.players[other(p)];
+  const o = other(p);
+  const them = sim.s.players[o];
   const blank = (xs: Inst[]) => xs.map((i) => ({ iid: i.iid, cardId: UNKNOWN_CARD.id }));
   them.hand = blank(them.hand); them.spells = blank(them.spells); them.deck = blank(them.deck);
+  for (const u of sim.s.units) if (u.owner === o && u.faceDown) u.stack = u.stack.map((i) => ({ iid: i.iid, cardId: UNKNOWN_HUSK.id }));
   return sim;
 }
 
