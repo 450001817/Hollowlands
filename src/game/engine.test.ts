@@ -267,6 +267,35 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(g.power(u)).toBe(4 + 3); // base 4, +1 per card in the Horde
   });
 
+  it('Smite the Mighty cannot target an enemy\'s Stealthed husk, whose Power is hidden', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const open = await put(g, 1, 'Ogre', { r: 0, c: 0 }); // 4 Power: not mighty
+    const big = await put(g, 1, 'Wrath', { r: 0, c: 2 }); // 9 Power, face up
+    await g.run(async () => { await g.summonCard(1, { iid: g.newIid(), cardId: 'GreenDragon' }, { r: 0, c: 1 }, true); });
+    const hidden = g.unitAt({ r: 0, c: 1 })!;
+    expect(hidden.faceDown).toBe(true);
+    const opts = g.targetOptions(0, getCard('SmiteTheMighty'))!;
+    expect(opts).toContain(big.uid);
+    expect(opts).not.toContain(hidden.uid); // a 6-Power dragon, but nobody can tell
+    expect(opts).not.toContain(open.uid);
+  });
+
+  it('Primeval Dragon\'s Lost Magic pays for its spell; Goblin Mage casts for free', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    g.hand(0).push({ iid: g.newIid(), cardId: 'AstralAwakening' }); // costs 1
+    await g.run(() => g.castFromAbility(0, (d) => (d.cost ?? 0) <= 3, 'Lost Magic', 'any', true));
+    expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(true); // no souls: nothing offered
+    g.pl(0).tempSouls = 1;
+    await g.run(() => g.castFromAbility(0, (d) => (d.cost ?? 0) <= 3, 'Lost Magic', 'any', true));
+    expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false);
+    expect(g.availableSouls(0)).toBe(0); // paid
+    g.hand(0).push({ iid: g.newIid(), cardId: 'AstralAwakening' });
+    await put(g, 0, 'GoblinMage', { r: 2, c: 1 });
+    expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // cast with no souls at all
+  });
+
   it('a Goblin summoned under a Goblin Lord still gets its summon effect, then the Lord takes the top again', async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();

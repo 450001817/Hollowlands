@@ -121,7 +121,9 @@ export interface Agent {
 }
 
 export type TargetSpec =
-  | { kind: 'unit'; text: string; filter?: (g: Game, p: PlayerId, u: Unit) => boolean; intent?: Intent }
+  // conditional: the filter reads what a face-down husk hides (its Power, its card), so an enemy's Stealthed husk can't
+  // be chosen: the caster can't know whether it qualifies (Smite the Mighty).
+  | { kind: 'unit'; text: string; filter?: (g: Game, p: PlayerId, u: Unit) => boolean; conditional?: boolean; intent?: Intent }
   | { kind: 'line' };
 
 export interface SpellCtx { keep: boolean }

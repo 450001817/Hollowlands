@@ -162,7 +162,8 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
     return () => { document.removeEventListener('mouseleave', leave); window.removeEventListener('blur', leave); };
   }, []);
   const [picked, setPicked] = useState<number[]>([]);
-  const [pile, setPile] = useState<{ title: string; cards: Inst[] } | null>(null);
+  // The pile being looked at: read live from the game, so it changes as cards come and go while it is open.
+  const [pile, setPile] = useState<PileRef | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Moving ends the Cast phase, and summoning ends both Cast and Move: warn before an action gives up one still usable.
   const [skipWarn, setSkipWarn] = useState<{ text: string; go: () => void } | null>(null);
@@ -429,7 +430,7 @@ export function Match({ game: g, onExit, onRematch, title, duelists, musicPlace 
         </div>
       )}
       {prompt?.kind === 'cards' && <CardsPrompt g={g} c={prompt} />}
-      {pile && <PileModal g={g} title={pile.title} cards={pile.cards} onClose={() => setPile(null)} />}
+      {pile && <PileModal g={g} title={`${g.s.players[pile.p].name}: ${pile.zone === 'purgatory' ? 'Purgatory' : 'Lingering Souls'}`} cards={g.s.players[pile.p][pile.zone]} souls={pile.zone === 'souls'} onClose={() => setPile(null)} />}
       {showRules && (
         <div className="modal-backdrop" onClick={() => setShowRules(false)}>
           <div className="modal rules-modal" onClick={(e) => e.stopPropagation()}>
@@ -582,7 +583,7 @@ function PixelSprite({ src, flip, broken }: { src: string; flip: boolean; broken
 }
 
 /** A duelist's side of the board: their sprite on a plinth, and what they hold. */
-function DuelistPanel({ g, p, sprite, broken, onPile, faceLeft }: { g: Game; p: PlayerId; sprite?: string; broken: boolean; onPile: (x: { title: string; cards: Inst[] }) => void; faceLeft: boolean }) {
+function DuelistPanel({ g, p, sprite, broken, onPile, faceLeft }: { g: Game; p: PlayerId; sprite?: string; broken: boolean; onPile: (x: PileRef) => void; faceLeft: boolean }) {
   const pl = g.s.players[p];
   const active = g.s.active === p && g.s.winner === null;
   const souls = g.availableSouls(p);
@@ -599,17 +600,19 @@ function DuelistPanel({ g, p, sprite, broken, onPile, faceLeft }: { g: Game; p: 
         <div className="dp-stat" title="Cards in hand"><b>{pl.hand.length}</b><small>Hand</small></div>
         <div className="dp-stat" title="Spell Pool: spells kept from earlier turns"><b>{pl.spells.length}</b><small>Spells</small></div>
         <div className="dp-stat" title="Cards left in the deck"><b>{pl.deck.length}</b><small>Deck</small></div>
-        <button className="dp-stat" title="Purgatory" onClick={() => onPile({ title: `${pl.name}: Purgatory`, cards: pl.purgatory })}><b>{pl.purgatory.length}</b><small>Purgatory</small></button>
       </div>
       {p === 1 && pl.hand.length > 0 && <div className="dp-hand">{pl.hand.map((i) => <img key={i.iid} src="cards/CardBack.png?v=2" alt="" />)}</div>}
       {pl.spellDiscount > 0 && <div className="dp-note">Next spell −{pl.spellDiscount}</div>}
     </aside>
     {/* Lingering Souls: what they can spend on spells, big enough to read at a glance. Click to see them. */}
-    <button className="souls-tracker" title="Lingering Souls: spend them to cast spells" onClick={() => onPile({ title: `${pl.name}: Lingering Souls`, cards: pl.souls })}>
+    <button className="souls-tracker" title="Lingering Souls: spend them to cast spells" onClick={() => onPile({ p, zone: 'souls' })}>
       <span className="st-gem" aria-hidden />
       <span className="st-count">{souls}</span>
       <span className="st-label">Soul{souls === 1 ? '' : 's'}{pl.tempSouls ? <small> (+{pl.tempSouls} this turn)</small> : null}</span>
       <span className="st-pips" aria-hidden>{Array.from({ length: Math.min(souls, 12) }, (_, k) => <i key={k} />)}{souls > 12 && <em>+{souls - 12}</em>}</span>
+    </button>
+    <button className="purg-btn" title="See every card in this Purgatory" onClick={() => onPile({ p, zone: 'purgatory' })}>
+      <span className="purg-label">Purgatory</span><b className="purg-count">{pl.purgatory.length}</b><span className="purg-view">View</span>
     </button>
     </div>
   );
@@ -747,9 +750,11 @@ function UnitTile({ g, u }: { g: Game; u: Unit }) {
   const base = d.power ?? 0;
   return (
     <div className={`unit owner-${u.owner} ${u.faceDown ? 'facedown' : ''}`} data-card={hidden ? undefined : d.id}>
-      <div className="unit-art">{hidden
-        ? <img className="unit-back" src="cards/CardBack.png?v=2" alt="" draggable={false} />
-        : <img className="unit-illus" src={`art/${d.id}.png`} alt="" draggable={false} onError={(e) => { e.currentTarget.src = d.img; e.currentTarget.className = 'unit-card'; }} />}</div>
+      <div className="unit-art">
+        {!hidden && <img className="unit-illus" src={`art/${d.id}.png`} alt="" draggable={false} onError={(e) => { e.currentTarget.src = d.img; e.currentTarget.className = 'unit-card'; }} />}
+        {/* Stealth: a swirl of shadow over the husk; its owner still sees the art faintly through it. */}
+        {u.faceDown && <div className={`unit-shadow ${hidden ? 'full' : ''}`} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}fx/StealthShadow.png)` }} aria-hidden />}
+      </div>
       <div className="unit-name">{hidden ? 'Face-down' : d.name}</div>
       <div className={`unit-power ${!hidden && p > base ? 'up' : !hidden && p < base ? 'down' : ''}`} title="Power">{hidden ? '?' : p}</div>
       {!hidden && <div className="unit-soul" title="Soul value">{d.souls}</div>}
@@ -829,7 +834,9 @@ function CardsPrompt({ g, c }: { g: Game; c: Extract<Choice, { kind: 'cards' }> 
   );
 }
 
-function PileModal({ g, title, cards, onClose }: { g: Game; title: string; cards: Inst[]; onClose: () => void }) {
+type PileRef = { p: PlayerId; zone: 'purgatory' | 'souls' };
+
+function PileModal({ g, title, cards, souls, onClose }: { g: Game; title: string; cards: Inst[]; souls: boolean; onClose: () => void }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal cards-modal" onClick={(e) => e.stopPropagation()}>
@@ -838,7 +845,7 @@ function PileModal({ g, title, cards, onClose }: { g: Game; title: string; cards
           {cards.map((i) => (
             <div key={i.iid} className="pick static">
               {i.faceDown ? <><img className="card-img" src="cards/CardBack.png?v=2" alt="Drowned card" /><span className="pile-tag">Drowned</span></> : <CardImg card={g.def(i)} />}
-              {title.includes('Souls') && <span className="pile-tag soul">◆ {g.soulValue(i)}</span>}
+              {souls && <span className="pile-tag soul">◆ {g.soulValue(i)}</span>}
             </div>
           ))}
           {!cards.length && <p className="muted">Empty.</p>}

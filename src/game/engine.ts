@@ -895,7 +895,7 @@ export class Game {
     if (t.kind === 'line') return p === 0
       ? ['Top lane', 'Middle lane', 'Bottom lane', 'Enemy back row', 'Middle row', 'Your back row']
       : ['Bottom lane', 'Middle lane', 'Top lane', 'Your back row', 'Middle row', 'Enemy back row'];
-    return this.s.units.filter((u) => !this.hasKw(u, 'nullify') && (!t.filter || t.filter(this, p, u))).map((u) => u.uid);
+    return this.s.units.filter((u) => !this.hasKw(u, 'nullify') && !(t.conditional && u.faceDown && u.owner !== p) && (!t.filter || t.filter(this, p, u))).map((u) => u.uid);
   }
   /** Spells a player can cast from: their hand plus their Spell Pool. */
   spellSources(p: PlayerId) {
@@ -967,23 +967,25 @@ export class Game {
   }
 
   /**
-   * Goblin Mage / Fae Sprite / Shadow Fae / Primeval Dragon: cast a spell from hand or Spell Pool for free, ignoring
-   * phase. `kind`: plain spells only (false), battle spells only (true, needs a battle), or either ('any').
+   * Goblin Mage / Fae Sprite / Shadow Fae: cast a spell from hand or Spell Pool for free, ignoring phase.
+   * Primeval Dragon (paid): the same, but the spell's soul cost is paid as usual, so only one p can afford is offered.
+   * `kind`: plain spells only (false), battle spells only (true, needs a battle), or either ('any').
    */
-  async castFreeFromHand(p: PlayerId, filter: (d: CardDef) => boolean, source: string, kind: boolean | 'any' = false) {
+  async castFromAbility(p: PlayerId, filter: (d: CardDef) => boolean, source: string, kind: boolean | 'any' = false, paid = false) {
     const opts = this.spellSources(p).filter((i) => {
       const d = this.def(i);
       if (d.type !== 'spell' || !filter(d)) return false;
+      if (paid && this.spellCost(p, d) > this.availableSouls(p)) return false;
       if (kind !== 'any' && !!d.battle !== kind) return false;
       if (d.battle && !this.s.battle) return false;
       const t = this.targetOptions(p, d);
       return (!t || t.length) && (!d.canCast || d.canCast(this, p));
     });
     if (!opts.length) return;
-    const ids: number[] = await this.choose(p, { kind: 'cards', text: `${source}: cast a spell from your hand for free?`, options: opts, min: 0, max: 1, intent: 'best' });
+    const ids: number[] = await this.choose(p, { kind: 'cards', text: `${source}: cast a spell ${paid ? 'by paying its cost' : 'for free'}?`, options: opts, min: 0, max: 1, intent: 'best' });
     if (ids.length) {
-      this.flash(source, 'Casts a spell for free');
-      await this.castSpell(p, ids[0], { free: true });
+      this.flash(source, paid ? 'Casts a spell' : 'Casts a spell for free');
+      await this.castSpell(p, ids[0], { free: !paid });
     }
   }
 

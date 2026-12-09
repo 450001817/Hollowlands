@@ -89,7 +89,7 @@ export const CARDS: CardDef[] = [
   }),
   cr('Basics', 'FaeSprite', 'Fae Sprite', 1, 2, 'Nimble. Death: Cast a spell costing 3 or less from your hand or Spell Pool for free.', {
     kw: { nimble: true },
-    onDeath: (g, p) => g.castFreeFromHand(p, (d) => (d.cost ?? 0) <= 3, 'Fae Sprite'),
+    onDeath: (g, p) => g.castFromAbility(p, (d) => (d.cost ?? 0) <= 3, 'Fae Sprite'),
   }),
   cr('Basics', 'FaeUnicorn', 'Unicorn', 0, 4, 'Allure. Cannot move out of your back row.', { kw: { allure: true }, backRowOnly: true }),
   cr('Basics', 'Gargoyle', 'Gargoyle', 6, 1, 'Cannot be chosen to move during the movement phase.', { cantCommand: true }),
@@ -105,9 +105,9 @@ export const CARDS: CardDef[] = [
     },
   }),
   cr('Basics', 'GoblinLord', 'Goblin Lord', 4, 3, 'Horde. Goblin Lord is always the top card of its Horde.', { kw: { horde: true }, hordeTop: true }),
-  cr('Basics', 'GoblinMage', 'Goblin Mage', 0, 1, 'Horde. Summon: Immediately cast a spell that costs 3 or less from your hand.', {
-    kw: { horde: true }, note: 'Constructed: the spell is cast for free.',
-    onSummon: (g, u) => g.castFreeFromHand(u.owner, (d) => (d.cost ?? 0) <= 3, 'Goblin Mage'),
+  cr('Basics', 'GoblinMage', 'Goblin Mage', 0, 1, 'Horde. Summon: Cast a spell costing 3 or less from your hand or Spell Pool for free.', {
+    kw: { horde: true },
+    onSummon: (g, u) => g.castFromAbility(u.owner, (d) => (d.cost ?? 0) <= 3, 'Goblin Mage'),
   }),
   cr('Basics', 'GoblinWarrior', 'Goblin Warrior', 2, 1, 'Horde.', { kw: { horde: true } }),
   cr('Basics', 'Homunculus', 'Homunculus', 0, 0, 'This husk has +1 Power for each of your souls.', {
@@ -201,7 +201,8 @@ export const CARDS: CardDef[] = [
     resolve: async (g) => g.endBattle(),
   }),
   sp('Basics', 'SmiteTheMighty', 'Smite the Mighty', 2, 'Kill target husk with 5 or greater Power.', {
-    target: { kind: 'unit', text: 'choose a husk with 5+ Power', filter: (g, _p, u) => g.power(u) >= 5 },
+    target: { kind: 'unit', text: 'choose a husk with 5+ Power', filter: (g, _p, u) => g.power(u) >= 5, conditional: true },
+    note: "Can't target an enemy's Stealthed husk: its Power is hidden.",
     resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.kill(u); },
   }),
   sp('Basics', 'SoulHarvest', 'Soul Harvest', 0, 'Kill one of your husks. Gain 2 additional souls until the end of the turn.', { flash: '+2 souls this turn',
@@ -443,7 +444,7 @@ export const CARDS: CardDef[] = [
   cr('DarkForest', 'ShadowBoar', 'Shadow Boar', 1, 1, 'Stealth. Rush. +4 Power when attacking.', { kw: { stealth: true, rush: true }, powerMod: (g, u) => (g.isAttacking(u) ? 4 : 0) }),
   cr('DarkForest', 'ShadowFae', 'Shadow Fae', 1, 3, 'Stealth. Ambush: Cast a battle spell from your hand or Spell Pool for free.', {
     kw: { stealth: true },
-    onAmbush: (g, u) => g.castFreeFromHand(u.owner, () => true, 'Shadow Fae', true),
+    onAmbush: (g, u) => g.castFromAbility(u.owner, () => true, 'Shadow Fae', true),
   }),
   cr('DarkForest', 'ShadowGoblin', 'Shadow Goblin', 1, 1, 'Stealth. Horde. Ambush: Summon any number of Goblins into this Horde.', {
     kw: { stealth: true, horde: true },
@@ -607,10 +608,10 @@ export const CARDS: CardDef[] = [
       return f && !f.faceDown && g.topDef(f).region !== 'Peaks' ? 5 : 0;
     },
   }),
-  cr('Peaks', 'PrimevalDragon', 'Primeval Dragon', 6, 2, 'Cannibalize. Lost Magic - Battle: Cast a spell for 3 soul or less.', {
+  cr('Peaks', 'PrimevalDragon', 'Primeval Dragon', 6, 2, 'Cannibalize. Lost Magic - Battle: Cast a spell costing 3 or less. You pay its cost.', {
     kw: { cannibalize: true },
-    note: 'Lost Magic: in each of its battles, cast a spell costing 3 or less from your hand or Spell Pool for free.',
-    onBattle: (g, u) => g.castFreeFromHand(u.owner, (d) => (d.cost ?? 0) <= 3, 'Lost Magic', 'any'),
+    note: 'Lost Magic: in each of its battles you may cast a spell costing 3 or less from your hand or Spell Pool, paying its soul cost as usual.',
+    onBattle: (g, u) => g.castFromAbility(u.owner, (d) => (d.cost ?? 0) <= 3, 'Lost Magic', 'any', true),
   }),
   cr('Peaks', 'Roc', 'Roc', 4, 2, 'Nimble.', { kw: { nimble: true } }),
   cr('Peaks', 'SnowHag', 'Snow Hag', 2, 1, 'Allure. Your other defending husks with Allure get +2.', {
