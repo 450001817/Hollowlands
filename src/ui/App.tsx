@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type DeckList, PRESET_DECKS, loadDecks, saveDecks } from '../game/decks';
 import { loadCampaign, saveCampaign } from '../campaign/campaign';
 import { type Profile, loadProfile, saveProfile } from '../campaign/profile';
@@ -33,6 +33,15 @@ export function App() {
   const [inMatch, setInMatch] = useState(false);
   const [gameKey, setGameKey] = useState(0);
   useEffect(() => saveDecks(userDecks), [userDecks]);
+  // A fresh copy of the account arrived (changes made on another device): show its decks and Soul Mage.
+  const firstAccount = useRef(me);
+  useEffect(() => {
+    if (me === firstAccount.current) return;
+    firstAccount.current = me;
+    setUserDecks(loadDecks());
+    const p = loadProfile();
+    if (p) setProfile(p);
+  }, [me]);
   useEffect(() => { void loadKit(); }, []);
   // Card art downloads quietly in the background, so cards show at once wherever they appear.
   useEffect(() => { warmCardArt(); }, []);

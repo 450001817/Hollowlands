@@ -220,7 +220,7 @@ export const BODY_SIZE: Record<string, BodySize> = {
   // The Vast
   AlluringSiren: 'medium', CoralDragon: 'huge', DeathlessWhale: 'huge', Dread: 'huge', FamishedSirens: 'medium', GiantCrab: 'medium',
   GorgingFish: 'small', LightKeeper: 'medium', MistFae: 'small', RegalSiren: 'medium', SeaSerpent: 'huge', TheKraken: 'huge',
-  Waterhorse: 'large',
+  Waterhorse: 'large', IslandTortoise: 'huge', MistGoblin: 'small',
   // The Legendaries (one per region, met only on its summit)
   AzhogUndeadArtery: 'huge', OubolithSoulReaper: 'large', KruscVoracious: 'huge', LevianeothSurgingTide: 'huge',
 };

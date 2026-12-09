@@ -27,7 +27,7 @@ function randomDeck(rand: () => number) {
 
 describe('card pool', () => {
   it('has an image path and stats for every card', () => {
-    expect(CARDS.length).toBe(131);
+    expect(CARDS.length).toBe(134);
     for (const c of CARDS) {
       expect(c.img).toMatch(/^cards\//);
       if (c.type === 'creature') expect(typeof c.power).toBe('number');
@@ -294,6 +294,101 @@ describe('Fae spellcraft and Goblin Lord', () => {
     g.hand(0).push({ iid: g.newIid(), cardId: 'AstralAwakening' });
     await put(g, 0, 'GoblinMage', { r: 2, c: 1 });
     expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // cast with no souls at all
+  });
+
+  it('Fae Matron swaps places with another husk at the end of every turn, and the bot drags a threat back', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const m = await put(g, 0, 'FaeMatron', { r: 1, c: 0 }); // the middle row
+    const foe = await put(g, 1, 'Wrath', { r: 2, c: 2 }); // a 9-Power enemy in our back row, about to cross
+    await g.run(() => g.endTurn());
+    expect(m.pos).toEqual({ r: 2, c: 2 });
+    expect(foe.pos).toEqual({ r: 1, c: 0 }); // dragged back out of our back row
+  });
+
+  it('rebalanced spells: Rebuke stops attackers up to 6 Power; Lightning Strike deals 4', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    expect(getCard('Rebuke').text).toMatch(/6 or less/);
+    const u = await put(g, 1, 'Wrath', { r: 0, c: 1 });
+    g.hand(0).push({ iid: g.newIid(), cardId: 'LightningStrike' });
+    await g.run(async () => { await g.castSpell(0, g.hand(0).at(-1)!.iid, { target: u.uid, free: true }); });
+    expect(u.damage).toBe(4);
+    expect([getCard('SnowBlind').cost, getCard('AwakenAncientMagic').cost, getCard('Emergence').cost]).toEqual([3, 20, 4]);
+  });
+
+  it('Mist Goblin joins a Goblin Horde in any space; other Goblins only join back-row Hordes', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    await put(g, 0, 'GoblinWarrior', { r: 1, c: 1 }); // a Horde out on the middle row
+    const has = (id: string) => g.summonSpaces(0, { iid: g.newIid(), cardId: id }).some((x) => x.r === 1 && x.c === 1);
+    expect(has('MistGoblin')).toBe(true);
+    expect(has('GoblinWarrior')).toBe(false);
+    await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'MistGoblin' }, { r: 1, c: 1 }); });
+    expect(g.unitAt({ r: 1, c: 1 })!.stack.length).toBe(2);
+  });
+
+  it('Island Tortoise: 15 Power, cannot be Commanded, and spells cannot target it', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const t = await put(g, 0, 'IslandTortoise', { r: 2, c: 1 });
+    expect(g.power(t)).toBe(15);
+    expect(g.canCommand(t)).toBe(false);
+    expect(g.targetOptions(1, getCard('SmiteTheMighty'))).not.toContain(t.uid);
+  });
+
+  it('Null Magic answers a spell and happens first: a Pitfall it answers never kills', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const a = await put(g, 0, 'Ogre', { r: 1, c: 1 });
+    const d = await put(g, 1, 'Ogre', { r: 0, c: 1 });
+    g.s.battle = { attacker: a.uid, defender: d.uid, from: { r: 1, c: 1 }, at: { r: 0, c: 1 }, mods: {}, locked: null,
+      silenced: [], revealed: [], ended: false, resummon: [false, false], drownIfKilled: [] };
+    g.hand(0).push({ iid: g.newIid(), cardId: 'NullMagic' });
+    g.pl(0).tempSouls = 3;
+    const pit = { iid: g.newIid(), cardId: 'Pitfall' };
+    g.hand(1).push(pit);
+    await g.run(async () => { await g.castSpell(1, pit.iid, { free: true }); });
+    expect(g.alive(a)).toBe(true); // the Pitfall was cancelled before it resolved
+    expect(g.s.battle!.nulled).toBe(true);
+    expect(g.availableSouls(0)).toBe(0); // Null Magic cost 3
+    expect(g.pl(1).purgatory.some((i) => i.cardId === 'Pitfall')).toBe(true); // the cancelled spell is still spent
+  });
+
+  it('Null Magic undoes the spells already cast in a battle and stops any more', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const a = await put(g, 0, 'Ogre', { r: 1, c: 1 });
+    const d = await put(g, 1, 'Ogre', { r: 0, c: 1 });
+    g.s.battle = { attacker: a.uid, defender: d.uid, from: { r: 1, c: 1 }, at: { r: 0, c: 1 }, mods: {}, locked: null,
+      silenced: [], revealed: [], ended: false, resummon: [false, false], drownIfKilled: [] };
+    const give = (p: 0 | 1, id: string) => { const i = { iid: g.newIid(), cardId: id }; g.hand(p).push(i); return i.iid; };
+    const base = g.power(a);
+    await g.run(async () => { await g.castSpell(0, give(0, 'Bloodsurge'), { free: true }); });
+    await g.run(async () => { await g.castSpell(0, give(0, 'Silence'), { free: true }); });
+    expect(g.power(a)).toBe(base + 4);
+    expect(g.s.battle!.silenced).toContain(d.uid);
+    const later = give(0, 'Battle');
+    g.pl(0).tempSouls = 5; g.pl(1).tempSouls = 5;
+    await g.run(async () => { await g.castSpell(1, give(1, 'NullMagic'), {}); });
+    expect(g.power(a)).toBe(base); // Bloodsurge unmade
+    expect(g.s.battle!.silenced).toEqual([]); // Silence unmade
+    expect(g.canCastNow(0, later, true)).toBe(false); // and nothing more this battle
+  });
+
+  it('both battling Primeval Dragons cast: the attacker Silencing the defender with Lost Magic does not stop its trigger', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const att = await put(g, 0, 'PrimevalDragon', { r: 1, c: 1 });
+    const def = await put(g, 1, 'PrimevalDragon', { r: 0, c: 1 });
+    g.hand(0).push({ iid: g.newIid(), cardId: 'Silence' });
+    g.hand(1).push({ iid: g.newIid(), cardId: 'AstralAwakening' });
+    g.pl(0).tempSouls = 2; g.pl(1).tempSouls = 1;
+    await g.run(() => g.battle(att, def, { r: 1, c: 1 }));
+    const log = g.s.log.join(' | ');
+    expect(log).toMatch(/Primeval Dragon is Silenced/);
+    expect(g.hand(1).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // the Silenced defender still cast
+    expect(log.indexOf('is Silenced')).toBeLessThan(log.lastIndexOf('Astral Awakening'));
   });
 
   it('a Goblin summoned under a Goblin Lord still gets its summon effect, then the Lord takes the top again', async () => {

@@ -141,6 +141,7 @@ export function CharacterCreator({ initial, title = 'Shape your Soul Mage', conf
           names={HAIR_CHOICES.map((h) => HAIRS[look.sex][h])} onChange={(v) => setLook({ ...look, hair: HAIR_CHOICES[v] })} />
         <Swatches label="Hair colour" ramps={HAIR_COLORS} value={look.hairColor} onChange={set('hairColor')} />
         <Cycle label="Robe" value={look.robe} count={ROBES.length} names={ROBES} onChange={set('robe')} />
+        {!initial && <AccountPanel intro="Already have a Soul Mage? Sign in to bring it, and your decks, to this device." />}
         <div className="cc-actions">
           <button className="btn ghost" onClick={() => setLook(randomLook(Math.random))}>Randomise</button>
           {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}

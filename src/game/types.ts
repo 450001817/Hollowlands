@@ -58,6 +58,19 @@ export interface BattleState {
   ended: boolean;
   resummon: [boolean, boolean];
   drownIfKilled: number[];
+  /** What each spell cast in this battle changed about it, so Null Magic can take it back. */
+  spellEffects?: BattleSpellEffect[];
+  /** Null Magic was cast: no other spell can be cast for the rest of this battle. */
+  nulled?: boolean;
+}
+/** The part of a battle one spell changed (Power, Silence, locked Power, Resummon, Drown, damage to the husks). */
+export interface BattleSpellEffect {
+  mods: Record<number, number>;
+  damage: Record<number, number>;
+  silenced: number[];
+  drown: number[];
+  locked?: { before: Record<number, number> | null };
+  resummon?: [boolean, boolean];
 }
 
 export type Phase = 'cast' | 'move' | 'summon' | 'end';
@@ -88,11 +101,11 @@ export interface GameState {
 }
 
 /** Hint for the bot about what a choice is for. */
-export type Intent = 'harm' | 'help' | 'sacrifice' | 'discard' | 'take' | 'best' | 'none' | 'own' | 'forward';
+export type Intent = 'harm' | 'help' | 'sacrifice' | 'discard' | 'take' | 'best' | 'none' | 'own' | 'forward' | 'swap';
 
 export type Choice =
   | { kind: 'yesno'; text: string }
-  | { kind: 'unit'; text: string; options: number[]; optional?: boolean; intent?: Intent }
+  | { kind: 'unit'; text: string; options: number[]; optional?: boolean; intent?: Intent; /** 'swap': the husk trading places. */ from?: number }
   | { kind: 'units'; text: string; options: number[]; min: number; max: number; intent?: Intent }
   | { kind: 'space'; text: string; options: Pos[]; optional?: boolean; intent?: Intent }
   | { kind: 'cards'; text: string; options: Inst[]; min: number; max: number; intent?: Intent }
@@ -146,6 +159,8 @@ export interface CardDef {
   /** Can move, but never onto an enemy (it never starts a battle). */
   noAttack?: boolean;
   cantCommand?: boolean;
+  /** Horde: may also be summoned onto a matching Horde in any space, not only the back row (Mist Goblin). */
+  hordeAnywhere?: boolean;
   backRowOnly?: boolean;
   diagonalCommand?: boolean; // Roc
   revive?: boolean; // "If this creature would die, you may summon it instead"
@@ -204,6 +219,8 @@ export interface CardDef {
   battle?: boolean;
   /** Shown as a banner when cast: the extra action this spell grants beyond the standard rules. */
   flash?: string;
+  /** Null Magic: what it does to the battle isn't itself a spell effect it could cancel. */
+  nullsBattle?: boolean;
   /** Which creatures to mark as targets when this spell is cast (unit/line targets are marked automatically). */
   hits?: 'all' | 'own' | 'enemy' | 'attacker';
   target?: TargetSpec;

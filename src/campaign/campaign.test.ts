@@ -307,7 +307,7 @@ describe('rares', () => {
     expect(names('Bloodflats')).toEqual(['Grief', 'Undead Dragon']);
     expect(names('DarkForest')).toEqual(['Fear', 'Mossback Dragon']);
     expect(names('Peaks')).toEqual(['Loneliness', 'Primeval Dragon']);
-    expect(names('Vast')).toEqual(['Coral Dragon', 'Dread']);
+    expect(names('Vast')).toEqual(['Coral Dragon', 'Dread', 'Island Tortoise']);
   });
 });
 

@@ -1,6 +1,6 @@
 import { CARDS, REGION_NAMES, getCard } from './cards';
 import type {
-  Agent, Attachment, BattleOutcome, BattleSide, BattleState, CardDef, Choice, Fx, FxInput, GameState, Inst, Keyword, PlayerId, PlayerState, Pos, Region, SpellCtx, Unit,
+  Agent, Attachment, BattleOutcome, BattleSide, BattleSpellEffect, BattleState, CardDef, Choice, Fx, FxInput, GameState, Inst, Keyword, PlayerId, PlayerState, Pos, Region, SpellCtx, Unit,
 } from './types';
 
 export class GameOver extends Error {}
@@ -377,7 +377,7 @@ export class Game {
     }
     const out = this.emptyBackRow(p);
     for (const u of this.unitsOf(p)) {
-      if (u.pos.r === backRow(p) && this.active(u) && this.hordeCompatible(d, this.topDef(u))) out.push({ ...u.pos });
+      if ((u.pos.r === backRow(p) || d.hordeAnywhere) && this.active(u) && this.hordeCompatible(d, this.topDef(u))) out.push({ ...u.pos });
     }
     return out;
   }
@@ -591,13 +591,24 @@ export class Game {
   }
 
   async reveal(u: Unit) {
-    if (!u.faceDown || !this.alive(u)) return;
+    const wasSummon = this.flipUp(u);
+    if (wasSummon === null) return;
+    await this.beat();
+    await this.revealEffects(u, wasSummon);
+  }
+  /** Turn a face-down husk face up; null if it wasn't face down (or is gone), else whether it was summoned face down. */
+  private flipUp(u: Unit): boolean | null {
+    if (!u.faceDown || !this.alive(u)) return null;
     u.faceDown = false;
     const wasSummon = u.summonedFaceDown;
     u.summonedFaceDown = false;
     if (this.s.battle && (this.s.battle.attacker === u.uid || this.s.battle.defender === u.uid)) this.s.battle.revealed.push(u.uid);
     this.log(`${this.topDef(u).name} is revealed!`);
-    await this.beat();
+    return wasSummon;
+  }
+  /** What revealing sets off: the summon it was hiding, Ambush, and allies that care. */
+  private async revealEffects(u: Unit, wasSummon: boolean) {
+    if (!this.alive(u)) return;
     if (wasSummon) await this.onSummoned(u);
     if (!this.alive(u)) return;
     await this.topDef(u).onAmbush?.(this, u);
@@ -782,8 +793,10 @@ export class Game {
     this.log(`⚔ Battle! ${this.unitName(att)} attacks ${this.unitName(def)}.`);
     await this.beat();
     try {
-      await this.reveal(att);
-      await this.reveal(def);
+      // Both husks are revealed at once, before either one's Ambush: one side's reveal can't stop the other's.
+      const flipped = [att, def].map((u) => [u, this.flipUp(u)] as const);
+      if (flipped.some(([, w]) => w !== null)) await this.beat();
+      for (const [u, wasSummon] of flipped) if (wasSummon !== null) await this.revealEffects(u, wasSummon);
       // Open the battle stage: both cards blown up with their current Power.
       const start = { att: this.battleSide(b.attacker), def: this.battleSide(b.defender) };
       if (start.att && start.def) this.pushFx({ kind: 'battle', bid, stage: 'start', att: start.att, def: start.def });
@@ -796,10 +809,11 @@ export class Game {
         const delta = this.power(u) - outside;
         if (delta) { this.pushFx({ kind: 'power', uid, delta, label: uid === b.attacker ? 'attacking' : 'defending' }); await this.beat(2); }
       }
-      for (const uid of [b.attacker, b.defender]) {
-        const u = this.unit(uid);
-        if (u && this.active(u)) await this.topDef(u).onBattle?.(this, u);
-      }
+      // Battle triggers all go off as the battle starts, attacker's first. One that Silences, damages or kills the
+      // other husk (Lost Magic casting Silence, Acid Breath) can't stop the other's trigger: it has already gone off.
+      const triggers = [b.attacker, b.defender].map((uid) => this.unit(uid)).filter((u): u is Unit => !!u && this.active(u))
+        .map((u) => [u, this.topDef(u)] as const).filter(([, d]) => d.onBattle);
+      for (const [u, d] of triggers) await d.onBattle!(this, u);
       // Battle spell windows: attacker first, then defender.
       for (const p of [att.owner, def.owner] as PlayerId[]) {
         if (b.ended || !this.unit(b.attacker) || !this.unit(b.defender)) break;
@@ -818,6 +832,43 @@ export class Game {
     // Only now, with the winner moved in, do revived cards take their places.
     await this.riseQueued();
     this.checkWin();
+  }
+
+  private battleSnapshot(b: BattleState) {
+    const dmg: Record<number, number> = {};
+    for (const uid of [b.attacker, b.defender]) { const u = this.unit(uid); if (u) dmg[uid] = u.damage; }
+    return { mods: { ...b.mods }, damage: dmg, silenced: [...b.silenced], drown: [...b.drownIfKilled], locked: b.locked, resummon: [...b.resummon] as [boolean, boolean] };
+  }
+  private battleDiff(b: BattleState, s: ReturnType<Game['battleSnapshot']>): BattleSpellEffect {
+    const mods: Record<number, number> = {}, damage: Record<number, number> = {};
+    for (const k of new Set([...Object.keys(b.mods), ...Object.keys(s.mods)])) { const n = (b.mods[+k] ?? 0) - (s.mods[+k] ?? 0); if (n) mods[+k] = n; }
+    for (const [k, was] of Object.entries(s.damage)) { const u = this.unit(+k); if (u && u.damage !== was) damage[+k] = u.damage - was; }
+    const added = (now: number[], was: number[]) => { const left = [...was]; return now.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; }); };
+    return {
+      mods, damage, silenced: added(b.silenced, s.silenced), drown: added(b.drownIfKilled, s.drown),
+      locked: b.locked !== s.locked ? { before: s.locked } : undefined,
+      resummon: b.resummon[0] !== s.resummon[0] || b.resummon[1] !== s.resummon[1] ? s.resummon : undefined,
+    };
+  }
+  /** Null Magic: take back what every spell cast so far did to this battle, and let no more be cast in it. */
+  nullBattleSpells() {
+    const b = this.s.battle; if (!b) return;
+    b.nulled = true;
+    const undone = (b.spellEffects ?? []).reverse();
+    b.spellEffects = [];
+    const drop = (list: number[], gone: number[]) => { for (const x of gone) { const i = list.lastIndexOf(x); if (i >= 0) list.splice(i, 1); } };
+    for (const e of undone) {
+      for (const [k, n] of Object.entries(e.mods)) {
+        b.mods[+k] = (b.mods[+k] ?? 0) - n;
+        const u = this.unit(+k); if (u) this.pushFx({ kind: 'power', uid: u.uid, delta: -n, label: 'Null Magic' });
+      }
+      for (const [k, n] of Object.entries(e.damage)) { const u = this.unit(+k); if (u) u.damage = Math.max(0, u.damage - n); }
+      drop(b.silenced, e.silenced);
+      drop(b.drownIfKilled, e.drown);
+      if (e.locked) b.locked = e.locked.before;
+      if (e.resummon) b.resummon = [...e.resummon] as [boolean, boolean];
+    }
+    this.log(undone.length ? `Null Magic unmakes ${undone.length === 1 ? 'the spell' : `all ${undone.length} spells`} cast in this battle.` : 'Null Magic stills the battle: no more spells can be cast in it.');
   }
 
   /** Snapshot of a combatant for the battle stage (falls back to an earlier snapshot if it has left play). */
@@ -912,7 +963,7 @@ export class Game {
     if (!i) return false;
     const d = this.def(i);
     if (d.type !== 'spell') return false;
-    if (inBattle) { if (!d.battle || !this.s.battle) return false; }
+    if (inBattle) { if (!d.battle || !this.s.battle || this.s.battle.nulled) return false; }
     else if (d.battle || this.s.battle || this.s.active !== p || this.s.phase !== 'cast') return false;
     if (this.spellCost(p, d) > this.availableSouls(p)) return false;
     const t = this.targetOptions(p, d);
@@ -954,7 +1005,23 @@ export class Game {
     if (d.flash) this.flash(d.name, d.flash);
     await this.beat(3); // let the cast card and its targets show before the effect resolves
     const ctx: SpellCtx = { keep: false };
-    await d.resolve?.(this, p, target, inst, ctx);
+    const b = this.s.battle;
+    // Null Magic answers a spell cast in battle and happens first: the spell it answers never takes effect.
+    if (b && !b.nulled && !d.nullsBattle) {
+      const o = other(p);
+      const nm = this.spellSources(o).find((i) => this.def(i).nullsBattle && this.spellCost(o, this.def(i)) <= this.availableSouls(o));
+      if (nm && await this.choose(o, { kind: 'yesno', text: `${this.pl(p).name} cast${p === 0 ? '' : 's'} ${d.name}. Answer with Null Magic (${this.spellCost(o, this.def(nm))} soul), so it happens first and cancels it?` })) {
+        await this.castSpell(o, nm.iid, {});
+      }
+    }
+    if (b?.nulled && !d.nullsBattle && this.s.battle === b) {
+      this.log(`${d.name} is cancelled by Null Magic.`);
+      this.flash(d.name, 'Cancelled by Null Magic');
+    } else {
+      const before = b && !d.nullsBattle ? this.battleSnapshot(b) : null;
+      await d.resolve?.(this, p, target, inst, ctx);
+      if (b && before && this.s.battle === b) (b.spellEffects ??= []).push(this.battleDiff(b, before));
+    }
     if (!ctx.keep) {
       if (fromPurgatory) { this.pl(p).purgatory.unshift({ ...inst, faceDown: true }); this.log(`${d.name} is Drowned.`); }
       else this.pl(p).purgatory.push(inst);
@@ -975,6 +1042,7 @@ export class Game {
     const opts = this.spellSources(p).filter((i) => {
       const d = this.def(i);
       if (d.type !== 'spell' || !filter(d)) return false;
+      if (this.s.battle?.nulled) return false; // Null Magic: nothing more is cast this battle
       if (paid && this.spellCost(p, d) > this.availableSouls(p)) return false;
       if (kind !== 'any' && !!d.battle !== kind) return false;
       if (d.battle && !this.s.battle) return false;

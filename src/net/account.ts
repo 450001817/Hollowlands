@@ -1,7 +1,7 @@
 // Signing in: Google's sign-in button, the session with the game server, and keeping the browser's copy of the account.
 // The server holds the session in an HttpOnly cookie, so this page never sees it.
 import { useEffect, useState } from 'react';
-import { ACCOUNT_KEYS, currentAccount, onAccountChange, setAccount } from '../storage';
+import { currentAccount, onAccountChange, savesPending, setAccount } from '../storage';
 import type { AccountView } from './protocol';
 
 /** The Google client id, if sign-in is set up on this server. */
@@ -27,30 +27,74 @@ export async function initAccount(): Promise<void> {
       const [cfg, me] = await Promise.all([getJson<{ google: string | null }>('api/config'), getJson<{ me: AccountView | null }>('api/me')]);
       googleId = cfg.google;
       setAccount(me.me);
-      // Coming back from Google's redirect sign-in with a brand new account: bring this browser's records along.
-      const q = new URLSearchParams(location.search);
-      if (q.get('signin') === 'new' && me.me) await importLocal();
-      if (q.has('signin')) history.replaceState(null, '', location.pathname);
+      // Anything made in this browser while signed out joins the account (whether it is new or not).
+      if (me.me) await mergeLocal().catch(() => {});
+      if (new URLSearchParams(location.search).has('signin')) history.replaceState(null, '', location.pathname);
     } catch { /* no server (offline or a plain static build): this browser only */ }
     ready = true;
   })();
   await Promise.race([load, timeout]);
 }
 
-/** A new account takes this browser's profile, decks and career (never its cards: those must be earned on the server). */
-async function importLocal() {
-  const data: Record<string, string> = {};
-  for (const k of ACCOUNT_KEYS) { const v = localStorage.getItem(k); if (v) data[k] = v; }
-  if (!Object.keys(data).length) return;
-  const r = await getJson<{ me: AccountView }>('api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }) });
-  setAccount(r.me);
+const PROFILE = 'hollowlands.profile.v2', DECKS = 'hollowlands.decks.v2', CAREER = 'hollowlands.career.v1';
+/** Per account: this browser's deck list as it was when last brought over, so a deck deleted on the account stays deleted. */
+const MERGED = 'hollowlands.merged.v1';
+type SavedDeck = { id: string; name: string; cards: string[] };
+const sameDeck = (a: SavedDeck, b: SavedDeck) => a.id === b.id || (a.name === b.name && [...a.cards].sort().join() === [...b.cards].sort().join());
+const parse = <T,>(s: string | null | undefined, or: T): T => { try { return s ? JSON.parse(s) : or; } catch { return or; } };
+
+/**
+ * Bring this browser's records into the signed-in account (never its cards: those must be earned on the server).
+ * Its Soul Mage and career fill in only what the account lacks; its custom decks are added to the account's, once.
+ */
+export async function mergeLocal() {
+  const me = currentAccount();
+  if (!me || typeof localStorage === 'undefined') return;
+  const put = async (key: string, value: string) => {
+    const r = await getJson<{ me: AccountView }>('api/data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) });
+    me.data[key] = r.me.data[key] ?? value;
+  };
+  for (const key of [PROFILE, CAREER]) {
+    const local = localStorage.getItem(key);
+    if (local && !me.data[key]) await put(key, local);
+  }
+  const localDecks = localStorage.getItem(DECKS);
+  const merged = parse<Record<string, string>>(localStorage.getItem(MERGED), {});
+  if (localDecks && merged[me.id] !== localDecks) {
+    const mine = parse<SavedDeck[]>(me.data[DECKS], []);
+    const add = parse<SavedDeck[]>(localDecks, []).filter((d) => d && Array.isArray(d.cards) && !mine.some((m) => sameDeck(m, d)));
+    if (add.length) await put(DECKS, JSON.stringify([...mine, ...add]));
+    merged[me.id] = localDecks;
+    localStorage.setItem(MERGED, JSON.stringify(merged));
+  }
+}
+
+/**
+ * Coming back to the game (another tab, or another device in the meantime): read the account again, so this page
+ * shows, and then saves on top of, the latest decks and Soul Mage rather than its own older copy.
+ */
+let refreshing = false;
+async function refreshAccount() {
+  if (!currentAccount() || refreshing || savesPending()) return;
+  refreshing = true;
+  try {
+    const r = await getJson<{ me: AccountView | null }>('api/me');
+    const now = currentAccount();
+    if (!r.me || !now || r.me.id !== now.id || savesPending()) return; // signed out elsewhere: leave this page be until it reloads
+    const changed = JSON.stringify(r.me.data) !== JSON.stringify(now.data) || JSON.stringify(r.me.collection) !== JSON.stringify(now.collection);
+    if (changed) setAccount(r.me);
+  } catch { /* offline: keep what we have */ } finally { refreshing = false; }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => void refreshAccount());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refreshAccount(); });
 }
 
 /** Google's popup handed us a sign-in: start a session with it, then reload so everything reads from the account. */
 export async function signInWithGoogle(credential: string) {
   const r = await getJson<{ me: AccountView; fresh: boolean }>('api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }) });
   setAccount(r.me);
-  if (r.fresh) await importLocal().catch(() => {});
+  await mergeLocal().catch(() => {});
   location.reload();
 }
 export async function signOut() {

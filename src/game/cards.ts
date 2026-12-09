@@ -65,12 +65,16 @@ export const CARDS: CardDef[] = [
     kw: { allure: true, nimble: true },
     spellCostMod: (g, src) => (g.pl(src.owner).castThisTurn === 0 ? 1 : 0),
   }),
-  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. The first time you cast a spell each turn, draw 1 card.', {
+  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. At the end of each turn, swap the position of this and any other husk.', {
     kw: { nimble: true },
-    onAllyCast: async (g, src) => {
-      if (g.pl(src.owner).castThisTurn !== 1) return;
-      g.flash('Fae Matron', 'Draws a card');
-      await g.draw(src.owner, 1);
+    note: "Every turn's end, yours and your opponent's: pick any other husk in play, yours or an enemy's, and the two trade places. It's a swap, not a move, so frozen and immovable husks can be swapped too.",
+    onTurnEnd: async (g, u) => {
+      const opts = g.s.units.filter((x) => x !== u);
+      if (!opts.length) return;
+      const x = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Fae Matron: swap places with another husk', options: opts.map((o) => o.uid), intent: 'swap', from: u.uid })) ?? opts[0];
+      const tmp = u.pos; u.pos = x.pos; x.pos = tmp;
+      g.flash('Fae Matron', `Swaps places with ${g.unitName(x)}`);
+      await g.checkStatics();
     },
   }),
   cr('Basics', 'FaePixie', 'Fae Pixie', 1, 2, 'Rush. Summon: Return a spell from your Purgatory to your Spell Pool.', {
@@ -152,14 +156,14 @@ export const CARDS: CardDef[] = [
       }
     },
   }),
-  sp('Basics', 'FireBlast', 'Fire Blast', 4, 'Distribute up to 5 total damage between any adjacent husks.', {
+  sp('Basics', 'FireBlast', 'Fire Blast', 4, 'Distribute up to 7 total damage between any adjacent husks.', {
     target: { kind: 'unit', text: 'choose the husk at the centre of the blast' },
     resolve: async (g, p, uid) => {
       const center = g.unit(uid);
       if (!center) return;
       const group = [center, ...g.adjacentUnits(center.pos).filter((u) => !g.hasKw(u, 'nullify'))];
       const assigned = new Map<number, number>();
-      for (let left = 5; left > 0; left--) {
+      for (let left = 7; left > 0; left--) {
         const pick = await g.choose(p, { kind: 'unit', text: `Fire Blast: assign 1 damage (${left} left) — or finish`, options: group.map((u) => u.uid), optional: true, intent: 'harm' });
         if (pick == null) break;
         assigned.set(pick, (assigned.get(pick) ?? 0) + 1);
@@ -171,12 +175,12 @@ export const CARDS: CardDef[] = [
     target: { kind: 'unit', text: 'choose a husk to Freeze' },
     resolve: async (g, p, uid, inst, ctx) => { g.attach(uid, inst, p, 'freeze'); ctx.keep = true; },
   }),
-  sp('Basics', 'LightningStrike', 'Lightning Strike', 2, 'Target husk suffers 3 damage.', {
+  sp('Basics', 'LightningStrike', 'Lightning Strike', 2, 'Target husk suffers 4 damage.', {
     target: { kind: 'unit', text: 'choose a husk to strike' },
-    resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.damage(u, 3); },
+    resolve: async (g, _p, uid) => { const u = g.unit(uid); if (u) await g.damage(u, 4); },
   }),
-  sp('Basics', 'Meteor', 'Meteor', 7, 'All husks suffer 5 damage.', { hits: 'all',
-    resolve: async (g) => { for (const u of [...g.s.units]) await g.damage(u, 5); },
+  sp('Basics', 'Meteor', 'Meteor', 7, 'All husks suffer 9 damage.', { hits: 'all',
+    resolve: async (g) => { for (const u of [...g.s.units]) await g.damage(u, 9); },
   }),
   sp('Basics', 'MindSeize', 'Mind Seize', 1, "Look at target players hand, they must condemn a card of your choice.", {
     canCast: (g, p) => g.hand(other(p)).length > 0,
@@ -195,9 +199,9 @@ export const CARDS: CardDef[] = [
       u.noMoveTurn = g.s.turn;
     },
   }),
-  sp('Basics', 'Rebuke', 'Rebuke', 0, 'End a Battle against an attacker with 5 or less Power. Return it to its previous space.', {
+  sp('Basics', 'Rebuke', 'Rebuke', 0, 'End a Battle against an attacker with 6 or less Power. Return it to its previous space.', {
     flash: 'Ends the battle', hits: 'attacker', battle: true,
-    canCast: (g) => { const b = g.s.battle; const a = b && g.unit(b.attacker); return !!a && g.power(a) <= 5; },
+    canCast: (g) => { const b = g.s.battle; const a = b && g.unit(b.attacker); return !!a && g.power(a) <= 6; },
     resolve: async (g) => g.endBattle(),
   }),
   sp('Basics', 'SmiteTheMighty', 'Smite the Mighty', 2, 'Kill target husk with 5 or greater Power.', {
@@ -342,11 +346,11 @@ export const CARDS: CardDef[] = [
     },
   }),
 
-  sp('Bloodflats', 'Ablaze', 'Ablaze', 6, 'Target any Lane or Row. All husks in the chosen area suffer 4 damage.', {
+  sp('Bloodflats', 'Ablaze', 'Ablaze', 6, 'Target any Lane or Row. All husks in the chosen area suffer 6 damage.', {
     target: { kind: 'line' },
     resolve: async (g, _p, k: number) => {
       const hit = g.s.units.filter((u) => (k < 3 ? u.pos.c === k : u.pos.r === k - 3));
-      for (const u of hit) await g.damage(u, 4);
+      for (const u of hit) await g.damage(u, 6);
     },
   }),
   sp('Bloodflats', 'BindinBlood', 'Bind in Blood', 5, 'Banish target husk. Return a husk with less Soul Value from your Purgatory to your hand.', {
@@ -370,7 +374,7 @@ export const CARDS: CardDef[] = [
     canCast: (g, p) => g.unitsOf(p).length > 0,
     resolve: async (g, p) => { await g.sacrifice(p, 'Blud Ritual'); await g.draw(p, 2); },
   }),
-  sp('Bloodflats', 'Emergence', 'Emergence', 6, 'Summon any husk from any purgatory or lingering souls zone.', { flash: 'Summons from beyond',
+  sp('Bloodflats', 'Emergence', 'Emergence', 4, 'Summon any husk from any purgatory or lingering souls zone.', { flash: 'Summons from beyond',
     canCast: (g, p) => emergenceOptions(g, p).length > 0,
     resolve: async (g, p) => {
       const opts = emergenceOptions(g, p);
@@ -654,7 +658,7 @@ export const CARDS: CardDef[] = [
   sp('Peaks', 'AurorasGuidance', 'Auroras Guidance', 2, 'Draw 4 cards, then Condemn 5.', {
     resolve: async (g, p) => { await g.draw(p, 4); await g.condemnFromHand(p, p, 5); },
   }),
-  sp('Peaks', 'AwakenAncientMagic', 'Awaken Ancient Magic', 25, 'You win the game.', { flash: 'The ancient magic awakens',
+  sp('Peaks', 'AwakenAncientMagic', 'Awaken Ancient Magic', 20, 'You win the game.', { flash: 'The ancient magic awakens',
     resolve: async (g, p) => {
       g.s.winner = p;
       g.log(`★ The ancient magic awakens: ${g.pl(p).name} ${p === 0 ? 'win' : 'wins'} the game!`);
@@ -689,7 +693,7 @@ export const CARDS: CardDef[] = [
   sp('Peaks', 'PrimortialRune', 'Primordial Rune', 0, 'Your next spell costs 2 less to cast this turn.', { flash: 'Next spell costs 2 less',
     resolve: async (g, p) => { g.pl(p).spellDiscount += 2; },
   }),
-  sp('Peaks', 'SnowBlind', 'Snow Blind', 4, 'Stealth all husks.', { hits: 'all',
+  sp('Peaks', 'SnowBlind', 'Snow Blind', 3, 'Stealth all husks.', { hits: 'all',
     canCast: (g) => g.s.units.length > 0,
     resolve: async (g) => { for (const u of g.s.units) { u.faceDown = true; u.summonedFaceDown = false; } g.log('A blizzard hides every husk.'); },
   }),
@@ -739,6 +743,19 @@ export const CARDS: CardDef[] = [
         while (g.alive(x)) await g.drownUnit(x); // each Drowned card counts toward its Power
       }
     },
+  }),
+  cr('Vast', 'IslandTortoise', 'Island Tortoise', 15, 0, 'Nullify. Cannot be Commanded.', {
+    kw: { nullify: true }, cantCommand: true,
+    note: 'An island on four flippers: it never moves on its own, but anything that attacks it meets 15 Power.',
+  }),
+  cr('Vast', 'MistGoblin', 'Mist Goblin', 2, 2, 'Horde. Can be summoned onto a Horde in any space.', {
+    kw: { horde: true }, hordeAnywhere: true,
+    note: 'It joins any Goblin Horde you have in play, front line included, not just ones in your back row.',
+  }),
+  sp('Vast', 'NullMagic', 'Null Magic', 3, 'Happens before any other spell. Cancel all other spells cast during this battle.', { flash: 'Every other spell is unmade', hits: 'all',
+    battle: true, nullsBattle: true,
+    note: "When your opponent casts a spell in a battle you may answer it with Null Magic: it happens first, so that spell never takes effect at all. Spells that already resolved earlier in the battle lose their effect on it (Power, Silence, Protection, Resummon, Drowning, damage to the husks), though kills, swaps and cards drawn stay. No other spell can be cast for the rest of the battle.",
+    resolve: async (g) => g.nullBattleSpells(),
   }),
   cr('Vast', 'Waterhorse', 'Kelpi', 2, 2, 'Command: When this card moves, you may move your adjacent husks with it.', { passengers: 'allAdjacent' }),
 

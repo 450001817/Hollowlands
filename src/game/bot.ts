@@ -80,7 +80,7 @@ export class HeuristicAgent implements Agent {
     switch (c.kind) {
       case 'yesno': return true;
       case 'option': return 0;
-      case 'unit': return pickUnit(g, p, c.options, c.intent, !!c.optional);
+      case 'unit': return c.intent === 'swap' && c.from != null ? pickSwap(g, p, c.from, c.options) : pickUnit(g, p, c.options, c.intent, !!c.optional);
       case 'units': {
         const picks = c.intent === 'own' ? c.options.filter((id) => g.unit(id)?.owner === p) : [];
         return picks.length >= c.min ? picks.slice(0, c.max) : c.options.slice(0, c.min);
@@ -99,6 +99,24 @@ export class HeuristicAgent implements Agent {
 /** How much an enemy creature matters: a creature that can win next turn first, then the furthest and strongest. */
 function danger(g: Game, viewer: PlayerId, u: Unit) {
   return (canCrossNextTurn(g, u) ? 1000 : 0) + progress(u) * 12 + seenPower(g, u, viewer) * 3 + u.stack.length * 2;
+}
+
+/**
+ * Fae Matron: which husk to trade places with. Each side's husks are worth more the further they stand toward the
+ * enemy, so a good swap carries a strong ally forward or drags a strong enemy back.
+ */
+function pickSwap(g: Game, p: PlayerId, from: number, options: number[]): number | null {
+  const self = g.unit(from);
+  if (!self) return options[0] ?? null;
+  const ahead = (r: number, owner: PlayerId) => (owner === 0 ? 2 - r : r);
+  const score = (x: Unit) => {
+    const m = self.pos.r, t = x.pos.r;
+    let s = (ahead(t, p) - ahead(m, p)) * seenPower(g, self, p);
+    if (x.owner === p) s += (ahead(m, p) - ahead(t, p)) * seenPower(g, x, p);
+    else s += (ahead(t, x.owner) - ahead(m, x.owner)) * seenPower(g, x, p) * 1.5; // threats pushed back count extra
+    return s;
+  };
+  return options.map((id) => g.unit(id)!).filter(Boolean).sort((a, b) => score(b) - score(a))[0]?.uid ?? null;
 }
 
 function pickUnit(g: Game, p: PlayerId, options: number[], intent: string | undefined, optional: boolean): number | null {

@@ -271,6 +271,7 @@ async function retext(id) {
 const TEMPLATE = {
   AzhogUndeadArtery: 'Grief', OubolithSoulReaper: 'Fear', KruscVoracious: 'Wendigo', LevianeothSurgingTide: 'Dread', // the Legendaries
   StormSurge: 'Noyade',
+  IslandTortoise: 'Dread', MistGoblin: 'GorgingFish', NullMagic: 'Noyade', // the Vast expansion
 };
 /** Cards renamed since they were printed: the banner is re-set from cards.ts. */
 const RENAMED = ['Waterhorse']; // now Kelpi
@@ -281,6 +282,7 @@ const NUMBERS = {
   AstralAwakening: ['cost'], Fevor: ['cost'], FireBlast: ['cost'], Portal: ['cost'], SurgeSummon: ['cost'], Swiftness: ['cost'],
   Enrage: ['cost'], AurorasGuidance: ['cost'], AwakenAncientMagic: ['cost'], BuriedinSnow: ['cost'], InteruptedHybernation: ['cost'],
   Bloat: ['cost'], Noyade: ['cost'], TidalWave: ['cost'],
+  SnowBlind: ['cost'], Emergence: ['cost'], // the later rebalance
 };
 let font = null;
 

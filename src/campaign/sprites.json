@@ -219,6 +219,10 @@
   "w": 119,
   "h": 88
  },
+ "IslandTortoise": {
+  "w": 124,
+  "h": 109
+ },
  "Jackalope": {
   "w": 121,
   "h": 95
@@ -258,6 +262,10 @@
  "MistFae": {
   "w": 106,
   "h": 116
+ },
+ "MistGoblin": {
+  "w": 116,
+  "h": 98
  },
  "MurkGoblin": {
   "w": 68,
