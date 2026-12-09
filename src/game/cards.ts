@@ -752,7 +752,7 @@ export const CARDS: CardDef[] = [
     kw: { horde: true }, hordeAnywhere: true,
     note: 'It joins any Goblin Horde you have in play, front line included, not just ones in your back row.',
   }),
-  sp('Vast', 'NullMagic', 'Null Magic', 3, 'Happens before any other spell. Cancel all other spells cast during this battle.', { flash: 'Every other spell is unmade', hits: 'all',
+  sp('Vast', 'NullMagic', 'Null Magic', 3, 'Happens before any other spell. Cancel all other spells cast during this battle.', { flash: 'Every other spell is unmade',
     battle: true, nullsBattle: true,
     note: "When your opponent casts a spell in a battle you may answer it with Null Magic: it happens first, so that spell never takes effect at all. Spells that already resolved earlier in the battle lose their effect on it (Power, Silence, Protection, Resummon, Drowning, damage to the husks), though kills, swaps and cards drawn stay. No other spell can be cast for the rest of the battle.",
     resolve: async (g) => g.nullBattleSpells(),

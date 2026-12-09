@@ -136,6 +136,7 @@ export class Game {
     const b = this.s.battle;
     if (d.target?.kind === 'unit' && typeof target === 'number') return [target];
     if (d.target?.kind === 'line' && typeof target === 'number') return this.s.units.filter((u) => (target < 3 ? u.pos.c === target : u.pos.r === target - 3)).map((u) => u.uid);
+    if (d.nullsBattle && b) return [b.attacker, b.defender].filter((uid) => this.unit(uid)); // Null Magic: over the two battling husks
     if (d.hits === 'all') return this.s.units.map((u) => u.uid);
     if (d.hits === 'own') return this.unitsOf(p).map((u) => u.uid);
     if (d.hits === 'enemy') { const e = this.enemyCombatant(p); return e ? [e.uid] : []; }

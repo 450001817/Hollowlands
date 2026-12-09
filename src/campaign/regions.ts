@@ -118,7 +118,7 @@ export function archetypeOf(c: CardDef): Archetype {
   if (/Fae/.test(c.name) || c.spellCostMod || c.onAllyCast || c.castFromPurgatory || /spell/i.test(t)) return 'spellcaster';
   if (/Drown/.test(t) || /Siren/.test(c.name)) return 'drown';
   if ((c.souls ?? 0) >= 3 || /Death:|Bloodlust|Purgatory|Lingering/.test(t) || c.revive) return 'souls';
-  if (c.kw?.allure || /defending|cannot move|back ?row/i.test(t) || c.cantMove || c.backRowOnly) return 'defender';
+  if (c.kw?.allure || /defending|cannot move|back ?row/i.test(t) || c.cantMove || c.cantCommand || c.backRowOnly) return 'defender'; // a wall that never moves (Island Tortoise) holds ground too
   return 'rush';
 }
 
@@ -141,12 +141,12 @@ function fit(plan: Archetype, boss: CardDef, c: CardDef): number {
   const sameTribe = tribeOf(c).some((x) => tribeOf(boss).includes(x));
   let f = sameTribe ? 4 : 0;
   switch (plan) {
-    case 'rush': f += (kw.rush ? 6 : 0) + (kw.nimble ? 3 : 0) + Math.max(0, (c.power ?? 0) - 2) * 1.5 - (c.cantMove ? 10 : 0); break;
+    case 'rush': f += (kw.rush ? 6 : 0) + (kw.nimble ? 3 : 0) + Math.max(0, (c.power ?? 0) - 2) * 1.5 - (c.cantMove || c.cantCommand ? 10 : 0); break;
     case 'horde': f += kw.horde ? (sameTribe ? 8 : 3) : -4; break;
     case 'stealth': f += (kw.stealth ? 7 : 0) + (/Ambush/.test(t) ? 4 : 0); break;
     case 'drown': f += (/Drown/.test(t) ? 6 : 0) + (/Siren/.test(c.name) ? 5 : 0); break;
     case 'souls': f += (c.souls ?? 0) * 3.5 + (/Death:|Bloodlust/.test(t) ? 3 : 0) + (c.revive ? 3 : 0) - ((c.souls ?? 0) <= 1 && !/Death:/.test(t) ? 4 : 0); break;
-    case 'defender': f += (kw.allure ? 6 : 0) + (/defending/.test(t) ? 5 : 0) + (c.souls ?? 0); break;
+    case 'defender': f += (kw.allure ? 6 : 0) + (/defending/.test(t) ? 5 : 0) + (c.cantCommand ? 3 : 0) + (c.souls ?? 0); break;
     case 'spellcaster': f += (/Fae/.test(c.name) ? 5 : 0) + (c.spellCostMod || c.onAllyCast || c.spellDiscount ? 6 : 0) + (/spell/i.test(t) ? 2 : 0); break;
   }
   return f;
