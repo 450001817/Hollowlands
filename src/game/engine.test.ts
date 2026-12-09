@@ -296,6 +296,45 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // cast with no souls at all
   });
 
+  it('Kelpi carries the ally in its path forward instead of swapping with it', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const k = await put(g, 0, 'Waterhorse', { r: 2, c: 1 });
+    const ally = await put(g, 0, 'Ogre', { r: 1, c: 1 }); // right where the Kelpi is going
+    await g.run(() => g.doMove(k, { r: 1, c: 1 }, true));
+    expect(k.pos).toEqual({ r: 1, c: 1 });
+    expect(ally.pos).toEqual({ r: 0, c: 1 }); // stepped forward with it, not back into the Kelpi's old space
+  });
+
+  it("Kelpi's passengers step into enemies too (a battle), and one blocked by an ally stays put", async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const k = await put(g, 0, 'Waterhorse', { r: 2, c: 1 });
+    const side = await put(g, 0, 'Wrath', { r: 2, c: 0 }); // 9 Power, beside the Kelpi
+    const foe = await put(g, 1, 'Ogre', { r: 1, c: 0 }); // in the side passenger's way
+    const stuck = await put(g, 0, 'Ogre', { r: 2, c: 2 });
+    await put(g, 1, 'Wrath', { r: 0, c: 0 }); // keeps the board busy (not adjacent)
+    const wall = await put(g, 0, 'IslandTortoise', { r: 1, c: 2 }); // an ally that isn't moving, in front of the other passenger
+    await g.run(() => g.doMove(k, { r: 1, c: 1 }, true));
+    expect(k.pos).toEqual({ r: 1, c: 1 });
+    expect(g.alive(foe)).toBe(false); // the Wrath battled its way in
+    expect(side.pos).toEqual({ r: 1, c: 0 });
+    expect(stuck.pos).toEqual({ r: 2, c: 2 }); // blocked by the Tortoise: no swap
+    expect(wall.pos).toEqual({ r: 1, c: 2 });
+  });
+
+  it('Undead Horseman carries its Undead into an enemy space as a battle', async () => {
+    const g = make(Array(20).fill('Drake'));
+    await g.startAction();
+    const h = await put(g, 0, 'UndeadHorseman', { r: 2, c: 1 });
+    const und = await put(g, 0, 'UndeadNecromancer', { r: 2, c: 0 });
+    const foe = await put(g, 1, 'Drake', { r: 1, c: 0 });
+    await g.run(() => g.doMove(h, { r: 1, c: 1 }, true));
+    expect(h.pos).toEqual({ r: 1, c: 1 });
+    expect(g.s.log.join(' | ')).toMatch(/Undead Necromancer attacks Drake/);
+    expect(und.pos.r === 1 || !g.alive(und) || !g.alive(foe)).toBe(true);
+  });
+
   it('Fae Matron swaps places with another husk at the end of every turn, and the bot drags a threat back', async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();

@@ -487,11 +487,21 @@ export class Game {
       }
     }
     if (passengers.length) this.flash(d.name, `Carries ${passengers.length} all${passengers.length > 1 ? 'ies' : 'y'} along`);
-    await this.performMove(u, dest);
-    for (const x of passengers) {
-      if (!this.alive(x)) continue;
-      const to = { r: x.pos.r + delta.r, c: x.pos.c + delta.c };
-      if (inBoard(to) && !this.unitAt(to)) x.pos = to;
+    if (!passengers.length) await this.performMove(u, dest);
+    else {
+      // The group moves together, front first, so a husk ahead clears the way for the one behind it: each steps the
+      // same way into an empty space or an enemy (a battle), never trading places with an ally.
+      const ahead = (x: Unit) => x.pos.r * delta.r + x.pos.c * delta.c;
+      const group = [u, ...passengers].sort((a, b) => ahead(b) - ahead(a) || (a === u ? -1 : b === u ? 1 : 0));
+      for (const x of group) {
+        if (!this.alive(x)) continue;
+        if (x === u) { await this.performMove(u, dest); continue; }
+        const to = { r: x.pos.r + delta.r, c: x.pos.c + delta.c };
+        const occ = this.unitAt(to);
+        if (occ && occ.owner === x.owner) continue; // an ally that didn't (or couldn't) move out of the way
+        if (!this.moveOptions(x).some((m) => samePos(m, to))) continue; // Allure, a Giant Spider, a frozen husk…
+        await this.performMove(x, to);
+      }
     }
     // Roc: a second diagonal step.
     if (command && this.alive(u) && samePos(u.pos, dest) && d.diagonalCommand && this.active(u) && delta.r !== 0 && delta.c !== 0) {
