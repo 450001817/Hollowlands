@@ -757,7 +757,7 @@ export const CARDS: CardDef[] = [
     note: "When your opponent casts a spell in a battle you may answer it with Null Magic: it happens first, so that spell never takes effect at all. Spells that already resolved earlier in the battle lose their effect on it (Power, Silence, Protection, Resummon, Drowning, damage to the husks), though kills, swaps and cards drawn stay. No other spell can be cast for the rest of the battle.",
     resolve: async (g) => g.nullBattleSpells(),
   }),
-  cr('Vast', 'Waterhorse', 'Kelpi', 2, 2, 'Command: When this card moves, you may move your adjacent husks with it.', { passengers: 'allAdjacent' }),
+  cr('Vast', 'Waterhorse', 'Kelpie', 2, 2, 'Command: When this card moves, you may move your adjacent husks with it.', { passengers: 'allAdjacent' }),
 
   cr('Vast', 'LevianeothSurgingTide', 'Levianeoth, Surging Tide', 10, 3, 'You must drown 5 cards from your purgatory to summon this card. Summon: All enemy husks move 1 space toward the enemy player.', {
     legendary: true, maxCopies: 1,

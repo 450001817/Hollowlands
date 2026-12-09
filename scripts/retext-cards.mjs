@@ -274,7 +274,7 @@ const TEMPLATE = {
   IslandTortoise: 'Dread', MistGoblin: 'GorgingFish', NullMagic: 'Noyade', // the Vast expansion
 };
 /** Cards renamed since they were printed: the banner is re-set from cards.ts. */
-const RENAMED = ['Waterhorse']; // now Kelpi
+const RENAMED = ['Waterhorse']; // now Kelpie
 /** Numbers changed since printing, reprinted from cards.ts: 'power' / 'cost' (bottom badge) or 'soul' (top). */
 const NUMBERS = {
   GoblinLord: ['power'], MurkGoblin: ['power'], FaeUnicorn: ['soul'],

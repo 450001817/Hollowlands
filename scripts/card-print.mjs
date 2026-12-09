@@ -51,7 +51,7 @@ export async function traceBannerFont(root) {
   for (const c of allCards(root)) {
     const file = path.join(proto, '_original', c.region, `${c.id}.png`);
     if (!fs.existsSync(file) || !names.has(c.id)) continue;
-    // Renamed cards keep their old banner (Waterhorse prints "Waterhorse", not "Kelpi").
+    // Renamed cards keep their old banner (Waterhorse prints "Waterhorse", not "Kelpie").
     const name = c.id === 'Waterhorse' ? 'Waterhorse' : names.get(c.id);
     const img = await load(file), Z = BANNER[c.kind];
     const cols = bannerInk(img, Z);

@@ -296,21 +296,21 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(g.hand(0).some((i) => i.cardId === 'AstralAwakening')).toBe(false); // cast with no souls at all
   });
 
-  it('Kelpi carries the ally in its path forward instead of swapping with it', async () => {
+  it('Kelpie carries the ally in its path forward instead of swapping with it', async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();
     const k = await put(g, 0, 'Waterhorse', { r: 2, c: 1 });
-    const ally = await put(g, 0, 'Ogre', { r: 1, c: 1 }); // right where the Kelpi is going
+    const ally = await put(g, 0, 'Ogre', { r: 1, c: 1 }); // right where the Kelpie is going
     await g.run(() => g.doMove(k, { r: 1, c: 1 }, true));
     expect(k.pos).toEqual({ r: 1, c: 1 });
-    expect(ally.pos).toEqual({ r: 0, c: 1 }); // stepped forward with it, not back into the Kelpi's old space
+    expect(ally.pos).toEqual({ r: 0, c: 1 }); // stepped forward with it, not back into the Kelpie's old space
   });
 
-  it("Kelpi's passengers step into enemies too (a battle), and one blocked by an ally stays put", async () => {
+  it("Kelpie's passengers step into enemies too (a battle), and one blocked by an ally stays put", async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();
     const k = await put(g, 0, 'Waterhorse', { r: 2, c: 1 });
-    const side = await put(g, 0, 'Wrath', { r: 2, c: 0 }); // 9 Power, beside the Kelpi
+    const side = await put(g, 0, 'Wrath', { r: 2, c: 0 }); // 9 Power, beside the Kelpie
     const foe = await put(g, 1, 'Ogre', { r: 1, c: 0 }); // in the side passenger's way
     const stuck = await put(g, 0, 'Ogre', { r: 2, c: 2 });
     await put(g, 1, 'Wrath', { r: 0, c: 0 }); // keeps the board busy (not adjacent)
