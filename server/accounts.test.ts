@@ -186,3 +186,50 @@ describe('solo games on the server', () => {
     p.ws.close();
   }, 30000);
 });
+
+describe('the market', () => {
+  it('sells today\'s stock and packs for Pure Soul, once per card, and dissolves extra copies into Pure Soul', async () => {
+    const { marketDay, stockOf, priceOf, packSetsOf, PACK_PRICE, dissolveValue } = await import('../src/market/market');
+    const r = await post('/api/auth/google', { credential: token({ sub: 'market-1' }) });
+    const cookie = r.headers.get('set-cookie')!.split(';')[0];
+    const me = await acc.googleLogin(token({ sub: 'market-1' }));
+    const a = me.account;
+    const day = marketDay(), stock = stockOf(day);
+
+    // Nothing to spend yet.
+    expect((await post('/api/market/buy', { day, slot: 0 }, cookie)).status).toBe(400);
+    // Signed out: no shopping.
+    expect((await post('/api/market/buy', { day, slot: 0 })).status).toBe(401);
+
+    // A 4th copy of a card dissolves into half its price.
+    const id = stock[0];
+    acc.grantCards(a, [id, id, id]);
+    const extra = acc.grantCards(a, [id]);
+    expect(extra.dissolved).toEqual([0]);
+    expect(a.collection[id]).toBe(3);
+    expect(a.pureSoul).toBe(dissolveValue(id));
+
+    a.pureSoul = 2000;
+    // Already a full playset: can't buy it.
+    expect((await post('/api/market/buy', { day, slot: 0 }, cookie)).status).toBe(400);
+    const res = await post('/api/market/buy', { day, slot: 1 }, cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { card: string; me: { pureSoul: number; market: { bought: number[] } } };
+    expect(body.card).toBe(stock[1]);
+    expect(body.me.pureSoul).toBe(2000 - priceOf(stock[1]));
+    expect(body.me.market.bought).toEqual([1]);
+    // Once per slot per day; yesterday's stall is closed.
+    expect((await post('/api/market/buy', { day, slot: 1 }, cookie)).status).toBe(400);
+    expect((await post('/api/market/buy', { day: day - 1, slot: 2 }, cookie)).status).toBe(400);
+
+    // Packs: the merchant's region or the Acropolis, 3 cards, 75 Pure Soul.
+    const before = a.pureSoul!;
+    const p = await post('/api/market/pack', { day, set: packSetsOf(day)[0] }, cookie);
+    expect(p.status).toBe(200);
+    const pack = ((await p.json()) as { pack: { cards: string[]; set: string } }).pack;
+    expect(pack.cards).toHaveLength(3);
+    expect(a.pureSoul).toBeGreaterThanOrEqual(before - PACK_PRICE);
+    const wrong = (['Bloodflats', 'DarkForest', 'Peaks', 'Vast'] as const).find((s) => !packSetsOf(day).includes(s))!;
+    expect((await post('/api/market/pack', { day, set: wrong }, cookie)).status).toBe(400);
+  });
+});

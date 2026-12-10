@@ -14,10 +14,11 @@ import { sfx } from './sound';
 import { useMusic } from './music';
 import { useAccount } from '../net/account';
 import { DevTools } from './DevTools';
+import { Market } from './Market';
 import { connection } from '../net/client';
 
 /** Where the player is: the front (landing → lore/creator → main menu) or one of the game screens. */
-type Screen = 'front' | 'game' | 'collection' | 'duel' | 'dev';
+type Screen = 'front' | 'game' | 'collection' | 'duel' | 'market' | 'dev';
 type FrontStage = 'landing' | 'lore' | 'create' | 'menu' | 'edit';
 
 export function App() {
@@ -86,6 +87,7 @@ export function App() {
               onNewGame={() => { if (me) { if (me.hasSolo) connection.abandonSolo(); } else saveCampaign(null); setGameKey((k) => k + 1); setScreen('game'); }}
               onCollection={() => setScreen('collection')}
               onDuel={() => setScreen('duel')}
+              onMarket={() => setScreen('market')}
               onEditCharacter={() => setStage('edit')}
               onDevTools={me?.admin ? () => setScreen('dev') : undefined}
             />
@@ -119,6 +121,7 @@ export function App() {
         {screen === 'collection' && collectionTab === 'pool' && <CardPool />}
         {screen === 'collection' && collectionTab === 'decks' && <DeckBuilder userDecks={userDecks} setUserDecks={setUserDecks} />}
         {screen === 'dev' && <DevTools />}
+        {screen === 'market' && <Market />}
         {screen === 'duel' && <PlayScreen decks={allDecks} onMatchChange={setInMatch} onEditDecks={() => { setCollectionTab('decks'); setScreen('collection'); }} />}
       </main>
     </div>

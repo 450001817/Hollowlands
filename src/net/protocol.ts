@@ -54,6 +54,10 @@ export interface AccountView {
   admin?: boolean;
   /** Dev test mode: the whole card pool unlocked for testing the metagame. */
   devTest?: boolean;
+  /** Pure Soul, the market's currency. */
+  pureSoul?: number;
+  /** What the account has bought from today's market stall. */
+  market?: { day: number; bought: number[] };
 }
 
 /** A match being fought inside a full game, open to the other players to watch. */

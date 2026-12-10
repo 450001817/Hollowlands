@@ -1,7 +1,9 @@
 // Opening a prize pack: it gathers power, tears open in a burst of its set's particles, and the cards rise and flip.
 // Rares hold back a moment, pulse gold, then flip in a blaze of light.
 import { useEffect, useMemo, useState } from 'react';
-import type { OpenedPack, PackSet } from '../campaign/campaign';
+import { type OpenedPack, type PackSet, PACK_SET_NAMES } from '../campaign/campaign';
+import { REGION_INFO } from '../campaign/regions';
+import { dissolveValue } from '../market/market';
 import { getCard } from '../game/cards';
 import { CardImg } from './cardui';
 import './pack.css';
@@ -41,6 +43,13 @@ function Particles({ set, mode, count, delay = 0 }: { set: PackSet; mode: Mode; 
       ))}
     </div>
   );
+}
+
+/** A pack's art; packs without art yet show a framed placeholder in the set's colour. */
+export function PackImg({ set, className = '' }: { set: PackSet; className?: string }) {
+  const [ok, setOk] = useState(true);
+  return ok ? <img className={`pack-img ${className}`} src={`packs/${set}.png`} alt="" draggable={false} onError={() => setOk(false)} />
+    : <div className={`pack-img pack-fallback ${className}`} style={{ ['--tint' as string]: set === 'Basics' ? '#5a4a78' : REGION_INFO[set].tint }}><span>{PACK_SET_NAMES[set]}</span></div>;
 }
 
 export type PackStage = 'charge' | 'tear' | 'reveal';
@@ -101,6 +110,7 @@ export function PackOpening({ pack, packImg, onRevealed }: { pack: OpenedPack; p
                 {rare && <Particles set={pack.set} mode="rare" count={26} delay={flipAt[k]} />}
                 {rare && <span className="pk-rare-tag">Rare!</span>}
                 {!rare && pack.fresh?.includes(k) && <span className="pk-new-tag">New!</span>}
+                {pack.dissolved?.includes(k) && <span className="pk-ps-tag" title="You already own every copy you can use: this one dissolved into Pure Soul">+{dissolveValue(id)} Pure Soul</span>}
               </div>
             );
           })}

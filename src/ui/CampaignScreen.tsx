@@ -6,7 +6,7 @@ import {
 import { BODY_HEIGHT, REGION_INFO, WAGER_DISCOUNT, bodySize } from '../campaign/regions';
 import { type Look, loadProfile, lookFor, playerLook } from '../campaign/profile';
 import { characterUrl, useCharacter } from './character';
-import { PackOpening } from './PackOpening';
+import { PackImg, PackOpening } from './PackOpening';
 import { sfx } from './sound';
 import { connection, useOnline } from '../net/client';
 import { useAccount } from '../net/account';
@@ -1111,12 +1111,6 @@ function Standings({ c }: { c: Campaign }) {
 }
 
 // ───────────── Champion ─────────────
-/** A pack's art; packs without art yet show a framed placeholder in the set's colour. */
-function PackImg({ set, className = '' }: { set: PackSet; className?: string }) {
-  const [ok, setOk] = useState(true);
-  return ok ? <img className={`pack-img ${className}`} src={`packs/${set}.png`} alt="" draggable={false} onError={() => setOk(false)} />
-    : <div className={`pack-img pack-fallback ${className}`} style={{ ['--tint' as string]: set === 'Basics' ? '#5a4a78' : REGION_INFO[set].tint }}><span>{PACK_SET_NAMES[set]}</span></div>;
-}
 
 /** Prize packs: pick a set, watch it open, and the cards join your permanent collection. */
 function Reward({ c }: { c: Campaign }) {

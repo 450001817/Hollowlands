@@ -7,10 +7,12 @@
 //   POST /api/signout
 //   POST /api/data            save one of the player's records { key, value }
 //   POST /api/import          a new account takes this browser's profile, decks and career { data }
+//   POST /api/market/buy      buy a card from today's stall { day, slot }
+//   POST /api/market/pack     buy and open a pack { day, set }
 //   GET  /api/admin/find?q=   admins: accounts whose player name contains q
 //   POST /api/admin/devtest   admins: turn dev test mode on or off for an account { id, on }
 import type http from 'node:http';
-import { type Account, UserError, bySession, findAccounts, googleClientId, googleLogin, importData, meView, setData, setDevTest, signOut, SESSION_MAX_AGE } from './accounts';
+import { type Account, UserError, buyCard, buyPack, bySession, findAccounts, googleClientId, googleLogin, importData, meView, setData, setDevTest, signOut, SESSION_MAX_AGE } from './accounts';
 
 /** Something changed on an account outside its own requests (an admin set dev test mode): tell its open games. */
 let accountChanged: (a: Account) => void = () => {};
@@ -100,6 +102,16 @@ export async function handleApi(req: http.IncomingMessage, res: http.ServerRespo
         const target = setDevTest(a, String(body.id ?? ''), body.on === true);
         accountChanged(target);
         json(res, 200, { ok: true, devTest: !!target.devTest });
+        return true;
+      }
+      case 'POST /api/market/buy': case 'POST /api/market/pack': {
+        if (!sameSite(req)) throw new UserError('Shop from the game itself.');
+        const a = accountOf(req);
+        if (!a) { json(res, 401, { error: 'Please sign in first.' }); return true; }
+        const body = JSON.parse((await readBody(req)) || '{}');
+        if (route === 'POST /api/market/buy') { const card = buyCard(a, body.day, body.slot); json(res, 200, { me: meView(a), card }); }
+        else { const pack = buyPack(a, body.day, body.set); json(res, 200, { me: meView(a), pack }); }
+        accountChanged(a);
         return true;
       }
       case 'POST /api/signout': signOut(cookies(req)[SESSION_COOKIE]); setSession(req, res, null); json(res, 200, { ok: true }); return true;

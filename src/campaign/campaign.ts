@@ -8,6 +8,7 @@ import { buildDeck, marginalValue } from '../game/deckcraft';
 import { type Look, DEFAULT_LOOK, lookFor } from './profile';
 import { currentAccount, readItem, writeItem } from '../storage';
 import { Rng } from './rng';
+import { type Added, addCards, dissolveExcess } from '../market/market';
 import { RARITY_WEIGHT, rarityOf } from '../game/power';
 import { BIND_DISCOUNT, OLD_SKILL_COSTS, SKILLS, WELL_BONUS, type SkillId, cannotLearn, conjureCost, getSkill } from './skills';
 import { WAGER_DISCOUNT, bindCost, creatureDeck, encounterWeight, isAvatar, regionCreatures, regionSpells, rollCreatures } from './regions';
@@ -140,7 +141,9 @@ export type PackSet = 'Basics' | 'Bloodflats' | 'DarkForest' | 'Peaks' | 'Vast';
 export const PACK_SETS: PackSet[] = ['Basics', 'Bloodflats', 'DarkForest', 'Peaks', 'Vast'];
 export const PACK_SET_NAMES: Record<PackSet, string> = { Basics: 'The Acropolis', Bloodflats: 'The Bloodflats', DarkForest: 'The Dark Forest', Peaks: 'The Frozen Peaks', Vast: 'The Vast' };
 /** `fresh`: which of the cards weren't in the permanent collection before this pack (shown as "New!"). */
-export interface OpenedPack { set: PackSet; cards: string[]; rares: number[]; fresh?: number[] }
+export interface OpenedPack { set: PackSet; cards: string[]; rares: number[]; fresh?: number[];
+  /** Which cards were beyond a full playset and dissolved into Pure Soul, and how much they gave. */
+  dissolved?: number[]; pureSoul?: number }
 /** Packs the Champion picks; everyone else gets one per champion point. */
 export const CHAMPION_PACKS = 3;
 /** Chance each slot of a prize pack holds a rare. */
@@ -216,9 +219,8 @@ export class Campaign {
    * server replaces this with its own record, so the browser never decides what anyone earned.
    */
   onPrize: (seat: number, pack: OpenedPack) => void = (_seat, pack) => {
-    const before = loadCollection();
-    pack.fresh = pack.cards.flatMap((id, k) => ((before[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
-    for (const id of pack.cards) addToCollection(id);
+    const r = addToCollection(pack.cards);
+    Object.assign(pack, { fresh: r.fresh, dissolved: r.dissolved, pureSoul: r.gained });
   };
   /** The game is over for this seat (solo play: record it in this browser's career). */
   onFinished: (seat: number) => void = (seat) => { recordCareer(this.s.champion === seat, this.player(seat).champ); };
@@ -1134,13 +1136,28 @@ export function loadCollection(): Record<string, number> {
   if (a) return { ...a.collection };
   try { return JSON.parse(localStorage.getItem(COLLECTION_KEY) ?? '{}'); } catch { return {}; }
 }
-/** A card joins this browser's collection. (An account's collection only ever grows on the server.) */
-export function addToCollection(cardId: string) {
-  if (typeof localStorage === 'undefined' || currentAccount()) return;
+/**
+ * Cards join this browser's collection; copies beyond a full playset dissolve into this browser's Pure Soul.
+ * (An account's collection only ever grows on the server.)
+ */
+export function addToCollection(cards: readonly string[]): Added {
   const c = loadCollection();
-  c[cardId] = (c[cardId] ?? 0) + 1;
+  const r = addCards(c, cards);
+  if (typeof localStorage === 'undefined' || currentAccount()) return r;
   localStorage.setItem(COLLECTION_KEY, JSON.stringify(c));
+  if (r.gained) setLocalPureSoul(localPureSoul() + r.gained);
+  return r;
 }
+const PURE_SOUL_KEY = 'hollowlands.puresoul.v1';
+/** This browser's Pure Soul (signed out). */
+export function localPureSoul(): number { try { return Number(localStorage.getItem(PURE_SOUL_KEY)) || 0; } catch { return 0; } }
+export function setLocalPureSoul(n: number) { try { localStorage.setItem(PURE_SOUL_KEY, String(Math.max(0, Math.floor(n)))); } catch { /* no storage */ } }
+// This browser's copies beyond a full playset (from before the market) dissolve into Pure Soul, once.
+try {
+  const c = JSON.parse(localStorage.getItem(COLLECTION_KEY) ?? '{}');
+  const ps = dissolveExcess(c);
+  if (ps) { localStorage.setItem(COLLECTION_KEY, JSON.stringify(c)); setLocalPureSoul(localPureSoul() + ps); }
+} catch { /* no storage (tests) */ }
 
 // ───────────── Save between phases ─────────────
 const SAVE_KEY = 'hollowlands.campaign.v3';

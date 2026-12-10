@@ -571,7 +571,7 @@ export const CARDS: CardDef[] = [
     kw: { nimble: true },
     spellCostMod: (_g, _src, d) => (d.region !== 'Peaks' ? 1 : 0),
   }),
-  cr('Peaks', 'FamishedGoblin', 'Famished Goblin', 3, 0, 'Canabalize. Horde.', { kw: { cannibalize: true, horde: true } }),
+  cr('Peaks', 'FamishedGoblin', 'Famished Goblin', 3, 0, 'Cannibalize. Horde.', { kw: { cannibalize: true, horde: true } }),
   cr('Peaks', 'FrozenFae', 'Frozen Fae', 3, 1, 'Whenever you cast a spell, an enemy husk next to this card cannot move during its next turn.', {
     onAllyCast: async (g, src) => {
       const opts = g.adjacentUnits(src.pos, true).filter((u) => u.owner !== src.owner).map((u) => u.uid);
@@ -584,9 +584,9 @@ export const CARDS: CardDef[] = [
       g.log(`Frozen Fae: ${g.unitName(v)} cannot move during its next turn.`);
     },
   }),
-  cr('Peaks', 'GoatBrute', 'Goat Brute', 5, 0, 'Canabalize.', { kw: { cannibalize: true } }),
-  cr('Peaks', 'GoatMan', 'Goat Man', 3, 0, 'Rush. Canabalize.', { kw: { rush: true, cannibalize: true } }),
-  cr('Peaks', 'GoatRitualist', 'Goat Ritualist', 3, 1, 'Whenever you Canabalize a card draw 1 card.', { onAllyCannibalize: (g, src) => g.draw(src.owner, 1) }),
+  cr('Peaks', 'GoatBrute', 'Goat Brute', 5, 0, 'Cannibalize.', { kw: { cannibalize: true } }),
+  cr('Peaks', 'GoatMan', 'Goat Man', 3, 0, 'Rush. Cannibalize.', { kw: { rush: true, cannibalize: true } }),
+  cr('Peaks', 'GoatRitualist', 'Goat Ritualist', 3, 1, 'Whenever you Cannibalize a card draw 1 card.', { onAllyCannibalize: (g, src) => g.draw(src.owner, 1) }),
   cr('Peaks', 'Jackalope', 'Fleeing Jackalope', 3, 2, 'You may return this card to your hand whenever it is killed.', {
     onDeath: async (g, p, inst) => {
       const pl = g.pl(p);

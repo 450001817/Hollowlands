@@ -15,6 +15,9 @@ import { type Store, pickStore } from './store';
 import { CARDS, isConstructedLegal } from '../src/game/cards';
 import { PRESET_DECKS, copyLimit, countCards } from '../src/game/decks';
 import { log } from './common';
+import { type MarketRecord, PACK_PRICE, addCards, boughtToday, cannotBuy, dissolveExcess, marketDay, packSetsOf, priceOf, stockOf } from '../src/market/market';
+import { type OpenedPack, type PackSet, openPrizePack } from '../src/campaign/campaign';
+import { Rng } from '../src/campaign/rng';
 
 export interface Account {
   id: string;
@@ -30,6 +33,10 @@ export interface Account {
    * matches), to test the metagame without collecting through packs. Its real collection is kept as it was underneath.
    */
   devTest?: boolean;
+  /** Pure Soul: the market's currency, earned from cards beyond a full playset. */
+  pureSoul?: number;
+  /** What it has bought from today's market stall. */
+  market?: MarketRecord;
 }
 
 /** The browser records an account keeps for its player (anything else is refused). */
@@ -51,6 +58,10 @@ export async function loadAccounts() {
   // Sessions that have run out are forgotten.
   const now = Date.now();
   for (const [k, v] of Object.entries(db.sessions)) if (!v || v.until < now) delete db.sessions[k];
+  // Copies beyond a full playset (from before the market) dissolve into Pure Soul.
+  let dissolved = 0;
+  for (const a of Object.values(db.accounts)) { const ps = dissolveExcess(a.collection); if (ps) { a.pureSoul = (a.pureSoul ?? 0) + ps; dissolved++; } }
+  if (dissolved) { log(`Pure Soul: dissolved extra copies on ${dissolved} account(s)`); save(); }
   log(`Accounts: ${Object.keys(db.accounts).length} loaded from ${store.name}${googleClientId() ? '' : ' (Google sign-in is off: GOOGLE_CLIENT_ID is not set)'}`);
 }
 
@@ -148,6 +159,7 @@ export async function googleLogin(credential: unknown, keys?: (JsonWebKey & { ki
 /** What the browser is told about its own account. */
 export const meView = (a: Account) => ({
   id: a.id, data: a.data, collection: playableCollection(a), hasSolo: !!db.solo[a.id], admin: !!a.admin, devTest: !!a.devTest,
+  pureSoul: a.pureSoul ?? 0, market: { day: marketDay(), bought: boughtToday(a.market, marketDay()) },
 });
 const adminEmails = () => String(process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
@@ -197,11 +209,40 @@ export function importData(a: Account, data: unknown) {
   for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (ACCOUNT_KEYS.includes(k) && !(k in a.data)) { try { setData(a, k, v); } catch { /* skip it */ } }
 }
 
-const KNOWN = new Set(CARDS.map((c) => c.id));
-/** Prize cards join the account's collection. */
+/** Prize cards join the account's collection; copies beyond a full playset dissolve into Pure Soul. */
 export function grantCards(a: Account, cards: string[]) {
-  for (const id of cards) if (KNOWN.has(id)) a.collection[id] = (a.collection[id] ?? 0) + 1;
+  const r = addCards(a.collection, cards);
+  if (r.gained) a.pureSoul = (a.pureSoul ?? 0) + r.gained;
   save();
+  return r;
+}
+
+// ───── the market ─────
+const marketRng = () => new Rng(crypto.randomInt(2 ** 31));
+const checkDay = (day: unknown) => { if (day !== marketDay()) throw new UserError('The merchant has packed up for the day. Here is the new stall.'); return day as number; };
+/** Buy one card from today's stall. */
+export function buyCard(a: Account, day: unknown, slot: unknown) {
+  const d = checkDay(day), k = Number(slot);
+  const why = cannotBuy({ day: d, slot: k, pureSoul: a.pureSoul ?? 0, collection: a.collection, record: a.market });
+  if (why) throw new UserError(why);
+  const id = stockOf(d)[k];
+  a.pureSoul = (a.pureSoul ?? 0) - priceOf(id);
+  a.market = { day: d, bought: [...boughtToday(a.market, d), k] };
+  grantCards(a, [id]);
+  log('market: bought', id, 'for', a.id);
+  return id;
+}
+/** Buy and open a pack of the merchant's region or of the Acropolis. */
+export function buyPack(a: Account, day: unknown, set: unknown): OpenedPack {
+  const d = checkDay(day);
+  if (!packSetsOf(d).includes(set as PackSet)) throw new UserError('That pack is not for sale today.');
+  if ((a.pureSoul ?? 0) < PACK_PRICE) throw new UserError('You do not have enough Pure Soul.');
+  a.pureSoul = (a.pureSoul ?? 0) - PACK_PRICE;
+  const pack = openPrizePack(set as PackSet, marketRng());
+  const r = grantCards(a, pack.cards);
+  Object.assign(pack, { fresh: r.fresh, dissolved: r.dissolved, pureSoul: r.gained });
+  log('market: pack', set, 'for', a.id);
+  return pack;
 }
 /** Can this account play this deck? A preset deck, or one made only of cards it owns. */
 export function canPlayDeck(a: Account | null | undefined, cards: string[]) {

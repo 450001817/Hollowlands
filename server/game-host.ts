@@ -121,8 +121,8 @@ export class GameHost {
     this.c.onPrize = (seat, pack) => {
       const a = this.accounts[seat];
       if (!a) return;
-      pack.fresh = pack.cards.flatMap((id, k) => ((a.collection[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
-      grantCards(a, pack.cards);
+      const r = grantCards(a, pack.cards);
+      Object.assign(pack, { fresh: r.fresh, dissolved: r.dissolved, pureSoul: r.gained });
       send(this.seats[seat], { t: 'account', me: meView(a) });
     };
     this.c.onFinished = (seat) => {

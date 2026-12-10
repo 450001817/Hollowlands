@@ -13,6 +13,9 @@ import { SoulFireSprite } from './SoulFire';
 import { SoulBraziers } from './SoulBraziers';
 import { sfx } from './sound';
 import { Orb } from './Orb';
+import { merchantOf } from '../market/market';
+import { pureSoul, useMarket } from '../market/client';
+import { PureSoul } from './Market';
 import './front.css';
 
 // ───────────── Landing ─────────────
@@ -154,8 +157,8 @@ export function CharacterCreator({ initial, title = 'Shape your Soul Mage', conf
 
 // ───────────── Main menu ─────────────
 /** Your Soul Mage at the edge of the Acropolis, overlooking the island, ready to fight for it. */
-export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection, onDuel, onEditCharacter, onDevTools }: {
-  profile: Profile; hasSave: boolean; onContinue: () => void; onNewGame: () => void; onCollection: () => void; onDuel: () => void; onEditCharacter: () => void;
+export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection, onDuel, onMarket, onEditCharacter, onDevTools }: {
+  profile: Profile; hasSave: boolean; onContinue: () => void; onNewGame: () => void; onCollection: () => void; onDuel: () => void; onMarket: () => void; onEditCharacter: () => void;
   /** Admins only. */
   onDevTools?: () => void;
 }) {
@@ -190,8 +193,20 @@ export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection
         {onDevTools && <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onDevTools}>Dev tools</button>}
         <AccountPanel />
       </nav>
+      <MenuMerchant onOpen={onMarket} />
       </div>
     </div>
+  );
+}
+
+/** Today's merchant, facing you across the overlook: click to open the market. */
+function MenuMerchant({ onOpen }: { onOpen: () => void }) {
+  const m = merchantOf(useMarket());
+  return (
+    <button className="menu-merchant" onClick={onOpen} onMouseEnter={() => sfx('hover')} title={`Visit ${m.name}'s stall: today's market`} aria-label={`Open the daily market (${m.name}, ${m.title})`}>
+      <span className="merchant-sign"><b>Market</b>{m.name}</span>
+      <img src={`sprites/${m.sprite}.png`} alt="" draggable={false} />
+    </button>
   );
 }
 
@@ -204,7 +219,7 @@ function MenuProgress() {
   return (
     <div className="menu-progress">
       <div className="mp-bar" title={`${kinds} of ${total} different cards collected`}><i style={{ width: `${(kinds / total) * 100}%` }} /></div>
-      <span>Collection {kinds}/{total}</span>
+      <span>Collection {kinds}/{total} · <PureSoul n={pureSoul()} /></span>
       {career.games > 0 && <span>{career.crowns > 0 ? `♛ ${career.crowns} crown${career.crowns > 1 ? 's' : ''} · ` : ''}{career.games} game{career.games > 1 ? 's' : ''}</span>}
       {career.duels.won + career.duels.lost + career.duels.drawn > 0 && <span>Duels {career.duels.won}–{career.duels.lost}{career.duels.drawn ? `–${career.duels.drawn}` : ''}</span>}
     </div>

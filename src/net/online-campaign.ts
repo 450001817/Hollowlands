@@ -46,10 +46,9 @@ export class OnlineCampaign extends Campaign {
     try { seen = JSON.parse(localStorage.getItem(PRIZES_KEY) ?? '{}'); } catch { /* fresh */ }
     const done = seen[this.gameId] ?? 0;
     if (opened.length <= done) return;
-    const before = loadCollection();
     for (const pack of opened.slice(done)) {
-      pack.fresh = pack.cards.flatMap((id, k) => ((before[id] ?? 0) === 0 && pack.cards.indexOf(id) === k ? [k] : []));
-      for (const id of pack.cards) { addToCollection(id); before[id] = (before[id] ?? 0) + 1; }
+      const r = addToCollection(pack.cards);
+      Object.assign(pack, { fresh: r.fresh, dissolved: r.dissolved, pureSoul: r.gained });
     }
     seen[this.gameId] = opened.length;
     localStorage.setItem(PRIZES_KEY, JSON.stringify(seen));
