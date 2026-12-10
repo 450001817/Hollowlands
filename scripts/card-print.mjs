@@ -233,7 +233,8 @@ export async function printNumber(root, img, which, n) {
   if (!old) throw new Error(`no numeral in the ${which} badge`);
   for (const p of old.all) { const i = (p.y * img.W + p.x) * 4; img.data[i] = old.fill[0]; img.data[i + 1] = old.fill[1]; img.data[i + 2] = old.fill[2]; }
   const lib = which === 'soul' ? D.soul : D.bottom;
-  const ds = String(n).split('').map((d) => { if (!lib[d]) throw new Error(`no ${which} donor for digit ${d}`); return lib[d]; });
+  // Upside down, a Soul Value's digits also run right to left: once flipSoulDigit turns the badge, "10" reads 10.
+  const ds = (which === 'soul' ? String(n).split('').reverse() : String(n).split('')).map((d) => { if (!lib[d]) throw new Error(`no ${which} donor for digit ${d}`); return lib[d]; });
   const put = (g, dx) => { for (const p of g.px) { const i = (p.y * img.W + p.x + dx) * 4; img.data[i] = p.c[0]; img.data[i + 1] = p.c[1]; img.data[i + 2] = p.c[2]; } };
   const ext = (g) => { const xs = g.px.map((p) => p.x); return [Math.min(...xs), Math.max(...xs)]; };
   if (ds.length === 1) {

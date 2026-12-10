@@ -13,6 +13,25 @@ const COUNTS = { hair: 10, face: 9, robe: 10 }; // index 0 of hair and face is t
  * hem); anywhere else it is cloth, kept in its own colour rather than painted with the chosen skin.
  */
 const CLOTH_LIKE_SKIN = new Set([7, 8, 9]);
+/**
+ * Robes drawn a pixel or two inside the body's outline (Tattered grey: its front edge and hem sit inside the thigh and
+ * feet): the base would show past them as a sliver of leg, so below the neck those pixels take the nearest robe pixel.
+ */
+const COVER_BODY = new Set([0]);
+function coverBody(data, base, fromRow) {
+  const fill = [];
+  for (let p = fromRow * N; p < N * N; p++) {
+    if (!base[p * 4 + 3] || data[p * 4 + 3]) continue;
+    const x = p % N, y = Math.floor(p / N);
+    let best = -1, bd = Infinity;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const X = x + dx, Y = y + dy, d = dx * dx + dy * dy;
+      if (X >= 0 && Y >= 0 && X < N && Y < N && d < bd && data[(Y * N + X) * 4 + 3]) { bd = d; best = (Y * N + X) * 4; }
+    }
+    if (best >= 0) fill.push([p * 4, best]);
+  }
+  for (const [i, j] of fill) data.copy(data, i, j, j + 4);
+}
 /** Hairstyles whose edits also nudged a few body pixels: only the hair itself (pieces of 15+ pixels) is kept. */
 const HAIR_MASS_ONLY = new Set([7, 8, 9]);
 /** Faces with marks in skin-like hues (a gold coin): only true skin hues are painted with the skin. */
@@ -162,6 +181,7 @@ for (const sex of ['m', 'f']) {
     const file = `${SRC}/dl/${sex}-${part}-${n}.png`;
     if (!fs.existsSync(file)) { console.log('missing', file); sk[part].push(null); continue; }
     const data = await load(file);
+    if (part === 'robe' && COVER_BODY.has(n)) coverBody(data, base, NECK_OPEN[sex]);
     sk[part].push(await split(`${part}-${n}`, data, {
       onlyDiff: true,
       hair: part === 'hair',

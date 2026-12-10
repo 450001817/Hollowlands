@@ -70,25 +70,31 @@ describe('Legendaries', () => {
     expect(g.pl(0).souls.some((i) => i.cardId === 'GoblinWarrior')).toBe(true);
   });
 
-  it('Krusc can only be summoned onto a full back row of your husks, which it kills; it Cannibalizes each turn', async () => {
+  it('Krusc can only be summoned onto a full back row of your husks, which it kills; then it may cast any spell, paid', async () => {
     const g = make();
     await g.startAction();
     const krusc = card(g, 'KruscVoracious');
     g.hand(0).push(krusc);
+    const strike = card(g, 'LightningStrike');
+    g.pl(0).spells.push(strike);
     expect(g.summonSpaces(0, krusc)).toEqual([]);
     for (const c of [0, 1, 2]) await put(g, 0, 'GoblinWarrior', { r: 2, c });
+    const foe = await put(g, 1, 'Ogre', { r: 0, c: 1 });
     expect(g.summonSpaces(0, krusc).length).toBe(3);
     g.s.summoned = false;
     await g.summonAction(0, krusc.iid, { r: 2, c: 1 }, false);
     expect(g.unitsOf(0).map((u) => g.topDef(u).id)).toEqual(['KruscVoracious']);
-    expect(g.pl(0).souls.filter((i) => i.cardId === 'GoblinWarrior').length).toBe(3);
+    // The devoured back row's souls pay for the spell: Lightning Strike is cast at once, and some of them are spent.
+    expect(g.pl(0).spells.includes(strike)).toBe(false);
+    expect(g.pl(0).souls.filter((i) => i.cardId === 'GoblinWarrior').length).toBeLessThan(3);
+    expect(foe.damage).toBe(4);
 
-    // Its turn comes round with no husk in hand to eat: it dies.
+    // No hunger any more: its turn comes round with nothing in hand and it lives.
     g.pl(0).hand = [];
     g.pl(0).deck = [];
     await g.endTurnAction(0);
     await g.endTurnAction(1);
-    expect(g.unitsOf(0).length).toBe(0);
+    expect(g.unitsOf(0).length).toBe(1);
   });
 
   it('Levianeoth Drowns 5 Purgatory cards to be summoned, then the tide pushes every enemy husk back', async () => {

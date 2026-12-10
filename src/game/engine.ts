@@ -1139,6 +1139,7 @@ export class Game {
     for (const q of [0, 1] as PlayerId[]) this.pl(q).castThisTurn = 0;
     this.log(`— Turn ${s.turn}: ${this.pl(p).name} —`);
     for (const u of this.activeUnits()) if (u.owner === p && this.alive(u)) await this.topDef(u).onTurnStart?.(this, u);
+    for (const u of this.activeUnits()) if (this.alive(u)) await this.topDef(u).onAnyTurnStart?.(this, u);
     const need = this.handSize(p) - this.hand(p).length;
     if (need > 0) {
       await this.draw(p, need);

@@ -40,6 +40,25 @@ export function canCrossNextTurn(g: Game, u: Unit): boolean {
 }
 
 /**
+ * Set-ups that pay off over several turns, which a one-turn search can't see for itself:
+ * - a carrier (Kelpie) beside husks that can't move on their own (Island Tortoise) is what moves them, so each one it
+ *   stands beside counts, more the further forward it is;
+ * - with Krusc in hand, every back-row space holding one of p's husks is a step towards summoning it.
+ */
+function planBonus(g: Game, p: PlayerId): number {
+  let v = 0;
+  for (const u of g.s.units) {
+    if (u.owner !== p || u.faceDown || g.topDef(u).passengers !== 'allAdjacent' || !g.canCommand(u)) continue;
+    for (const x of g.adjacentUnits(u.pos)) if (x.owner === p && !x.faceDown && !g.canCommand(x) && g.canMoveUnit(x)) v += 5 + progress(x) * 4;
+  }
+  if (g.hand(p).some((i) => i.cardId === 'KruscVoracious')) {
+    const back = g.s.units.filter((u) => u.owner === p && u.pos.r === (p === 0 ? 2 : 0)).length;
+    v += back * 4 + (back === 3 ? 10 : 0);
+  }
+  return v;
+}
+
+/**
  * How good the position is for p. `pNext`: p takes the next turn (otherwise the opponent does). A creature that can
  * cross into its Kill Zone on the next turn of whoever moves next is as good as a win for them.
  */
@@ -65,6 +84,7 @@ export function evaluate(g: Game, p: PlayerId, pNext = false): number {
     // Holding a lane in front of an enemy's path home is worth something too.
     v += mine ? val : -val;
   }
+  v += planBonus(g, p) - planBonus(g, o);
   if (pNext) { v += myThreats ? 2e5 : 0; v -= theirThreats * 35; }
   else { v -= theirThreats ? 2e5 : 0; v += myThreats * 35; }
   const me = s.players[p], them = s.players[o];
@@ -80,7 +100,7 @@ export class HeuristicAgent implements Agent {
     switch (c.kind) {
       case 'yesno': return true;
       case 'option': return 0;
-      case 'unit': return c.intent === 'swap' && c.from != null ? pickSwap(g, p, c.from, c.options) : pickUnit(g, p, c.options, c.intent, !!c.optional);
+      case 'unit': return c.intent === 'swap' && c.from != null ? pickSwap(g, p, c.from, c.options, !!c.optional) : pickUnit(g, p, c.options, c.intent, !!c.optional);
       case 'units': {
         const picks = c.intent === 'own' ? c.options.filter((id) => g.unit(id)?.owner === p) : [];
         return picks.length >= c.min ? picks.slice(0, c.max) : c.options.slice(0, c.min);
@@ -105,7 +125,7 @@ function danger(g: Game, viewer: PlayerId, u: Unit) {
  * Fae Matron: which husk to trade places with. Each side's husks are worth more the further they stand toward the
  * enemy, so a good swap carries a strong ally forward or drags a strong enemy back.
  */
-function pickSwap(g: Game, p: PlayerId, from: number, options: number[]): number | null {
+function pickSwap(g: Game, p: PlayerId, from: number, options: number[], optional = false): number | null {
   const self = g.unit(from);
   if (!self) return options[0] ?? null;
   const ahead = (r: number, owner: PlayerId) => (owner === 0 ? 2 - r : r);
@@ -116,7 +136,9 @@ function pickSwap(g: Game, p: PlayerId, from: number, options: number[]): number
     else s += (ahead(t, x.owner) - ahead(m, x.owner)) * seenPower(g, x, p) * 1.5; // threats pushed back count extra
     return s;
   };
-  return options.map((id) => g.unit(id)!).filter(Boolean).sort((a, b) => score(b) - score(a))[0]?.uid ?? null;
+  const best = options.map((id) => g.unit(id)!).filter(Boolean).sort((a, b) => score(b) - score(a))[0];
+  if (!best) return null;
+  return optional && score(best) <= 0 ? null : best.uid; // a swap that helps nothing is skipped
 }
 
 function pickUnit(g: Game, p: PlayerId, options: number[], intent: string | undefined, optional: boolean): number | null {
@@ -324,7 +346,16 @@ async function playTurn(g: Game, p: PlayerId, pace: number, depth: Depth) {
     for (const a of castCandidates(g, p)) {
       const sim = await after(g, p, a);
       if (!sim) continue;
-      const sc = over(sim) ? evaluate(sim, p) : ((await movePlans(sim, p))[0]?.score ?? evaluate(sim, p));
+      let sc = over(sim) ? evaluate(sim, p) : ((await movePlans(sim, p))[0]?.score ?? evaluate(sim, p));
+      // A cost reducer (Primordial Rune) does nothing by itself: judge it by the best spell it lets us cast next.
+      if (!over(sim) && sim.pl(p).spellDiscount > g.pl(p).spellDiscount) {
+        for (const b of castCandidates(sim, p)) {
+          const sim2 = await after(sim, p, b);
+          if (!sim2) continue;
+          const sc2 = over(sim2) ? evaluate(sim2, p) : ((await movePlans(sim2, p))[0]?.score ?? evaluate(sim2, p));
+          if (sc2 > sc) sc = sc2;
+        }
+      }
       if (sc > bestScore) { bestScore = sc; best = a; }
     }
     if (!best) break;

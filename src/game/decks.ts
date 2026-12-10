@@ -63,18 +63,15 @@ export const PRESET_DECKS: DeckList[] = [
 /** Challenge bots: the strongest decks in the game, brewed and tuned by simulation against each other (src/bench/brew-search.test.ts,
  * src/bench/deck-gauntlet.test.ts). Ids are new whenever a deck is rebuilt, so a win over an old list isn't carried over. */
 export const CHALLENGE_DECKS: DeckList[] = ([
-  ['challenge-primeval', 'Primeval Roost', 'PrimevalDragon', 'Primeval Dragons cast your spells mid-battle, Bloodsurge and Empower win the fights, and Buried in Snow sends back whatever stands in the way.', [
-    ['BuriedinSnow', 3], ['PrimevalDragon', 2], ['Wendigo', 2], ['Bloodsurge', 2], ['LightKeeper', 1], ['Empower', 1],
-    ['Bloat', 1], ['Meteor', 1], ['Pheonix', 1], ['TheKraken', 1], ['Bloodboil', 1], ['ShadowBoar', 1], ['HagoftheMurk', 1],
-    ['Thrull', 1], ['SoulTeather', 1]]],
-  ['challenge-krusc', "Krusc's Larder", 'KruscVoracious', 'Soul Lillies and Gorging Fish fill the back row for Krusc to devour, while Djinns make Noyade and Buried in Snow cheap enough to clear the board.', [
-    ['Djinn', 2], ['Wendigo', 2], ['BuriedinSnow', 2], ['Noyade', 2], ['KruscVoracious', 1], ['PrimevalDragon', 1],
-    ['FaeSpriggan', 1], ['SoulLilly', 1], ['GorgingFish', 1], ['FaePixie', 1], ['AstralAwakening', 1],
-    ['InteruptedHybernation', 1], ['SmiteTheMighty', 1], ['Empower', 1], ['BindinBlood', 1], ['Rebuke', 1]]],
-  ['challenge-djinn', 'Djinn Blizzard', 'Djinn', 'Djinns make every spell 2 souls cheaper: Snow Blind hides the whole board, Bloodsurge wins the battles, and Buried in Snow undoes the rest.', [
-    ['Djinn', 3], ['BuriedinSnow', 3], ['Bloodsurge', 2], ['SnowBlind', 2], ['Wendigo', 2], ['MigratoryPreditor', 1],
-    ['SmiteTheMighty', 1], ['Protection', 1], ['AcidPit', 1], ['RegalSiren', 1], ['FaePixie', 1], ['SoulHarvest', 1],
-    ['FaeFairy', 1]]],
+  ['challenge-awoken', 'Awoken Magic', 'KruscVoracious', 'Primeval Dragons devour Soul Lillies and Oubolith for their souls, the back row fills up for Krusc, and Krusc awakens the Ancient Magic.', [
+    ['SoulLilly', 3], ['OubolithSoulReaper', 1], ['PrimevalDragon', 3], ['KruscVoracious', 1], ['PrimortialRune', 3],
+    ['Rebuke', 3], ['Enshroud', 3], ['LightningStrike', 1], ['SmiteTheMighty', 1], ['AwakenAncientMagic', 1]]],
+  ['challenge-depths', 'Hidden Depths', 'IslandTortoise', 'Murk Wargs and Enshroud slip Island Tortoises into a staggered line, and a Kelpie behind them carries all three across.', [
+    ['MurkWarg', 3], ['Waterhorse', 3], ['IslandTortoise', 3], ['PrimortialRune', 3], ['Enshroud', 3], ['LightningStrike', 1],
+    ['MorbidCuriosity', 3], ['SnowBlind', 1]]],
+  ['challenge-rush', 'Rush', 'FaeMatron', 'Soul Lillies feed the Wendigos, Surge Summon and Swiftness throw them forward, Fae Matrons swap them past every wall, and Ablaze burns what is left.', [
+    ['SoulLilly', 3], ['FaeMatron', 3], ['GoatMan', 2], ['Wendigo', 3], ['Bloat', 1], ['SurgeSummon', 3], ['Swiftness', 3],
+    ['Ablaze', 2]]],
   ['challenge-smite', 'Goblin Hexers', 'GoblinMage', 'Goblin Mages cast as they land and Fae Pixies bring spells back: three Smite the Mighty answer every big husk you play.', [
     ['SmiteTheMighty', 3], ['BuriedinSnow', 3], ['Bloodsurge', 3], ['GoblinMage', 2], ['Djinn', 2], ['FaePixie', 1],
     ['PrimortialRune', 1], ['Swiftness', 1], ['Rebuke', 1], ['Meteor', 1], ['SnowHag', 1], ['VampireSpawn', 1]]],

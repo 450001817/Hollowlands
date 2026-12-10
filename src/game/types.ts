@@ -159,7 +159,7 @@ export interface CardDef {
   /** Can move, but never onto an enemy (it never starts a battle). */
   noAttack?: boolean;
   cantCommand?: boolean;
-  /** Horde: may also be summoned onto a matching Horde in any space, not only the back row (Mist Goblin). */
+  /** Horde: may also be summoned onto a matching Horde in any space, not only the back row. */
   hordeAnywhere?: boolean;
   backRowOnly?: boolean;
   diagonalCommand?: boolean; // Roc
@@ -209,6 +209,8 @@ export interface CardDef {
   onFriendlyDeath?: (g: Game, u: Unit) => Promise<void>;
   onAnyDrown?: (g: Game, u: Unit) => Promise<void>;
   onTurnStart?: (g: Game, u: Unit) => Promise<void>;
+  /** At the start of every turn, either player's (Fae Matron). */
+  onAnyTurnStart?: (g: Game, u: Unit) => Promise<void>;
   onTurnEnd?: (g: Game, u: Unit) => Promise<void>;
   afterDraw?: (g: Game, u: Unit) => Promise<void>;
   drownsVictims?: boolean; // Famished Sirens

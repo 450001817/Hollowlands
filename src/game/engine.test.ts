@@ -335,14 +335,16 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(und.pos.r === 1 || !g.alive(und) || !g.alive(foe)).toBe(true);
   });
 
-  it('Fae Matron swaps places with another husk at the end of every turn, and the bot drags a threat back', async () => {
+  it('Fae Matron may swap places with another husk at the start of every turn, and the bot drags a threat back', async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();
     const m = await put(g, 0, 'FaeMatron', { r: 1, c: 0 }); // the middle row
     const foe = await put(g, 1, 'Wrath', { r: 2, c: 2 }); // a 9-Power enemy in our back row, about to cross
-    await g.run(() => g.endTurn());
+    await g.run(() => g.startTurn());
     expect(m.pos).toEqual({ r: 2, c: 2 });
     expect(foe.pos).toEqual({ r: 1, c: 0 }); // dragged back out of our back row
+    await g.run(() => g.startTurn()); // swapping back would only help the enemy: the swap is optional, so the bot passes
+    expect(m.pos).toEqual({ r: 2, c: 2 });
   });
 
   it('rebalanced spells: Rebuke stops attackers up to 6 Power; Lightning Strike deals 4', async () => {
@@ -356,15 +358,14 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect([getCard('SnowBlind').cost, getCard('AwakenAncientMagic').cost, getCard('Emergence').cost]).toEqual([3, 20, 4]);
   });
 
-  it('Mist Goblin joins a Goblin Horde in any space; other Goblins only join back-row Hordes', async () => {
+  it('Mist Goblin is a Horde with Nullify, and joins only back-row Hordes like other Goblins', async () => {
+    const d = getCard('MistGoblin');
+    expect(d.text).toBe('Horde. Nullify.');
+    expect(d.kw).toMatchObject({ horde: true, nullify: true });
     const g = make(Array(20).fill('Drake'));
     await g.startAction();
     await put(g, 0, 'GoblinWarrior', { r: 1, c: 1 }); // a Horde out on the middle row
-    const has = (id: string) => g.summonSpaces(0, { iid: g.newIid(), cardId: id }).some((x) => x.r === 1 && x.c === 1);
-    expect(has('MistGoblin')).toBe(true);
-    expect(has('GoblinWarrior')).toBe(false);
-    await g.run(async () => { await g.summonCard(0, { iid: g.newIid(), cardId: 'MistGoblin' }, { r: 1, c: 1 }); });
-    expect(g.unitAt({ r: 1, c: 1 })!.stack.length).toBe(2);
+    expect(g.summonSpaces(0, { iid: g.newIid(), cardId: 'MistGoblin' }).some((x) => x.r === 1 && x.c === 1)).toBe(false);
   });
 
   it('Island Tortoise: 15 Power, cannot be Commanded, and spells cannot target it', async () => {

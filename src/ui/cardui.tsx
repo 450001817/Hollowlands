@@ -11,8 +11,6 @@ export const KEYWORDS: Record<string, string> = {
   Allure: "Opponents can't end a husk's movement further from this husk than where it started.",
   Nullify: "Can't be the target of spells.",
   Cannibalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
-  Canabalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
-  Canibalize: "When summoned, kill a husk card in your hand (it becomes a Lingering Soul, or goes to Purgatory if it has no soul). If you can't, this husk dies.",
   Summon: 'Triggers when the husk is summoned (or flipped face-up after a Stealth summon).',
   Death: 'Triggers when the husk is killed after being summoned.',
   Battle: 'Triggers when the husk enters a battle as attacker or defender.',
@@ -44,7 +42,7 @@ export function keywordsIn(card: CardDef): string[] {
   const kws = Object.keys(KEYWORDS).filter((k) => (TRIGGERS.includes(k)
     ? new RegExp(`\\b${k}\\s*:`).test(card.text)
     : new RegExp(`\\b${k}\\b`, 'i').test(card.text)));
-  // The three spellings of Cannibalize explain the same thing: show it once.
+  // Keywords that explain the same thing: show it once.
   return kws.filter((k, i) => kws.findIndex((x) => KEYWORDS[x] === KEYWORDS[k]) === i);
 }
 export function CardDetails({ card }: { card: CardDef }) {

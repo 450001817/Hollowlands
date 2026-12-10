@@ -65,13 +65,14 @@ export const CARDS: CardDef[] = [
     kw: { allure: true, nimble: true },
     spellCostMod: (g, src) => (g.pl(src.owner).castThisTurn === 0 ? 1 : 0),
   }),
-  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. At the end of each turn, swap the position of this and any other husk.', {
+  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. At the start of each turn, you may swap the position of this and any other husk.', {
     kw: { nimble: true },
-    note: "Every turn's end, yours and your opponent's: pick any other husk in play, yours or an enemy's, and the two trade places. It's a swap, not a move, so frozen and immovable husks can be swapped too.",
-    onTurnEnd: async (g, u) => {
+    note: "Every turn's start, yours and your opponent's: you may pick any other husk in play, yours or an enemy's, and the two trade places. It's a swap, not a move, so frozen and immovable husks can be swapped too.",
+    onAnyTurnStart: async (g, u) => {
       const opts = g.s.units.filter((x) => x !== u);
       if (!opts.length) return;
-      const x = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Fae Matron: swap places with another husk', options: opts.map((o) => o.uid), intent: 'swap', from: u.uid })) ?? opts[0];
+      const x = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Fae Matron: swap places with another husk?', options: opts.map((o) => o.uid), optional: true, intent: 'swap', from: u.uid }));
+      if (!x) return;
       const tmp = u.pos; u.pos = x.pos; x.pos = tmp;
       g.flash('Fae Matron', `Swaps places with ${g.unitName(x)}`);
       await g.checkStatics();
@@ -464,7 +465,7 @@ export const CARDS: CardDef[] = [
       if (picks.length) { g.log(`${picks.length} Goblin(s) pour out of the shadows into the Horde.`); g.flash('Shadow Goblin', `${picks.length} Goblin${picks.length > 1 ? 's join' : ' joins'} the Horde`); }
     },
   }),
-  cr('DarkForest', 'OubolithSoulReaper', 'Oubolith, Soul Reaper', 3, 9, 'Allure. Spend 10 souls when summoned or Condemn Oubolith. All husks go to your lingering souls zone when they die.', {
+  cr('DarkForest', 'OubolithSoulReaper', 'Oubolith, Soul Reaper', 3, 10, 'Allure. Spend 10 souls when summoned or Condemn Oubolith. All husks go to your lingering souls zone when they die.', {
     kw: { allure: true }, legendary: true, maxCopies: 1, reapsSouls: true,
     note: 'Legendary. Husks reaped into your Lingering Souls are yours to spend, even 0-soul ones and your opponent\'s.',
     onSummon: async (g, u) => {
@@ -623,9 +624,9 @@ export const CARDS: CardDef[] = [
     aura: (g, src, t) => (t.owner === src.owner && t.uid !== src.uid && g.isDefending(t) && g.hasKw(t, 'allure') ? 2 : 0),
   }),
   cr('Peaks', 'UndeadHorseman', 'Undead Horseman', 4, 0, 'You may move one adjacent undead with Undead Horseman.', { passengers: 'oneUndead' }),
-  cr('Peaks', 'Wendigo', 'Wendigo', 5, 0, 'Canibalize. Rush. -2 Power while defending.', { kw: { cannibalize: true, rush: true }, powerMod: (g, u) => (g.isDefending(u) ? -2 : 0) }),
+  cr('Peaks', 'Wendigo', 'Wendigo', 5, 0, 'Cannibalize. Rush. -2 Power while defending.', { kw: { cannibalize: true, rush: true }, powerMod: (g, u) => (g.isDefending(u) ? -2 : 0) }),
 
-  cr('Peaks', 'KruscVoracious', 'Krusc, Voracious', 7, 0, 'You must kill 3 husks from your backrow to summon this card. Cannibalize at the start of each of your turns.', {
+  cr('Peaks', 'KruscVoracious', 'Krusc, Voracious', 7, 0, 'You must kill 3 husks from your backrow to summon this card. Summon: You may cast any spell immediately, paying its cost.', {
     legendary: true, maxCopies: 1,
     note: 'Legendary. Only when all three back-row spaces hold your husks; it takes the space of one of them.',
     summonReq: {
@@ -638,7 +639,7 @@ export const CARDS: CardDef[] = [
         for (const u of backRowHusks(g, p)) for (let n = u.stack.length; n > 0 && g.alive(u); n--) await g.kill(u);
       },
     },
-    onTurnStart: async (g, u) => { g.log('Krusc hungers.'); await g.cannibalize(u); },
+    onSummon: async (g, u) => { await g.castFromAbility(u.owner, () => true, 'Krusc, Voracious', 'any', true); },
   }),
 
   sp('Peaks', 'ArcticWind', 'Arctic Wind', 1, 'End a Battle against an attacker with 7 or less Power. Return it to its previous space, then 1 space to the side if able.', { flash: 'Ends the battle', hits: 'attacker',
@@ -748,9 +749,8 @@ export const CARDS: CardDef[] = [
     kw: { nullify: true }, cantCommand: true,
     note: 'An island on four flippers: it never moves on its own, but anything that attacks it meets 15 Power.',
   }),
-  cr('Vast', 'MistGoblin', 'Mist Goblin', 2, 2, 'Horde. Can be summoned onto a Horde in any space.', {
-    kw: { horde: true }, hordeAnywhere: true,
-    note: 'It joins any Goblin Horde you have in play, front line included, not just ones in your back row.',
+  cr('Vast', 'MistGoblin', 'Mist Goblin', 2, 2, 'Horde. Nullify.', {
+    kw: { horde: true, nullify: true },
   }),
   sp('Vast', 'NullMagic', 'Null Magic', 3, 'Happens before any other spell. Cancel all other spells cast during this battle.', { flash: 'Every other spell is unmade',
     battle: true, nullsBattle: true,
