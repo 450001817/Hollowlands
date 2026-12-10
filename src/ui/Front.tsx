@@ -1,5 +1,5 @@
 // The front of the game: landing page, lore, character creator and main menu.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FACES, HAIRS, HAIR_CHOICES, HAIR_COLORS, hairShown, ROBES, SKINS, randomLook,
   type Look, type Profile, type Sex,
@@ -193,19 +193,42 @@ export function MainMenu({ profile, hasSave, onContinue, onNewGame, onCollection
         {onDevTools && <button className="menu-item" onMouseEnter={() => sfx('hover')} onClick={onDevTools}>Dev tools</button>}
         <AccountPanel />
       </nav>
-      <MenuMerchant onOpen={onMarket} />
       </div>
+      <MarketMarker onOpen={onMarket} />
     </div>
   );
 }
 
-/** Today's merchant, facing you across the overlook: click to open the market. */
-function MenuMerchant({ onOpen }: { onOpen: () => void }) {
+/** Where each region lies on the overlook art (front/overlook.png, 688×384), in its own pixels. */
+const OVERLOOK = { w: 688, h: 384 };
+const REGION_SPOT: Record<string, [number, number]> = { Bloodflats: [420, 158], DarkForest: [585, 178], Peaks: [590, 262], Vast: [438, 268] };
+/** Today's market: a stall icon hovering over the merchant's region on the island below. Click to visit. */
+function MarketMarker({ onOpen }: { onOpen: () => void }) {
   const m = merchantOf(useMarket());
+  const ref = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; s: number } | null>(null);
+  useEffect(() => {
+    // The art fills the screen like object-fit: cover, so place the marker the same way.
+    const place = () => {
+      const box = ref.current?.parentElement;
+      if (!box) return;
+      const W = box.clientWidth, H = box.clientHeight, s = Math.max(W / OVERLOOK.w, H / OVERLOOK.h);
+      const [x, y] = REGION_SPOT[m.region];
+      setPos({ x: (W - OVERLOOK.w * s) / 2 + x * s, y: (H - OVERLOOK.h * s) / 2 + y * s, s });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [m.region]);
   return (
-    <button className="menu-merchant" onClick={onOpen} onMouseEnter={() => sfx('hover')} title={`Visit ${m.name}'s stall: today's market`} aria-label={`Open the daily market (${m.name}, ${m.title})`}>
-      <span className="merchant-sign"><b>Market</b>{m.name}</span>
-      <img src={`sprites/${m.sprite}.png`} alt="" draggable={false} />
+    <button ref={ref} className="market-marker" onClick={onOpen} onMouseEnter={() => sfx('hover')}
+      style={pos ? { left: pos.x, top: pos.y, ['--s' as string]: pos.s } : { visibility: 'hidden' }}
+      title={`Today's market: ${m.name}, ${m.title}`} aria-label={`Open the daily market (${m.name}, ${m.title})`}>
+      <span className="mm-float">
+        <img src="merchants/market-icon.png" alt="" draggable={false} />
+        <span className="mm-label"><b>Market</b>{m.name}</span>
+      </span>
+      <span className="mm-shadow" aria-hidden />
     </button>
   );
 }

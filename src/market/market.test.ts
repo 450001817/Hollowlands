@@ -3,11 +3,14 @@ import { getCard } from '../game/cards';
 import { MERCHANTS, STOCK_SIZE, addCards, dissolveExcess, marketDay, merchantOf, priceOf, stockOf } from './market';
 
 describe('the daily market', () => {
-  it('rotates through the four merchants, one a day', () => {
+  it("rotates the regions daily, and each region's three merchants in turn: twelve days before anyone returns", () => {
     const d = marketDay(Date.UTC(2026, 11, 9));
     expect(new Set([0, 1, 2, 3].map((k) => merchantOf(d + k).region)).size).toBe(4);
-    expect(merchantOf(d + 4)).toBe(merchantOf(d));
-    expect(MERCHANTS).toHaveLength(4);
+    const cycle = Array.from({ length: 12 }, (_, k) => merchantOf(d + k));
+    expect(new Set(cycle).size).toBe(12);
+    expect(merchantOf(d + 12)).toBe(merchantOf(d));
+    expect(merchantOf(d + 4).region).toBe(merchantOf(d).region);
+    for (const list of Object.values(MERCHANTS)) expect(list).toHaveLength(3);
   });
   it('stocks 7 different cards from the merchant\'s region and the Acropolis, the same for everyone, new each day', () => {
     const d = marketDay();

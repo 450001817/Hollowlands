@@ -12,6 +12,9 @@ import { sfx } from './sound';
 import './campaign.css';
 import './market.css';
 
+/** Scenes painted for each region (public/regions/<region>/s0-s14.png). */
+const REGION_SCENES = 15;
+
 /** An amount of Pure Soul, with its mark. */
 export function PureSoul({ n, className = '' }: { n: number; className?: string }) {
   return <span className={`pure-soul ${className}`} title="Pure Soul"><i className="ps-mark" aria-hidden />{n.toLocaleString()}<span className="ps-unit"> PS</span></span>;
@@ -39,6 +42,8 @@ export function Market() {
   const [msg, setMsg] = useState<string | null>(null);
   const [opening, setOpening] = useState<{ pack: OpenedPack; n: number; revealed: boolean } | null>(null);
   const tint = REGION_INFO[merchant.region].tint;
+  /** A scene from the merchant's region behind the stall, picked afresh each visit. */
+  const [scene] = useState(() => Math.floor(Math.random() * REGION_SCENES));
 
   const run = async (f: () => Promise<void>) => {
     if (busy) return;
@@ -56,11 +61,14 @@ export function Market() {
   });
 
   return (
-    <div className="page market" style={{ '--tint': tint } as React.CSSProperties}>
-      <section className="market-stall panel">
-        <img className="merchant-figure" src={`sprites/${merchant.sprite}.png`} alt={merchant.name} draggable={false} />
+    <div className="market-scene" style={{ '--tint': tint } as React.CSSProperties}>
+      <img className="market-bg" src={`regions/${merchant.region}/s${scene}.png`} alt="" draggable={false} />
+      <div className="market-shade" />
+      <img className="market-merchant" src={`merchants/${merchant.sprite}.png`} alt={`${merchant.name}, ${merchant.title}`} draggable={false} />
+      <div className="market market-box panel">
+      <section className="market-stall">
         <div className="merchant-talk">
-          <p className="market-kicker">Today in the Acropolis market · {REGION_INFO[merchant.region].name}</p>
+          <p className="market-kicker">Today's market · {REGION_INFO[merchant.region].name}</p>
           <h1>{merchant.name} <small>{merchant.title}</small></h1>
           <p className="merchant-speech">“{merchant.greeting}”</p>
           <div className="market-meta">
@@ -103,13 +111,15 @@ export function Market() {
             <button className="btn primary" disabled={busy || wallet < PACK_PRICE || (!!opening && !opening.revealed)} onClick={() => pack(set)}>Buy <PureSoul n={PACK_PRICE} /></button>
           </div>
         ))}
+        <div className="market-aside">
+          {msg && <p className="market-msg" role="status">{msg}</p>}
+          <p className="market-note muted small">
+            Pure Soul comes from cards you can't use: every copy you gain beyond your 3rd (or your 1st of a Legendary) dissolves into half its value.
+            Commons sell for <PureSoul n={10} />, Uncommons <PureSoul n={50} />, Rares <PureSoul n={100} /> and Legendaries <PureSoul n={500} />.
+          </p>
+        </div>
       </div>
 
-      {msg && <p className="market-msg" role="status">{msg}</p>}
-      <p className="market-note muted small">
-        Pure Soul comes from cards you can't use: every copy you gain beyond your 3rd (or your 1st of a Legendary) dissolves into half its value.
-        Commons sell for <PureSoul n={10} />, Uncommons <PureSoul n={50} />, Rares <PureSoul n={100} /> and Legendaries <PureSoul n={500} />.
-      </p>
 
       {opening && (
         <div className="market-opening" onClick={() => opening.revealed && setOpening(null)}>
@@ -128,6 +138,7 @@ export function Market() {
           <p className="muted small">{RARITY_NAME[marketRarity(zoom.id)]} · sells for {priceOf(zoom.id)} PS · an extra copy dissolves into {dissolveValue(zoom.id)} PS</p>
         </CardZoom>
       )}
+      </div>
     </div>
   );
 }

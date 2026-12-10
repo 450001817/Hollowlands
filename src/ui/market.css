@@ -6,16 +6,19 @@
   background: radial-gradient(circle at 35% 35%, #fff 0 18%, #d9bcff 30%, var(--soul) 62%, var(--soul-deep) 100%);
   box-shadow: 0 0 6px rgba(200, 160, 255, 0.8); }
 
-.market { display: flex; flex-direction: column; gap: 12px; max-width: 1200px; margin: 0 auto; }
-.market-stall { display: flex; align-items: flex-end; gap: 22px; padding: 16px 20px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 38%, transparent), transparent 85%); }
-.merchant-figure { height: 190px; width: auto; image-rendering: pixelated; flex: none; filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, 0.45));
-  animation: merchant-breathe 3.4s steps(4) infinite; transform-origin: 50% 100%; }
-@keyframes merchant-breathe { 50% { transform: scaleY(1.02); } }
+.market-scene { position: fixed; inset: 0; z-index: 1; display: flex; align-items: stretch; gap: 1.5vw; padding: 76px 2vw 2vh 1vw; overflow: hidden; }
+.market-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; z-index: -2; }
+.market-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(8, 6, 12, 0.15) 0%, rgba(8, 6, 12, 0.35) 40%, rgba(8, 6, 12, 0.6) 100%); }
+.market-merchant { height: 88vh; max-height: calc(100vh - 80px); width: auto; align-self: flex-end; flex: none; image-rendering: pixelated; filter: drop-shadow(8px 8px 0 rgba(0, 0, 0, 0.45));
+  animation: merchant-breathe 3.4s steps(4) infinite; transform-origin: 50% 100%; max-width: 42vw; object-fit: contain; object-position: bottom; }
+@keyframes merchant-breathe { 50% { transform: scaleY(1.015); } }
+.market { display: flex; flex-direction: column; gap: 10px; }
+.market-box { flex: 1; min-width: 0; align-self: center; max-height: 100%; overflow-y: auto; padding: 16px 20px; background-color: rgba(14, 11, 20, 0.92); }
+.market-stall { display: flex; gap: 16px; }
 .merchant-talk { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .merchant-talk h1 small { font-size: 18px; color: var(--muted); }
 .market-kicker { margin: 0; color: var(--parch); font-size: 14px; letter-spacing: 0.06em; }
-.merchant-speech { margin: 0; font-style: italic; color: var(--text); max-width: 60ch; }
+.merchant-speech { margin: 0; font-style: italic; color: var(--text); max-width: 70ch; }
 .market-meta { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 
 .market-h { font-size: 22px; color: var(--parch); margin-top: 4px; }
@@ -38,6 +41,7 @@
 .market-packs { display: flex; gap: 28px; flex-wrap: wrap; }
 .market-pack { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .market-pack .pack-choice { width: 120px; }
+.market-aside { flex: 1; min-width: 240px; align-self: center; display: flex; flex-direction: column; gap: 10px; }
 .market-msg { margin: 0; color: var(--parch); }
 .market-note { margin: 4px 0 0; line-height: 1.5; }
 
@@ -45,16 +49,20 @@
 .market-opening .pk-stage { width: 100%; }
 .market-opening-foot { display: flex; gap: 16px; align-items: center; }
 
-@media (max-width: 700px) { .market-stall { flex-direction: column; align-items: center; text-align: center; } .merchant-figure { height: 140px; } }
+@media (max-width: 800px) { .market-scene { flex-direction: column; padding-top: 70px; overflow-y: auto; } .market-merchant { height: 30vh; align-self: center; } .market-box { align-self: stretch; max-height: none; overflow: visible; } }
 
-/* The day's merchant on the main menu, across from your Soul Mage. */
-.menu-row .menu-merchant { margin-left: auto; align-self: flex-end; flex: none; height: 46vh; max-height: 46vh; padding: 0; border: 0; background: none; cursor: pointer;
-  position: relative; display: flex; flex-direction: column; align-items: center; }
-.menu-merchant img { height: 100%; width: auto; image-rendering: pixelated; display: block; filter: drop-shadow(6px 6px 0 rgba(0, 0, 0, 0.4));
-  animation: merchant-breathe 3.4s steps(4) infinite; transform-origin: 50% 100%; transition: filter 0.15s; }
-.menu-merchant:hover img, .menu-merchant:focus-visible img { filter: drop-shadow(6px 6px 0 rgba(0, 0, 0, 0.4)) drop-shadow(0 0 10px rgba(200, 160, 255, 0.7)); }
-.menu-merchant .merchant-sign { position: absolute; top: -8px; left: 50%; transform: translate(-50%, -100%); white-space: nowrap; font-size: 15px;
-  color: var(--parch); text-shadow: 2px 2px 0 var(--ink); text-align: center; line-height: 1.25; pointer-events: none; }
-.menu-merchant .merchant-sign b { display: block; color: #e6d6ff; font-weight: normal; font-size: 18px; }
-@media (max-width: 900px) { .menu-row .menu-merchant { margin-left: 0; height: 26vh; align-self: center; } }
-@media (prefers-reduced-motion: reduce) { .merchant-figure, .menu-merchant img { animation: none; } }
+/* The day's market on the main menu: a stall icon hovering over the merchant's region of the island. */
+.market-marker { position: absolute; z-index: 3; transform: translate(-50%, -100%); padding: 0; border: 0; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; }
+.market-marker .mm-float { display: flex; flex-direction: column; align-items: center; animation: mm-bob 2.4s ease-in-out infinite; }
+.market-marker img { height: calc(var(--s, 2) * 40px); width: auto; image-rendering: pixelated; display: block;
+  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.5)) drop-shadow(0 0 8px rgba(190, 140, 255, 0.55)); transition: filter 0.15s, transform 0.15s; }
+.market-marker:hover img, .market-marker:focus-visible img { transform: scale(1.12); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.5)) drop-shadow(0 0 14px rgba(220, 180, 255, 0.95)); }
+.market-marker .mm-label { order: -1; margin-bottom: 4px; white-space: nowrap; font-size: 15px; color: var(--parch); text-shadow: 2px 2px 0 var(--ink); text-align: center; line-height: 1.2; }
+.market-marker .mm-label b { display: block; color: #e6d6ff; font-weight: normal; font-size: 18px; }
+.market-marker .mm-shadow { width: calc(var(--s, 2) * 16px); height: calc(var(--s, 2) * 4px); margin-top: calc(var(--s, 2) * 6px); border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45); animation: mm-shadow 2.4s ease-in-out infinite; }
+@keyframes mm-bob { 50% { transform: translateY(calc(var(--s, 2) * -4px)); } }
+@keyframes mm-shadow { 50% { transform: scale(0.75); opacity: 0.6; } }
+.menu.kindled .market-marker { opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+@media (prefers-reduced-motion: reduce) { .market-merchant, .market-marker .mm-float, .market-marker .mm-shadow { animation: none; } }
