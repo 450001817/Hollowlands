@@ -267,7 +267,7 @@ export class GameHost {
       case 'recall': c.recall(seat); break;
       case 'learn': c.learn(seat, str(a.id) as never); break;
       case 'conjure': c.conjure(seat, str(a.cardId)); break;
-      case 'battle': this.startBattle(seat, int(a.key), int(a.wager)); break;
+      case 'battle': this.startBattle(seat, int(a.key)); break;
       case 'challenge': this.startChallenge(seat, int(a.target), int(a.wager)); break;
       case 'duel': break; // duels start by themselves once deck building is over
       case 'openPrize': if (PACK_SETS.includes(a.set)) c.openPrize(a.set, seat); break;
@@ -278,16 +278,16 @@ export class GameHost {
   }
 
   /** Battle a wild husk: the player against a bot playing the husk's deck. */
-  startBattle(seat: number, key: number, wager: number) {
+  startBattle(seat: number, key: number) {
     const c = this.c, p = c.player(seat);
     if (this.battles.has(seat) || !p.run || p.recalled || !c.canFight(seat)) return;
     const e = c.here(p).creatures.find((x) => x.key === key);
-    const b = e && c.startBattle(seat, key, wager);
+    const b = e && c.startBattle(seat, key);
     if (!e || !b) return;
     const scene = WORLD[p.run.scene];
-    const m = this.newMatch([seat, 'bot'], [seat, seat], [c.deckFor(seat), b.deck], [p.name, b.name], `Battle: ${getCard(e.cardId).name} · ${wager} soul wagered`, scene.region, `sprites/${e.cardId}.png`, (w) => {
+    const m = this.newMatch([seat, 'bot'], [seat, seat], [c.deckFor(seat), b.deck], [p.name, b.name], `Battle: ${getCard(e.cardId).name}`, scene.region, `sprites/${e.cardId}.png`, (w) => {
       this.battles.delete(seat);
-      c.endBattle(seat, key, wager, w === 'draw' || w === null ? 'draw' : w === 0);
+      c.endBattle(seat, key, w === 'draw' || w === null ? 'draw' : w === 0);
       this.changed();
     });
     this.battles.set(seat, m);

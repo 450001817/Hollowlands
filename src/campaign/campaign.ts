@@ -11,9 +11,10 @@ import { Rng } from './rng';
 import { type Added, addCards, dissolveExcess } from '../market/market';
 import { RARITY_WEIGHT, rarityOf } from '../game/power';
 import { BIND_DISCOUNT, OLD_SKILL_COSTS, SKILLS, WELL_BONUS, type SkillId, cannotLearn, conjureCost, getSkill } from './skills';
-import { WAGER_DISCOUNT, bindCost, creatureDeck, encounterWeight, isAvatar, regionCreatures, regionSpells, rollCreatures } from './regions';
+import { bindCost, creatureDeck, encounterWeight, isAvatar, regionCreatures, regionSpells, rollCreatures } from './regions';
 import { DEBUFFS, type Debuff, type Reward, SCHOOLS, type School, getScenario, scenariosOf, schoolSpells } from './scenarios';
 import { ENTRY_SCENE, type Exit, WORLD, WORLD_REGIONS, type WorldRegion, sceneId } from './world';
+import { assignThemes, getTheme, preferFor, want } from './botplan';
 
 export const START_SOUL = 10;
 /** A card picked by measured rarity: commons three times as often as rares (src/game/power.ts). */
@@ -66,6 +67,10 @@ export function challengeGain(wager: number): number {
   const steps = Math.floor(wager / CHALLENGE_RATE);
   return steps < 1 ? 0 : 2 * steps - 1;
 }
+/** Bots conjure a copy of a card they own for this much empowerment (people pay conjureCost), up to this many copies. */
+export const BOT_CONJURE = 1, BOT_CONJURE_MAX = 3;
+/** Skills that only help a person (seeing a husk's deck, editing a deck out in the wilds): bots never learn them. */
+const BOT_SKIPS: SkillId[] = ['huskSight', 'fieldDeck'];
 /** Chance that a pack's rare slot actually holds a rare. */
 export const RARE_CHANCE = 0.25;
 export const SPELL_SLOTS = 2;
@@ -73,7 +78,10 @@ export const RARES = ['Basilisk', 'Djinn', 'GoblinLord', 'FaeMatron', 'Wrath'];
 const BASIC_SPELLS = CARDS.filter((c) => c.region === 'Basics' && c.type === 'spell').map((c) => c.id);
 const BASIC_COMMONS = CARDS.filter((c) => c.region === 'Basics' && c.type === 'creature' && !RARES.includes(c.id)).map((c) => c.id);
 
-/** A creature met in the wilds. `fought`: it has been battled (each creature can be battled only once); `beaten`: you won. */
+/**
+ * A creature met in the wilds. `fought`: it has been battled (each creature can be battled only once); `beaten`: you
+ * won (and so bound it). Its battle deck is fixed by its key (see Campaign.wildDeck), so Husk Sight shows the real one.
+ */
 export interface Encounter { key: number; cardId: string; cost: number; fought: boolean; beaten: boolean; bound: boolean }
 export interface ScenarioSlot { id: string; done: boolean; result?: string }
 export interface SceneState { creatures: Encounter[]; scenarios: ScenarioSlot[] }
@@ -83,7 +91,7 @@ export interface RunState {
   start: WorldRegion; scene: string; scenes: Record<string, SceneState>; trail: string[];
   log: string[]; done: boolean; bound: string[]; gained: string[]; removed: string[]; lost: string[];
   pending: Pending[]; debuffs: Debuff[];
-  /** War Binding: the one free lost wager this run has been used. */
+  /** War Binding: the one free lost challenge wager this run has been used. */
   warUsed?: boolean;
   /** This run's bounty: a husk of the region worth extra empowerment when beaten or bound; and whether it's been claimed. */
   bounty?: string;
@@ -105,6 +113,8 @@ export interface CPlayer {
   skillsV2?: boolean;
   /** How this player's Soul Mage looks (cosmetic). */
   look?: Look;
+  /** A bot's theme: the region and plan it builds towards (see botplan.ts). */
+  theme?: string;
   /** Multiplayer: the deck is built and this player is ready for the first run. */
   ready?: boolean;
   /** Multiplayer: this player's soul is back at the Acropolis for the round (others may still be out). */
@@ -208,6 +218,8 @@ export class Campaign {
   s: CampaignState;
   rng: Rng;
   private listeners = new Set<() => void>();
+  /** Each bot's last built deck and what it was built from. */
+  private botBuilds = new Map<number, { key: string; build: string[] }>();
   /** Guards against starting the same async work twice (React StrictMode runs effects twice in dev). */
   private busy = new Set<string>();
   /** The seat this copy of the game is shown for (always 0 in a solo game; each player's own seat online). */
@@ -284,11 +296,18 @@ export class Campaign {
   startDraft() {
     this.s.draft = { round: 0, packs: this.s.players.map(() => this.makePack()), picks: this.s.players.map(() => []), chosen: this.s.players.map(() => null) };
     this.log(`The draft begins: 3 packs of ${PACK_SIZE} from the Acropolis.`);
+    // Each bot settles on its theme now, so it drafts the Acropolis cards that theme's deck wants. (From a stream of
+    // its own, so the rest of the game still plays out the same from its seed.)
+    const bots = this.s.players.filter((p) => !p.human);
+    for (const [seat, theme] of assignThemes(bots.map((p) => ({ seat: p.seat, owned: [] })), new Rng(this.s.seed ^ 0x2545f491))) this.player(seat).theme = theme;
   }
   /** A bot's pick: the card that most improves what it has drafted so far (strength + synergy), with a little noise. */
-  botPick(pack: string[], picks: string[] = []): number {
+  botPick(pack: string[], picks: string[] = [], p?: CPlayer): number {
+    // A bot with a theme wants the copies its target deck holds (beyond those, a card is judged on its own).
+    const theme = getTheme(p?.theme);
+    const themed = (id: string) => (theme && picks.filter((x) => x === id).length < (theme.copies.get(id) ?? 0) ? 4 : 0);
     let best = 0, bv = -Infinity;
-    pack.forEach((id, i) => { const v = marginalValue(id, picks, DRAFT_TOTAL) + this.rng.next() * 0.8; if (v > bv) { bv = v; best = i; } });
+    pack.forEach((id, i) => { const v = marginalValue(id, picks, DRAFT_TOTAL) + themed(id) + this.rng.next() * 0.8; if (v > bv) { bv = v; best = i; } });
     return best;
   }
   /**
@@ -303,7 +322,7 @@ export class Campaign {
     d.chosen[seat] = idx;
     if (this.humans.some((p) => d.chosen![p.seat] === null)) { this.emit(); return; }
     d.packs.forEach((pack, k) => {
-      const at = this.player(k).human ? d.chosen![k]! : this.botPick(pack, d.picks[k]);
+      const at = this.player(k).human ? d.chosen![k]! : this.botPick(pack, d.picks[k], this.player(k));
       d.picks[k].push(pack.splice(at, 1)[0]);
     });
     d.chosen = this.s.players.map(() => null);
@@ -345,7 +364,16 @@ export class Campaign {
   /** The deck a player fights with. Bots rebuild theirs automatically from what they own. */
   deckFor(seat: number): string[] {
     const p = this.player(seat);
-    if (!p.human) p.build = autoBuild(p.deck);
+    // A bot plays every card of its theme's target deck it owns (that deck is proven by simulation) and builds the
+    // rest of its deck around them.
+    const theme = getTheme(p.theme);
+    // (Building takes a moment, so a bot's deck is only rebuilt when what it owns has changed.)
+    if (!p.human) {
+      const key = `${p.theme}|${[...p.deck].sort().join()}`;
+      const hit = this.botBuilds.get(p.seat);
+      if (hit?.key !== key) this.botBuilds.set(p.seat, { key, build: buildDeck(p.deck, DECK_SIZE, preferFor(theme), theme?.deck ?? []) });
+      p.build = [...this.botBuilds.get(p.seat)!.build];
+    }
     return p.build;
   }
   /** After a card leaves the collection, drop any copies the deck can no longer hold. */
@@ -359,10 +387,13 @@ export class Campaign {
     }
     p.build = keep;
   }
-  /** Can this player build their deck right now? After the draft, before each champion match, and once home from a run. */
+/**
+   * Can this player build their deck right now? After the draft, before each champion match, and once home from a run;
+   * with Field Deck, also while out exploring.
+   */
   canBuild(seat = this.me) {
     const ph = this.s.phase, p = this.player(seat);
-    return ph === 'build' || ph === 'prep' || ((ph === 'explore' || ph === 'region' || ph === 'others') && !!p.recalled);
+    return ph === 'build' || ph === 'prep' || ((ph === 'explore' || ph === 'region' || ph === 'others') && (!!p.recalled || this.knows(p, 'fieldDeck')));
   }
   /**
    * A player's deck is built and they're ready. After the draft: once every human is ready, the first run starts.
@@ -412,8 +443,14 @@ export class Campaign {
   startRound() {
     this.s.round++;
     this.s.duels = [];
+    // Bots settle on what they build towards once they know what they drafted.
+    const unthemed = this.s.players.filter((p) => !p.human && !getTheme(p.theme));
+    if (unthemed.length) {
+      const taken = this.s.players.map((p) => p.theme).filter((t): t is string => !!getTheme(t));
+      for (const [seat, theme] of assignThemes(unthemed.map((p) => ({ seat: p.seat, owned: p.deck })), this.rng, taken)) this.player(seat).theme = theme;
+    }
     for (const p of this.s.players) {
-      if (!p.human) this.botLearn(p);
+      if (!p.human) { this.botConjure(p); this.botLearn(p); }
       p.soul = START_SOUL - (p.drainedNext ? 2 : 0) + this.wellBonus(p);
       p.drainedNext = false;
       p.run = null;
@@ -496,11 +533,25 @@ export class Campaign {
     this.emit();
     return true;
   }
-  /** Bots spend their points on the cheapest skill they can learn, branch by branch. */
+  /**
+   * Bots conjure their theme's cards up to the copies its deck wants (BOT_CONJURE each, the most central first), then
+   * spend what's left on skills.
+   */
+  private botConjure(p: CPlayer) {
+    const theme = getTheme(p.theme);
+    if (!theme) return;
+    for (let guard = 0; guard < 40 && p.skill >= BOT_CONJURE; guard++) {
+      const owned = countOf(p.deck);
+      const options = [...owned].filter(([id, n]) => n < Math.min(BOT_CONJURE_MAX, theme.copies.get(id) ?? 0, getCard(id).maxCopies ?? 3))
+        .sort((a, b) => (theme.core.get(b[0]) ?? 0) - (theme.core.get(a[0]) ?? 0));
+      if (!options.length || !this.conjure(p.seat, options[0][0])) break;
+    }
+  }
+  /** Bots spend their points on the cheapest skill they can learn, branch by branch (never ones only a person uses). */
   private botLearn(p: CPlayer) {
     p.skills ??= [];
     for (let guard = 0; guard < 9; guard++) {
-      const next = SKILLS.filter((k) => !cannotLearn(k.id, p.skills!, p.skill)).sort((a, b) => a.cost - b.cost)[0];
+      const next = SKILLS.filter((k) => !BOT_SKIPS.includes(k.id) && !cannotLearn(k.id, p.skills!, p.skill)).sort((a, b) => a.cost - b.cost)[0];
       if (!next) break;
       p.skill -= next.cost;
       p.skills.push(next.id);
@@ -560,41 +611,45 @@ export class Campaign {
   }
 
   /**
-   * Start a battle with a wager of soul energy. Nothing is paid now: the wager is lost only if the battle is lost.
-   * Each creature can be battled once. The match itself is played by the UI (human) or simulated (bots).
+   * The deck a wild husk fights with: fixed for each encounter (seeded by its key), so the deck Husk Sight shows is
+   * the deck it plays. The area's tier sets how strong it is.
    */
-  startBattle(seat: number, key: number, wager: number): { deck: string[]; name: string } | null {
+  wildDeck(seat: number, key: number): string[] | null {
+    const p = this.player(seat);
+    const e = p.run && this.here(p).creatures.find((x) => x.key === key);
+    return e ? creatureDeck(e.cardId, new Rng(e.key * 7919 + 17), this.scene(p).tier) : null;
+  }
+  /**
+   * Battle a husk for its card. Nothing is at stake but the husk: win and it is bound to your deck for free; lose (or
+   * stall) and it leaves the area, no longer there to bind. The match is played by the UI (human) or simulated (bots).
+   */
+  startBattle(seat: number, key: number): { deck: string[]; name: string } | null {
     const p = this.player(seat);
     const e = this.here(p).creatures.find((x) => x.key === key);
-    if (!e || e.bound || e.fought || p.run!.done || wager < 1 || wager > p.soul) return null;
+    if (!e || e.bound || e.fought || p.run!.done) return null;
     e.fought = true;
     const c = getCard(e.cardId);
-    p.run!.log.push(`You wager ${wager} soul and challenge ${c.name}.`);
+    p.run!.log.push(`You challenge ${c.name}.`);
     this.emit();
-    return { deck: creatureDeck(e.cardId, this.rng), name: `${c.name} (wild)` };
+    return { deck: this.wildDeck(seat, key)!, name: `${c.name} (wild)` };
   }
-  /** `won`: true, false, or 'draw' (agreed or stalled): a standoff keeps the wager and leaves the husk unbeaten. */
-  endBattle(seat: number, key: number, wager: number, won: boolean | 'draw') {
+  /** `won`: true, false, or 'draw' (agreed or stalled): anything but a win and the husk leaves. */
+  endBattle(seat: number, key: number, won: boolean | 'draw') {
     const p = this.player(seat), run = p.run!;
     const e = this.here(p).creatures.find((x) => x.key === key)!;
     const name = getCard(e.cardId).name;
-    if (won === 'draw') {
-      run.log.push(`You and ${name} fight to a standstill. You keep your ${wager} soul wager.`);
-    } else if (won) {
+    if (won === true) {
       e.beaten = true;
-      e.cost = Math.max(0, e.cost - wager * WAGER_DISCOUNT);
+      e.bound = true;
+      p.deck.push(e.cardId);
+      run.bound.push(e.cardId);
       p.skill += EMPOWER_PER_BATTLE;
       this.claimBounty(p, e.cardId);
-      run.log.push(`You defeat ${name} and keep your wager (+${EMPOWER_PER_BATTLE} empowerment). Its binding cost falls to ${this.costNow(seat, e)}.`);
-      if (this.costNow(seat, e) === 0) this.bind(seat, key);
+      run.log.push(`You defeat ${name} and bind it to your deck (+${EMPOWER_PER_BATTLE} empowerment).`);
     } else {
-      if (this.knows(p, 'warbinding') && !run.warUsed) {
-        run.warUsed = true;
-        run.log.push(`${name} beats you, but War Binding holds: your ${wager} soul wager is not paid.`);
-      } else {
-        this.spend(p, wager);
-        run.log.push(`${name} beats you. You lose your ${wager} soul wager.`);
-      }
+      const here = this.here(p);
+      here.creatures = here.creatures.filter((x) => x.key !== key);
+      run.log.push(`${won === 'draw' ? `You and ${name} fight to a standstill` : `${name} beats you`}, and it slips away into the wilds.`);
     }
     this.afterSpend(p);
   }
@@ -748,13 +803,13 @@ export class Campaign {
       case 'spellChoice': {
         const options = rareSample(this.rng, this.spellPool(region), r.n);
         if (p.human) { run.pending.push({ kind: 'spellChoice', options }); res.lines.push('Choose a spell to add to your deck.'); }
-        else this.pickSpell(p.seat, options.reduce((a, b) => (cardWorth(a) >= cardWorth(b) ? a : b)));
+        else this.pickSpell(p.seat, options.reduce((a, b) => (this.botWant(p, a) >= this.botWant(p, b) ? a : b)));
         break;
       }
       case 'purge':
         if (p.deck.length <= DECK_SIZE) break;
         if (p.human) { run.pending.push({ kind: 'purge' }); res.lines.push('Choose a card to remove from your deck.'); }
-        else this.removeCard(p.seat, p.deck.reduce((lo, id) => (cardWorth(id) < cardWorth(lo) ? id : lo), p.deck[0]));
+        else this.removeCard(p.seat, p.deck.reduce((lo, id) => (this.botWant(p, id) < this.botWant(p, lo) ? id : lo), p.deck[0]));
         break;
       case 'debuff':
         if (r.debuff === 'drained') p.drainedNext = true;
@@ -825,6 +880,9 @@ export class Campaign {
     for (let guard = 0; guard < 80; guard++) if (!(await this.botStep(seat))) break;
     const run = this.player(seat).run as RunState | null; // the steps above set it
     if (run && !run.done) this.returnHome(seat);
+    // Home: turn this run's empowerment into playsets of what it brought back.
+    const p = this.player(seat);
+    if (!p.human) this.botConjure(p);
   }
   /**
    * The bots explore while the humans do, so a human can meet (and challenge) their shades: each time a human sets
@@ -858,35 +916,63 @@ export class Campaign {
    */
   async botStep(seat: number): Promise<boolean> {
     const p = this.player(seat);
-    if (!p.run) { this.chooseRegion(seat, this.rng.pick(WORLD_REGIONS)); return true; }
+    const theme = getTheme(p.theme);
+    if (!p.run) { this.chooseRegion(seat, theme?.region ?? this.rng.pick(WORLD_REGIONS)); return true; }
     const run = p.run;
     if (run.done) return false;
     const pend = run.pending[0];
-    if (pend?.kind === 'spellChoice') { this.pickSpell(seat, pend.options[0]); return true; }
-    if (pend?.kind === 'purge') { const worst = [...p.deck].sort((a, b) => cardWorth(a) - cardWorth(b))[0]; this.removeCard(seat, worst); return true; }
+    if (pend?.kind === 'spellChoice') { this.pickSpell(seat, pend.options.reduce((a, b) => (this.botWant(p, a) >= this.botWant(p, b) ? a : b))); return true; }
+    if (pend?.kind === 'purge') { const worst = [...p.deck].sort((a, b) => this.botWant(p, a) - this.botWant(p, b))[0]; this.removeCard(seat, worst); return true; }
     if (await this.botCreatures(p)) return true;
     if (this.botScenario(p, this.here(p))) return true;
-    // Only exits it can afford; climbing only with soul to spare for what waits higher up.
+    // Only exits it can afford; climbing only with soul to spare for what waits higher up. A bot with a theme stays
+    // in its theme's region, new areas first.
     const exits = (Object.entries(this.scene(p).exits) as [Exit, string][])
       .filter(([x]) => this.travelCost(p, x) <= p.soul && (x !== 'up' || p.soul >= this.travelCost(p, x) + 4));
-    const fresh = exits.filter(([, to]) => !run.scenes[to]);
-    if (!exits.length || !this.travel(seat, this.rng.pick(fresh.length ? fresh : exits)[0])) { run.pending = []; this.returnHome(seat); return false; }
+    const score = ([x, to]: [Exit, string]) => (run.scenes[to] ? 0 : 4) + (theme && WORLD[to].region === theme.region ? 3 : 0) - (x === 'up' ? 1 : 0) + this.rng.next() * 2;
+    const best = [...exits].sort((a, b) => score(b) - score(a))[0];
+    if (!best || !this.travel(seat, best[0])) { run.pending = []; this.returnHome(seat); return false; }
     return true;
+  }
+  /**
+   * How much a card is worth to this bot: to its theme if it has one, else its measured strength. A theme card it
+   * already owns is worth little more: the rest of the playset is conjured (BOT_CONJURE each).
+   */
+  botWant(p: CPlayer, id: string) {
+    const theme = getTheme(p.theme), v = want(theme, id);
+    return theme?.copies.has(id) && p.deck.includes(id) ? Math.min(v, 1) : v;
   }
   private async botCreatures(p: CPlayer): Promise<boolean> {
     const live = this.here(p).creatures.filter((e) => !e.bound);
-    live.sort((x, y) => cardWorth(y.cardId) - cardWorth(x.cardId));
+    const theme = getTheme(p.theme);
+    live.sort((x, y) => this.botWant(p, y.cardId) - this.botWant(p, x.cardId));
     for (const e of live) {
       const cost = this.costNow(p.seat, e);
-      if (cost <= Math.min(p.soul, 4)) return this.bind(p.seat, e.key);
-      // Wager enough that a win leaves a binding cost it can pay, while keeping the risk to half its soul.
-      const wager = Math.min(Math.ceil(p.soul / 2), Math.ceil(cost / WAGER_DISCOUNT));
-      if (!e.fought && wager >= 1 && cost - wager * WAGER_DISCOUNT <= p.soul && this.rng.chance(0.7)) {
-        const b = this.startBattle(p.seat, e.key, wager)!;
+      if (theme) {
+        // A husk its theme wants is bound when it can be afforded (keeping a soul to move on); the rest are battled
+        // for, which is free: a win brings the card and empowerment either way.
+        // (A target card it doesn't own yet is worth most of its soul: one copy, and the rest are conjured.)
+        const missing = theme.copies.has(e.cardId) && !p.deck.includes(e.cardId);
+        const central = this.botWant(p, e.cardId) >= 3;
+        if ((missing && cost <= p.soul - 1) || (central && cost <= Math.min(p.soul - 1, 6))) return this.bind(p.seat, e.key);
+        if (!e.fought) {
+          const b = this.startBattle(p.seat, e.key)!;
+          const won = (await simulateMatch(this.deckFor(p.seat), b.deck, this.rng.int(2 ** 31), undefined, WORLD[p.run!.scene].region)) === 0;
+          this.endBattle(p.seat, e.key, won);
+          return true;
+        }
+        continue;
+      }
+      if (cost <= Math.min(p.soul, 2)) return this.bind(p.seat, e.key);
+      // Battling is free, but a husk that isn't beaten leaves: bind what it can afford, battle for the rest.
+      if (cost <= Math.min(p.soul, 4) && this.rng.chance(0.5)) return this.bind(p.seat, e.key);
+      if (!e.fought && this.rng.chance(0.8)) {
+        const b = this.startBattle(p.seat, e.key)!;
         const won = (await simulateMatch(this.deckFor(p.seat), b.deck, this.rng.int(2 ** 31), undefined, WORLD[p.run!.scene].region)) === 0;
-        this.endBattle(p.seat, e.key, wager, won);
+        this.endBattle(p.seat, e.key, won);
         return true;
       }
+      if (cost <= Math.min(p.soul, 4)) return this.bind(p.seat, e.key);
     }
     return false;
   }
@@ -1034,12 +1120,16 @@ export class Campaign {
     if (p.human) this.log(`${p.name} gain${p.name === 'You' ? '' : 's'} ${EMPOWER_PER_DUEL_LOSS} empowerment from the defeat.`);
   }
 
-  /** Spend empowerment equal to the copies you own of a card to conjure one more. */
+  /**
+   * Spend empowerment equal to the copies you own of a card to conjure one more. Bots pay a flat BOT_CONJURE per copy,
+   * but only up to BOT_CONJURE_MAX copies of a card.
+   */
   conjure(seat: number, cardId: string): boolean {
     const p = this.player(seat);
     const owned = p.deck.filter((id) => id === cardId).length;
     if (!owned) return false; // only cards you own can be conjured
-    const cost = conjureCost(owned, isRareCard(cardId));
+    if (!p.human && owned >= BOT_CONJURE_MAX) return false;
+    const cost = p.human ? conjureCost(owned, isRareCard(cardId)) : BOT_CONJURE;
     if (p.skill < cost) return false;
     p.skill -= cost;
     p.deck.push(cardId);

@@ -62,8 +62,8 @@ describe('running out of soul energy', () => {
     p.soul = 1;
     const crab = c.encounter('GiantCrab');
     c.here(p).creatures.push(crab);
-    c.startBattle(0, crab.key, 1);
-    c.endBattle(0, crab.key, 1, false); // loses its last soul on the wager
+    crab.cost = 1;
+    expect(c.bind(0, crab.key)).toBe(true); // spends its last soul
     expect(p.run!.done).toBe(true);
     expect(c.s.phase).toBe('explore'); // the result is shown first
     expect(c.travel(0, 'left')).toBe(false); // nothing more can be done
@@ -107,9 +107,9 @@ describe('bounties', () => {
     const e = c.encounter(bounty), e2 = c.encounter(bounty);
     c.here(p).creatures.push(e, e2);
     const before = p.skill;
-    c.startBattle(0, e.key, 1); c.endBattle(0, e.key, 1, true);
+    c.startBattle(0, e.key); c.endBattle(0, e.key, true);
     expect(p.skill).toBe(before + 1 + 2); // the battle's +1 and the bounty's +2
-    c.startBattle(0, e2.key, 1); c.endBattle(0, e2.key, 1, true);
+    c.startBattle(0, e2.key); c.endBattle(0, e2.key, true);
     expect(p.skill).toBe(before + 3 + 1); // claimed only once
   });
 });
@@ -176,6 +176,38 @@ describe('Acropolis husks in battle', () => {
       const deck = creatureDeck(c.id, new Rng(3));
       expect(deck.length, c.id).toBeGreaterThanOrEqual(8);
       expect(deck.every((id) => !!getCard(id)), c.id).toBe(true);
+    }
+  });
+});
+
+describe('wild husk decks by tier', () => {
+  it('tier 1 is thematic, tier 2 focused on the husk\'s plan, tier 3 free to use any region; all keep the husk', async () => {
+    const { T1_MAX_SPELLS, WILD_DECK_SIZE, WILD_REGIONS, bossCopies, creatureDeck, onPlan, planFloor, regionCreatures } = await import('./regions');
+    const { copyLimit } = await import('../game/decks');
+    const bosses = [...new Set([...WILD_REGIONS, 'Basics' as const].flatMap((r) => regionCreatures(r)))];
+    for (const boss of bosses) {
+      for (const tier of [1, 2, 3] as const) {
+        const deck = creatureDeck(boss.id, new Rng(5), tier);
+        const at = `${boss.id} tier ${tier}`;
+        expect(deck.length, at).toBe(WILD_DECK_SIZE);
+        const own = deck.filter((x) => x === boss.id).length;
+        if (tier === 1) { expect(own, at).toBeGreaterThanOrEqual(1); expect(own, at).toBeLessThanOrEqual(bossCopies(boss)); }
+        else expect(own, at).toBe(bossCopies(boss));
+        for (const id of new Set(deck)) {
+          const c = getCard(id);
+          expect(deck.filter((x) => x === id).length, `${at}: ${id}`).toBeLessThanOrEqual(copyLimit(c));
+          if (id !== boss.id) expect(c.legendary, `${at}: ${id}`).toBeFalsy();
+          if (tier < 3) expect([boss.region, 'Basics'], `${at}: ${id}`).toContain(c.region);
+        }
+        const others = deck.filter((x) => x !== boss.id);
+        if (tier === 1) {
+          expect(others.filter((x) => rarityOf(x) === 'rare'), at).toEqual([]);
+          expect(others.filter((x) => getCard(x).type === 'spell' && (getCard(x).cost ?? 0) > 3), at).toEqual([]);
+          expect(deck.filter((x) => getCard(x).type === 'spell').length, at).toBeLessThanOrEqual(T1_MAX_SPELLS);
+        }
+        // Built around the husk's plan: most of a tier 1 or 2 deck serves it.
+        if (tier < 3) expect(deck.filter((x) => onPlan(boss, x)).length, at).toBeGreaterThanOrEqual(planFloor(boss, tier));
+      }
     }
   });
 });

@@ -77,7 +77,7 @@ export class OnlineCampaign extends Campaign {
   override openPrize(set: PackSet): OpenedPack | null { this.sendAction({ fn: 'openPrize', set }); return null; }
   override finishPrizes() { this.sendAction({ fn: 'finishPrizes' }); }
   /** Battle a wild husk: the server starts the match. */
-  requestBattle(key: number, wager: number) { this.sendAction({ fn: 'battle', key, wager }); }
+  requestBattle(key: number) { this.sendAction({ fn: 'battle', key }); }
   /** Challenge another player's shade here: the server starts the match (a bot plays their deck). */
   requestChallenge(target: number, wager: number) { this.sendAction({ fn: 'challenge', target, wager }); }
   // The server runs the bots and the other duels.

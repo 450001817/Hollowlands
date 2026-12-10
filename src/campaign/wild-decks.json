@@ -1,0 +1,3156 @@
+{
+ "AlluringSiren": {
+  "t1": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "FamishedSirens",
+   "FamishedSirens",
+   "MistFae",
+   "MorbidCuriosity",
+   "RegalSiren",
+   "RegalSiren",
+   "Whirlpool",
+   "Whirlpool"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "FamishedSirens",
+   "Freeze",
+   "Freeze",
+   "Meteor",
+   "RegalSiren",
+   "RegalSiren",
+   "SmiteTheMighty",
+   "Vashnu"
+  ],
+  "t3": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "MurkWarg",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "ArchFae": {
+  "t1": [
+   "ArchFae",
+   "ArchFae",
+   "FaeSprite",
+   "GiantSpider",
+   "GiantSpider",
+   "GiantSpider",
+   "MindSeize",
+   "MurkWarg",
+   "MurkWarg",
+   "ShadowFae"
+  ],
+  "t2": [
+   "ArchFae",
+   "ArchFae",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "Gargoyle",
+   "GoblinWarrior",
+   "LightningStrike"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "CoralDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "AzhogUndeadArtery": {
+  "t1": [
+   "AzhogUndeadArtery",
+   "FaePixie",
+   "FaeSprite",
+   "GoblinLord",
+   "Resummon",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadSeeker",
+   "UndeadSeeker",
+   "UndeadSeeker"
+  ],
+  "t2": [
+   "AzhogUndeadArtery",
+   "BindinBlood",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "HighBludLord",
+   "SoulHarvest",
+   "Swiftness",
+   "VampireSpawn"
+  ],
+  "t3": [
+   "AzhogUndeadArtery",
+   "FaeMatron",
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Basilisk": {
+  "t1": [
+   "Basilisk",
+   "Basilisk",
+   "Drake",
+   "FaePixie",
+   "Freeze",
+   "Gargoyle",
+   "Gargoyle",
+   "GoblinMage",
+   "GoblinWarrior",
+   "LightningStrike"
+  ],
+  "t2": [
+   "Basilisk",
+   "Basilisk",
+   "Empower",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "Fevor",
+   "Freeze",
+   "GoblinLord",
+   "Rebuke"
+  ],
+  "t3": [
+   "Basilisk",
+   "Basilisk",
+   "SeaSerpent",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "BludHerald": {
+  "t1": [
+   "BludHerald",
+   "BludHerald",
+   "BludReaper",
+   "BludReaper",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinLord",
+   "Resummon",
+   "SoulHarvest",
+   "UndeadSeeker"
+  ],
+  "t2": [
+   "Basilisk",
+   "BindinBlood",
+   "BludHerald",
+   "BludHerald",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BludHerald",
+   "BludHerald",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "BludReaper": {
+  "t1": [
+   "BludHerald",
+   "BludHerald",
+   "BludReaper",
+   "BludReaper",
+   "BludRitual",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "Resummon",
+   "SoulHarvest",
+   "VampireSpawn"
+  ],
+  "t2": [
+   "BludReaper",
+   "BludReaper",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "SoulHarvest",
+   "UndeadDragon"
+  ],
+  "t3": [
+   "BludReaper",
+   "BludReaper",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Bludwurm": {
+  "t1": [
+   "BludHerald",
+   "BludHerald",
+   "BludHerald",
+   "BludRitual",
+   "BludRitual",
+   "Bludwurm",
+   "Bludwurm",
+   "UndeadSeeker",
+   "UndeadSeeker",
+   "UndeadSeeker"
+  ],
+  "t2": [
+   "BindinBlood",
+   "Bludwurm",
+   "Bludwurm",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "Silence",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest"
+  ],
+  "t3": [
+   "ArchFae",
+   "Bludwurm",
+   "Bludwurm",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "Drake",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "CavernWarg": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "FaePixie",
+   "GoblinLord",
+   "GoblinLord",
+   "LightningStrike",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "Drake",
+   "FaePixie",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "Battle",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CavernWarg",
+   "CavernWarg",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "CoralDragon": {
+  "t1": [
+   "AstralAwakening",
+   "CoralDragon",
+   "FamishedSirens",
+   "FamishedSirens",
+   "MistGoblin",
+   "MistGoblin",
+   "MistGoblin",
+   "RegalSiren",
+   "Whirlpool",
+   "Whirlpool"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "CoralDragon",
+   "CoralDragon",
+   "FaeMatron",
+   "Freeze",
+   "Freeze",
+   "LightKeeper",
+   "RegalSiren",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CoralDragon",
+   "CoralDragon",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "CorruptedTreant": {
+  "t1": [
+   "AcidPit",
+   "CorruptedTreant",
+   "CorruptedTreant",
+   "Freeze",
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "ShadowFae",
+   "ShadowFae",
+   "SoulLilly",
+   "SoulLilly"
+  ],
+  "t2": [
+   "CorruptedTreant",
+   "CorruptedTreant",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FaeUnicorn",
+   "Freeze",
+   "Rebuke"
+  ],
+  "t3": [
+   "CorruptedTreant",
+   "CorruptedTreant",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "CuriousSphynx": {
+  "t1": [
+   "CuriousSphynx",
+   "CuriousSphynx",
+   "Djinn",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "FaeSprite",
+   "FrozenFae",
+   "FrozenFae",
+   "PrimortialRune"
+  ],
+  "t2": [
+   "CuriousSphynx",
+   "CuriousSphynx",
+   "Djinn",
+   "FaeFairy",
+   "Gargoyle",
+   "Gargoyle",
+   "PrimevalDragon",
+   "Swiftness",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "CuriousSphynx",
+   "CuriousSphynx",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "DeathlessWhale": {
+  "t1": [
+   "AstralAwakening",
+   "DeathlessWhale",
+   "DeathlessWhale",
+   "GorgingFish",
+   "GorgingFish",
+   "LightKeeper",
+   "MistFae",
+   "MistFae",
+   "MistFae",
+   "Rebuke"
+  ],
+  "t2": [
+   "Basilisk",
+   "DeathlessWhale",
+   "DeathlessWhale",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "Gargoyle",
+   "LightKeeper",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "DeathlessWhale",
+   "DeathlessWhale",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "HighBludLord",
+   "PrimevalDragon"
+  ]
+ },
+ "Djinn": {
+  "t1": [
+   "AstralAwakening",
+   "Basilisk",
+   "Djinn",
+   "Djinn",
+   "FaeMatron",
+   "FaePixie",
+   "FaeSprite",
+   "GoblinCultist",
+   "MindSeize",
+   "MindSeize"
+  ],
+  "t2": [
+   "Djinn",
+   "Djinn",
+   "Empower",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaePixie",
+   "FaePixie",
+   "Freeze",
+   "Gargoyle"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "Bloodboil",
+   "Djinn",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "Freeze",
+   "Swiftness",
+   "Swiftness"
+  ]
+ },
+ "Drake": {
+  "t1": [
+   "CavernWarg",
+   "Djinn",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "FaePixie",
+   "FaePixie",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Zombie"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "Empower",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "Swiftness"
+  ],
+  "t3": [
+   "Drake",
+   "Drake",
+   "Fevor",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Dread": {
+  "t1": [
+   "Bloat",
+   "Bloat",
+   "Dread",
+   "GiantCrab",
+   "GiantCrab",
+   "GorgingFish",
+   "MistFae",
+   "MistFae",
+   "MistFae",
+   "Whirlpool"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "Bloat",
+   "CoralDragon",
+   "Dread",
+   "Freeze",
+   "Freeze",
+   "Freeze",
+   "Noyade",
+   "Noyade"
+  ],
+  "t3": [
+   "Dread",
+   "FaeMatron",
+   "FaeMatron",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "FaeFairy": {
+  "t1": [
+   "AstralAwakening",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "MindSeize"
+  ],
+  "t2": [
+   "Djinn",
+   "Drake",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSprite",
+   "FaeSprite",
+   "GoblinCultist",
+   "LightningStrike",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "FaeFairy",
+   "FaeFairy",
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "FaeMatron": {
+  "t1": [
+   "AstralAwakening",
+   "Djinn",
+   "FaeMatron",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "MindSeize"
+  ],
+  "t2": [
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeMatron",
+   "FaeMatron",
+   "Freeze",
+   "Freeze",
+   "LightningStrike",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeMatron",
+   "FaeMatron",
+   "Freeze",
+   "Swiftness",
+   "Swiftness"
+  ]
+ },
+ "FaePixie": {
+  "t1": [
+   "AstralAwakening",
+   "Djinn",
+   "Djinn",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "GoblinWarrior",
+   "SurgeSummon",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Djinn",
+   "Djinn",
+   "FaeFairy",
+   "FaePixie",
+   "FaePixie",
+   "Freeze",
+   "Freeze",
+   "Swiftness",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaePixie",
+   "FaePixie",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon"
+  ]
+ },
+ "FaeSpriggan": {
+  "t1": [
+   "AstralAwakening",
+   "FaeMatron",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "LightningStrike",
+   "ShadowFae",
+   "ShadowFae"
+  ],
+  "t2": [
+   "Enrage",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "Freeze",
+   "Freeze",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "Freeze",
+   "GoatBrute",
+   "Swiftness",
+   "Swiftness"
+  ]
+ },
+ "FaeSprite": {
+  "t1": [
+   "FaeMatron",
+   "FaePixie",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "Homunculus",
+   "MindSeize",
+   "MindSeize",
+   "Ogre",
+   "Vashnu"
+  ],
+  "t2": [
+   "Djinn",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSprite",
+   "FaeSprite",
+   "FaeUnicorn",
+   "Freeze",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSprite",
+   "FaeSprite",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Whirlpool"
+  ]
+ },
+ "FaeUnicorn": {
+  "t1": [
+   "FaeSprite",
+   "FaeSprite",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "GoblinLord",
+   "LightningStrike",
+   "Rebuke",
+   "SoulHarvest",
+   "Vashnu",
+   "Vashnu"
+  ],
+  "t2": [
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "FireBlast",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "PrimortialRune",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "FamishedGoblin": {
+  "t1": [
+   "AstralAwakening",
+   "FamishedGoblin",
+   "FamishedGoblin",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "FamishedGoblin",
+   "FamishedGoblin",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "PrimevalDragon",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FamishedGoblin",
+   "FamishedGoblin",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "FamishedSirens": {
+  "t1": [
+   "AstralAwakening",
+   "FamishedSirens",
+   "FamishedSirens",
+   "GiantCrab",
+   "GiantCrab",
+   "GorgingFish",
+   "GorgingFish",
+   "GorgingFish",
+   "MindSeize",
+   "RegalSiren"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "Battle",
+   "FamishedSirens",
+   "FamishedSirens",
+   "RegalSiren",
+   "RegalSiren",
+   "SeaSerpent",
+   "SmiteTheMighty",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "CoralDragon",
+   "FamishedSirens",
+   "FamishedSirens",
+   "PrimortialRune",
+   "SoulLilly",
+   "SoulLilly",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Fear": {
+  "t1": [
+   "AcidPit",
+   "Fear",
+   "MurkWarg",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "SoulTeather",
+   "Stalk"
+  ],
+  "t2": [
+   "ChokingVines",
+   "ChokingVines",
+   "Enshroud",
+   "Fear",
+   "ForestDrake",
+   "ForestDrake",
+   "ShadowBoar",
+   "ShadowBoar",
+   "ShadowGoblin",
+   "ShadowGoblin"
+  ],
+  "t3": [
+   "FaeMatron",
+   "Fear",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "ForestDrake": {
+  "t1": [
+   "Enrage",
+   "Enshroud",
+   "Enshroud",
+   "ForestDrake",
+   "ForestDrake",
+   "MurkWarg",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin"
+  ],
+  "t2": [
+   "ChokingVines",
+   "ChokingVines",
+   "Enshroud",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "ForestDrake",
+   "ForestDrake",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin"
+  ],
+  "t3": [
+   "ChokingVines",
+   "ForestDrake",
+   "ForestDrake",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "FrozenFae": {
+  "t1": [
+   "AstralAwakening",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "FrozenFae",
+   "FrozenFae"
+  ],
+  "t2": [
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FrozenFae",
+   "FrozenFae",
+   "LightningStrike",
+   "PrimevalDragon",
+   "SkeletonWarrior",
+   "SnowHag"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "Freeze",
+   "FrozenFae",
+   "FrozenFae",
+   "Swiftness",
+   "Swiftness"
+  ]
+ },
+ "Gargoyle": {
+  "t1": [
+   "Freeze",
+   "Gargoyle",
+   "Gargoyle",
+   "GoblinLord",
+   "GoblinLord",
+   "LightningStrike",
+   "Rebuke",
+   "UndeadSeeker",
+   "Vashnu",
+   "Zombie"
+  ],
+  "t2": [
+   "Battle",
+   "Djinn",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "Freeze",
+   "Gargoyle",
+   "Gargoyle",
+   "Rebuke"
+  ],
+  "t3": [
+   "Gargoyle",
+   "Gargoyle",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "GiantCrab": {
+  "t1": [
+   "GiantCrab",
+   "GiantCrab",
+   "LightKeeper",
+   "LightKeeper",
+   "LightningStrike",
+   "MistFae",
+   "MistFae",
+   "MistFae",
+   "Rebuke",
+   "RegalSiren"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "CoralDragon",
+   "FaeUnicorn",
+   "Fevor",
+   "Freeze",
+   "Freeze",
+   "GiantCrab",
+   "GiantCrab",
+   "LightningStrike",
+   "UndeadSeeker"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArcticWind",
+   "BuriedinSnow",
+   "CoralDragon",
+   "CoralDragon",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GiantCrab",
+   "GiantCrab",
+   "PrimevalDragon"
+  ]
+ },
+ "GiantSpider": {
+  "t1": [
+   "AcidPit",
+   "ForestDrake",
+   "ForestDrake",
+   "GiantSpider",
+   "GiantSpider",
+   "MurkWarg",
+   "MurkWarg",
+   "ShadowFae",
+   "ShadowFae",
+   "Stalk"
+  ],
+  "t2": [
+   "ArchFae",
+   "ChokingVines",
+   "Enshroud",
+   "ForestDrake",
+   "ForestDrake",
+   "GiantSpider",
+   "GiantSpider",
+   "ShadowBoar",
+   "ShadowBoar",
+   "SkeletonWarrior"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GiantSpider",
+   "GiantSpider",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "GoatBrute": {
+  "t1": [
+   "AurorasGuidance",
+   "AurorasGuidance",
+   "GoatBrute",
+   "GoatMan",
+   "GoatMan",
+   "GoatRitualist",
+   "GoatRitualist",
+   "GoatRitualist",
+   "Jackalope",
+   "Jackalope"
+  ],
+  "t2": [
+   "Battle",
+   "GoatBrute",
+   "GoatBrute",
+   "GoatMan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "SurgeSummon",
+   "Swiftness",
+   "Wendigo"
+  ],
+  "t3": [
+   "GoatBrute",
+   "GoatBrute",
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "GoatMan": {
+  "t1": [
+   "CuriousSphynx",
+   "FaeMatron",
+   "GoatMan",
+   "GoatMan",
+   "GoatRitualist",
+   "GoatRitualist",
+   "InteruptedHybernation",
+   "LightningStrike",
+   "Roc",
+   "Roc"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "GoatBrute",
+   "GoatMan",
+   "GoatMan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "GoatMan",
+   "GoatMan",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "GoatRitualist": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "GoatMan",
+   "GoatMan",
+   "GoatRitualist",
+   "GoatRitualist",
+   "Jackalope",
+   "Jackalope",
+   "LightningStrike",
+   "Roc"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Battle",
+   "GoatRitualist",
+   "GoatRitualist",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GoatRitualist",
+   "GoatRitualist",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "GoblinBludfiend": {
+  "t1": [
+   "AstralAwakening",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "Pheonix",
+   "Resummon",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "FaeUnicorn",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "PrimevalDragon"
+  ]
+ },
+ "GoblinCultist": {
+  "t1": [
+   "AstralAwakening",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "LightningStrike"
+  ],
+  "t2": [
+   "Battle",
+   "FaeFairy",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "GoblinBludfiend",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinCultist",
+   "PrimevalDragon",
+   "SnowBlind"
+  ]
+ },
+ "GoblinLord": {
+  "t1": [
+   "AstralAwakening",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "SkeletonWarrior"
+  ],
+  "t2": [
+   "Battle",
+   "FaeUnicorn",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "Swiftness"
+  ],
+  "t3": [
+   "GoblinLord",
+   "GoblinLord",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "GoblinMage": {
+  "t1": [
+   "Drake",
+   "Gargoyle",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Djinn",
+   "FaeFairy",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinMage",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinMage",
+   "GreenDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "GoblinWarrior": {
+  "t1": [
+   "AstralAwakening",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "Rebuke"
+  ],
+  "t2": [
+   "FaeFairy",
+   "FaeFairy",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "SmiteTheMighty",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "GoblinWarrior",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "GorgingFish": {
+  "t1": [
+   "AstralAwakening",
+   "FamishedSirens",
+   "FamishedSirens",
+   "FamishedSirens",
+   "GorgingFish",
+   "GorgingFish",
+   "LightKeeper",
+   "LightKeeper",
+   "LightKeeper",
+   "SeaSerpent"
+  ],
+  "t2": [
+   "FamishedSirens",
+   "FamishedSirens",
+   "FamishedSirens",
+   "GorgingFish",
+   "GorgingFish",
+   "SeaSerpent",
+   "SeaSerpent",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GorgingFish",
+   "GorgingFish",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "GreenDragon": {
+  "t1": [
+   "Djinn",
+   "Drake",
+   "FaeMatron",
+   "GreenDragon",
+   "HagoftheMurk",
+   "Protection",
+   "ShadowBoar",
+   "ShadowBoar",
+   "Stalk",
+   "Stalk"
+  ],
+  "t2": [
+   "ArchFae",
+   "Battle",
+   "Battle",
+   "Djinn",
+   "GreenDragon",
+   "GreenDragon",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "GoatBrute",
+   "GreenDragon",
+   "GreenDragon",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "Grief": {
+  "t1": [
+   "BludRitual",
+   "Bludwurm",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "FaePixie",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "Grief",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Bludwurm",
+   "Drake",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "Grief",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "FaeMatron",
+   "Grief",
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "HagoftheMurk": {
+  "t1": [
+   "AcidPit",
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "MurkGoblin",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "Stalk",
+   "Translocate"
+  ],
+  "t2": [
+   "ArchFae",
+   "ChokingVines",
+   "ChokingVines",
+   "ForestDrake",
+   "ForestDrake",
+   "ForestDrake",
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "Ogre",
+   "ShadowFae"
+  ],
+  "t3": [
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "HighBludLord": {
+  "t1": [
+   "BludReaper",
+   "BludReaper",
+   "BludReaper",
+   "HighBludLord",
+   "HighBludLord",
+   "Minotaur",
+   "Minotaur",
+   "Minotaur",
+   "Pheonix",
+   "SoulHarvest"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Battle",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "Gargoyle",
+   "HighBludLord",
+   "HighBludLord",
+   "Swiftness"
+  ],
+  "t3": [
+   "HighBludLord",
+   "HighBludLord",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Homunculus": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "FaePixie",
+   "Homunculus",
+   "Homunculus",
+   "Rebuke",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Djinn",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "FaePixie",
+   "Homunculus",
+   "Homunculus",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "ArchFae",
+   "Battle",
+   "CoralDragon",
+   "Homunculus",
+   "Homunculus",
+   "PrimevalDragon",
+   "StormSurge",
+   "Swiftness"
+  ]
+ },
+ "IslandTortoise": {
+  "t1": [
+   "Freeze",
+   "GiantCrab",
+   "GiantCrab",
+   "IslandTortoise",
+   "LightKeeper",
+   "LightKeeper",
+   "LightKeeper",
+   "RegalSiren",
+   "RegalSiren",
+   "Waterhorse"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "AlluringSiren",
+   "CoralDragon",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "Freeze",
+   "IslandTortoise"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "IslandTortoise",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "Jackalope": {
+  "t1": [
+   "Djinn",
+   "GoatMan",
+   "GoatMan",
+   "GoatMan",
+   "Jackalope",
+   "Jackalope",
+   "LightningStrike",
+   "Roc",
+   "SurgeSummon",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "GoatBrute",
+   "GoatBrute",
+   "Jackalope",
+   "Jackalope",
+   "PrimevalDragon",
+   "SmiteTheMighty",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "Jackalope",
+   "Jackalope",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "KruscVoracious": {
+  "t1": [
+   "AstralAwakening",
+   "CuriousSphynx",
+   "Djinn",
+   "Djinn",
+   "FrozenFae",
+   "FrozenFae",
+   "FrozenFae",
+   "KruscVoracious",
+   "MindSeize",
+   "PrimortialRune"
+  ],
+  "t2": [
+   "CuriousSphynx",
+   "Djinn",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "GoblinWarrior",
+   "KruscVoracious",
+   "PrimevalDragon",
+   "Thrull"
+  ],
+  "t3": [
+   "FaeMatron",
+   "FaeMatron",
+   "KruscVoracious",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "LevianeothSurgingTide": {
+  "t1": [
+   "GorgingFish",
+   "GorgingFish",
+   "GorgingFish",
+   "LevianeothSurgingTide",
+   "LightKeeper",
+   "LightningStrike",
+   "MindSeize",
+   "RegalSiren",
+   "RegalSiren",
+   "UndeadSeeker"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "CoralDragon",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "LevianeothSurgingTide",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "Bloodsurge",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "LevianeothSurgingTide",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "LightKeeper": {
+  "t1": [
+   "FamishedSirens",
+   "FamishedSirens",
+   "GorgingFish",
+   "LightKeeper",
+   "LightKeeper",
+   "LightningStrike",
+   "MindSeize",
+   "RegalSiren",
+   "SkeletonWarrior",
+   "SkeletonWarrior"
+  ],
+  "t2": [
+   "FamishedSirens",
+   "FamishedSirens",
+   "GorgingFish",
+   "GorgingFish",
+   "LightKeeper",
+   "LightKeeper",
+   "SeaSerpent",
+   "SeaSerpent",
+   "SmiteTheMighty",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "LightKeeper",
+   "LightKeeper",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Loneliness": {
+  "t1": [
+   "CuriousSphynx",
+   "Drake",
+   "FamishedGoblin",
+   "FamishedGoblin",
+   "GoatMan",
+   "GoatMan",
+   "LightningStrike",
+   "LightningStrike",
+   "Loneliness",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "FaeFairy",
+   "FaeFairy",
+   "GoatBrute",
+   "GoatBrute",
+   "Loneliness",
+   "PrimevalDragon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "FaeMatron",
+   "FaeUnicorn",
+   "Loneliness",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "MigratoryPreditor": {
+  "t1": [
+   "AurorasGuidance",
+   "Djinn",
+   "FaeMatron",
+   "FamishedGoblin",
+   "GoatMan",
+   "GoatMan",
+   "GoatRitualist",
+   "GoatRitualist",
+   "MigratoryPreditor",
+   "MigratoryPreditor"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "GoatBrute",
+   "MigratoryPreditor",
+   "MigratoryPreditor",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "Bloodsurge",
+   "Bloodsurge",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "Djinn",
+   "Djinn",
+   "MigratoryPreditor",
+   "MigratoryPreditor",
+   "SmiteTheMighty",
+   "SmiteTheMighty"
+  ]
+ },
+ "Minotaur": {
+  "t1": [
+   "Djinn",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "Minotaur",
+   "Minotaur",
+   "Silence",
+   "SurgeSummon",
+   "SurgeSummon",
+   "UndeadDragon"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Bloodsurge",
+   "Bludwurm",
+   "Drake",
+   "FaeUnicorn",
+   "Minotaur",
+   "Minotaur",
+   "SurgeSummon",
+   "Swiftness"
+  ],
+  "t3": [
+   "Minotaur",
+   "Minotaur",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "MistFae": {
+  "t1": [
+   "AstralAwakening",
+   "FaeMatron",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "FaeSprite",
+   "Freeze",
+   "Freeze",
+   "MistFae",
+   "MistFae"
+  ],
+  "t2": [
+   "Bloat",
+   "Djinn",
+   "FaeFairy",
+   "FaeFairy",
+   "LightningStrike",
+   "MistFae",
+   "MistFae",
+   "Swiftness",
+   "Swiftness",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "MistFae",
+   "MistFae",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "MistGoblin": {
+  "t1": [
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "GoblinMage",
+   "LightningStrike",
+   "MistGoblin",
+   "MistGoblin",
+   "MistGoblin",
+   "RegalSiren",
+   "StormSurge"
+  ],
+  "t2": [
+   "Battle",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "MistGoblin",
+   "MistGoblin",
+   "MistGoblin",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CoralDragon",
+   "FaeSpriggan",
+   "MistGoblin",
+   "MistGoblin",
+   "MistGoblin",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "MurkGoblin": {
+  "t1": [
+   "AstralAwakening",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "MurkGoblin",
+   "MurkGoblin",
+   "MurkGoblin",
+   "MurkWarg",
+   "ShadowFae",
+   "ShadowGoblin"
+  ],
+  "t2": [
+   "Battle",
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "MurkGoblin",
+   "MurkGoblin",
+   "MurkGoblin",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "MurkGoblin",
+   "MurkGoblin",
+   "MurkGoblin",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "MurkWarg": {
+  "t1": [
+   "ChokingVines",
+   "ForestDrake",
+   "ForestDrake",
+   "MurkWarg",
+   "MurkWarg",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "Stalk"
+  ],
+  "t2": [
+   "ArchFae",
+   "ArchFae",
+   "ChokingVines",
+   "Enshroud",
+   "ForestDrake",
+   "ForestDrake",
+   "HagoftheMurk",
+   "MurkWarg",
+   "MurkWarg",
+   "SurgeSummon"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "Djinn",
+   "FaeSpriggan",
+   "MurkWarg",
+   "MurkWarg",
+   "PrimevalDragon"
+  ]
+ },
+ "Ogre": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "FaePixie",
+   "LightningStrike",
+   "Ogre",
+   "Ogre",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Djinn",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "FaePixie",
+   "Ogre",
+   "Ogre",
+   "Swiftness",
+   "Zombie"
+  ],
+  "t3": [
+   "Ogre",
+   "Ogre",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "OubolithSoulReaper": {
+  "t1": [
+   "FaeMatron",
+   "Freeze",
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "MindSeize",
+   "OubolithSoulReaper",
+   "Rebuke",
+   "ShadowFae",
+   "ShadowFae"
+  ],
+  "t2": [
+   "ArchFae",
+   "ArchFae",
+   "GreenDragon",
+   "OubolithSoulReaper",
+   "Portal",
+   "Portal",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "Thrull"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "OubolithSoulReaper",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Wendigo"
+  ]
+ },
+ "Pheonix": {
+  "t1": [
+   "BludHerald",
+   "BludHerald",
+   "FaeSprite",
+   "GoblinCultist",
+   "GoblinLord",
+   "LightningStrike",
+   "Pheonix",
+   "Pheonix",
+   "SoulHarvest",
+   "VampireSpawn"
+  ],
+  "t2": [
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "Pheonix",
+   "Pheonix",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "GreenDragon",
+   "Pheonix",
+   "Pheonix",
+   "PrimevalDragon",
+   "PrimevalDragon"
+  ]
+ },
+ "PrimevalDragon": {
+  "t1": [
+   "CuriousSphynx",
+   "FaePixie",
+   "FaeSprite",
+   "FrozenFae",
+   "FrozenFae",
+   "FrozenFae",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimortialRune",
+   "PrimortialRune"
+  ],
+  "t2": [
+   "Djinn",
+   "Drake",
+   "FaeFairy",
+   "Freeze",
+   "Freeze",
+   "Freeze",
+   "LightningStrike",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSpriggan",
+   "Freeze",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness"
+  ]
+ },
+ "RegalSiren": {
+  "t1": [
+   "Bloat",
+   "FamishedSirens",
+   "LightKeeper",
+   "MistFae",
+   "MistFae",
+   "MistGoblin",
+   "RegalSiren",
+   "RegalSiren",
+   "Waterhorse",
+   "Whirlpool"
+  ],
+  "t2": [
+   "AlluringSiren",
+   "Bloat",
+   "CoralDragon",
+   "Freeze",
+   "Freeze",
+   "Freeze",
+   "RegalSiren",
+   "RegalSiren",
+   "SurgeSummon",
+   "SurgeSummon"
+  ],
+  "t3": [
+   "RegalSiren",
+   "RegalSiren",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Roc": {
+  "t1": [
+   "CuriousSphynx",
+   "Djinn",
+   "Drake",
+   "GoatMan",
+   "GoatMan",
+   "LightningStrike",
+   "Roc",
+   "Roc",
+   "SurgeSummon",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "GoatBrute",
+   "GoatBrute",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Roc",
+   "Roc",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "Roc",
+   "Roc",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "SeaSerpent": {
+  "t1": [
+   "AstralAwakening",
+   "FamishedSirens",
+   "FamishedSirens",
+   "GorgingFish",
+   "GorgingFish",
+   "GorgingFish",
+   "MindSeize",
+   "MindSeize",
+   "MistGoblin",
+   "SeaSerpent"
+  ],
+  "t2": [
+   "FaePixie",
+   "FamishedSirens",
+   "FamishedSirens",
+   "GoblinWarrior",
+   "GorgingFish",
+   "GorgingFish",
+   "GorgingFish",
+   "SeaSerpent",
+   "SeaSerpent",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "SeaSerpent",
+   "SeaSerpent"
+  ]
+ },
+ "ShadowBoar": {
+  "t1": [
+   "Enshroud",
+   "ForestDrake",
+   "ForestDrake",
+   "ShadowBoar",
+   "ShadowBoar",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "Stalk"
+  ],
+  "t2": [
+   "ArchFae",
+   "ChokingVines",
+   "ChokingVines",
+   "ForestDrake",
+   "ForestDrake",
+   "ShadowBoar",
+   "ShadowBoar",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "ShadowBoar",
+   "ShadowBoar",
+   "UndeadDragon"
+  ]
+ },
+ "ShadowFae": {
+  "t1": [
+   "Enshroud",
+   "ForestDrake",
+   "ForestDrake",
+   "ShadowBoar",
+   "ShadowBoar",
+   "ShadowFae",
+   "ShadowFae",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "Stalk"
+  ],
+  "t2": [
+   "ArchFae",
+   "ArchFae",
+   "ChokingVines",
+   "ChokingVines",
+   "Enshroud",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeSpriggan",
+   "ShadowFae",
+   "ShadowFae"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "ShadowFae",
+   "ShadowFae"
+  ]
+ },
+ "ShadowGoblin": {
+  "t1": [
+   "GoblinCultist",
+   "GoblinCultist",
+   "GoblinMage",
+   "LightningStrike",
+   "MindSeize",
+   "MurkGoblin",
+   "ShadowBoar",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "ShadowGoblin"
+  ],
+  "t2": [
+   "Battle",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinMage",
+   "GoblinMage",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "SmiteTheMighty"
+  ],
+  "t3": [
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CoralDragon",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "ShadowGoblin",
+   "ShadowGoblin",
+   "ShadowGoblin"
+  ]
+ },
+ "SkeletonWarrior": {
+  "t1": [
+   "Drake",
+   "FaeMatron",
+   "FaePixie",
+   "FaeSprite",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "SurgeSummon",
+   "SurgeSummon",
+   "SurgeSummon"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Battle",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "Swiftness"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "ArchFae",
+   "Battle",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "SkeletonWarrior"
+  ]
+ },
+ "SnowHag": {
+  "t1": [
+   "CuriousSphynx",
+   "Freeze",
+   "Gargoyle",
+   "Gargoyle",
+   "Gargoyle",
+   "GoatRitualist",
+   "Rebuke",
+   "Rebuke",
+   "SnowHag",
+   "SnowHag"
+  ],
+  "t2": [
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "Freeze",
+   "Freeze",
+   "PrimevalDragon",
+   "SnowHag",
+   "SnowHag",
+   "Wendigo"
+  ],
+  "t3": [
+   "PrimevalDragon",
+   "SnowHag",
+   "SnowHag",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "SoulLilly": {
+  "t1": [
+   "HagoftheMurk",
+   "HagoftheMurk",
+   "LightningStrike",
+   "Ogre",
+   "Rebuke",
+   "Rebuke",
+   "ShadowFae",
+   "SoulLilly",
+   "SoulLilly",
+   "Vashnu"
+  ],
+  "t2": [
+   "ArchFae",
+   "ArchFae",
+   "FaeFairy",
+   "FaeFairy",
+   "FireBlast",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "SoulLilly",
+   "SoulLilly"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly"
+  ]
+ },
+ "TheKraken": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "FaePixie",
+   "GiantCrab",
+   "GiantCrab",
+   "SurgeSummon",
+   "SurgeSummon",
+   "TheKraken",
+   "TheKraken"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Battle",
+   "CavernWarg",
+   "Djinn",
+   "GoblinMage",
+   "Meteor",
+   "MindSeize",
+   "TheKraken",
+   "TheKraken"
+  ],
+  "t3": [
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "TheKraken",
+   "TheKraken",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Thrull": {
+  "t1": [
+   "FaeMatron",
+   "FaeMatron",
+   "FaeSprite",
+   "FaeSprite",
+   "MindSeize",
+   "Rebuke",
+   "SoulHarvest",
+   "Thrull",
+   "Thrull",
+   "Vashnu"
+  ],
+  "t2": [
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "SoulHarvest",
+   "Swiftness",
+   "Thrull",
+   "Thrull"
+  ],
+  "t3": [
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Thrull",
+   "Thrull",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "UndeadDragon": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "SkeletonWarrior",
+   "SurgeSummon",
+   "SurgeSummon",
+   "UndeadDragon",
+   "UndeadDragon",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadGhoul"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Bloodsurge",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "SmiteTheMighty",
+   "Swiftness",
+   "UndeadDragon",
+   "UndeadDragon"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "UndeadDragon",
+   "UndeadDragon"
+  ]
+ },
+ "UndeadGhoul": {
+  "t1": [
+   "GoblinBludfiend",
+   "GoblinBludfiend",
+   "Resummon",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "SurgeSummon",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadNecromancer"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Djinn",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "SkeletonWarrior",
+   "Swiftness",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadGhoul"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadGhoul"
+  ]
+ },
+ "UndeadGoliath": {
+  "t1": [
+   "BludRitual",
+   "FaePixie",
+   "Resummon",
+   "UndeadGhoul",
+   "UndeadGhoul",
+   "UndeadGoliath",
+   "UndeadGoliath",
+   "UndeadSeeker",
+   "UndeadSeeker",
+   "Vashnu"
+  ],
+  "t2": [
+   "BindinBlood",
+   "Bloodboil",
+   "FaeFairy",
+   "FaeFairy",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "Thrull",
+   "UndeadGoliath",
+   "UndeadGoliath"
+  ],
+  "t3": [
+   "PrimevalDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "UndeadGoliath",
+   "UndeadGoliath",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "UndeadHorseman": {
+  "t1": [
+   "CavernWarg",
+   "FaePixie",
+   "FaePixie",
+   "FamishedGoblin",
+   "GoatMan",
+   "MindSeize",
+   "Roc",
+   "UndeadHorseman",
+   "UndeadHorseman",
+   "Zombie"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "GoatBrute",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Swiftness",
+   "UndeadHorseman",
+   "UndeadHorseman",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "UndeadHorseman",
+   "UndeadHorseman",
+   "Wendigo",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "UndeadNecromancer": {
+  "t1": [
+   "Minotaur",
+   "Minotaur",
+   "Minotaur",
+   "SkeletonWarrior",
+   "SkeletonWarrior",
+   "UndeadGhoul",
+   "UndeadNecromancer",
+   "UndeadNecromancer",
+   "VampireSpawn",
+   "VampireSpawn"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Battle",
+   "Bloodsurge",
+   "Djinn",
+   "Drake",
+   "FaeMatron",
+   "UndeadDragon",
+   "UndeadNecromancer",
+   "UndeadNecromancer"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CoralDragon",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "UndeadNecromancer",
+   "UndeadNecromancer"
+  ]
+ },
+ "UndeadSeeker": {
+  "t1": [
+   "AstralAwakening",
+   "FaeMatron",
+   "GoblinCultist",
+   "GoblinLord",
+   "LightningStrike",
+   "Rebuke",
+   "Thrull",
+   "Thrull",
+   "UndeadSeeker",
+   "UndeadSeeker"
+  ],
+  "t2": [
+   "Battle",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FireBlast",
+   "SoulHarvest",
+   "Swiftness",
+   "UndeadSeeker",
+   "UndeadSeeker"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "CoralDragon",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "UndeadSeeker",
+   "UndeadSeeker"
+  ]
+ },
+ "VampireDeathlord": {
+  "t1": [
+   "BludHerald",
+   "BludHerald",
+   "BludHerald",
+   "BludRitual",
+   "Resummon",
+   "SoulHarvest",
+   "VampireDeathlord",
+   "VampireDeathlord",
+   "VampireSpawn",
+   "VampireSpawn"
+  ],
+  "t2": [
+   "BindinBlood",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "Gargoyle",
+   "SoulHarvest",
+   "UndeadGoliath",
+   "VampireDeathlord",
+   "VampireDeathlord"
+  ],
+  "t3": [
+   "CoralDragon",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "VampireDeathlord",
+   "VampireDeathlord",
+   "Wendigo"
+  ]
+ },
+ "VampireSpawn": {
+  "t1": [
+   "BludHerald",
+   "FaeSprite",
+   "Freeze",
+   "GoblinLord",
+   "GoblinLord",
+   "GoblinLord",
+   "Resummon",
+   "UndeadGhoul",
+   "VampireSpawn",
+   "VampireSpawn"
+  ],
+  "t2": [
+   "BindinBlood",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "HighBludLord",
+   "SmiteTheMighty",
+   "SmiteTheMighty",
+   "SoulHarvest",
+   "VampireSpawn",
+   "VampireSpawn"
+  ],
+  "t3": [
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "VampireSpawn",
+   "VampireSpawn"
+  ]
+ },
+ "Vashnu": {
+  "t1": [
+   "AstralAwakening",
+   "FaeSprite",
+   "Gargoyle",
+   "GoblinCultist",
+   "GoblinLord",
+   "GoblinLord",
+   "Rebuke",
+   "Thrull",
+   "Vashnu",
+   "Vashnu"
+  ],
+  "t2": [
+   "Drake",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "FireBlast",
+   "LightningStrike",
+   "SmiteTheMighty",
+   "Swiftness",
+   "Vashnu",
+   "Vashnu"
+  ],
+  "t3": [
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Vashnu",
+   "Vashnu",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Waterhorse": {
+  "t1": [
+   "DeathlessWhale",
+   "Djinn",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "GiantCrab",
+   "LightningStrike",
+   "SurgeSummon",
+   "Waterhorse",
+   "Waterhorse"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "CoralDragon",
+   "CoralDragon",
+   "Djinn",
+   "Djinn",
+   "Djinn",
+   "Drake",
+   "Waterhorse",
+   "Waterhorse"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "Enrage",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Waterhorse",
+   "Waterhorse"
+  ]
+ },
+ "Wendigo": {
+  "t1": [
+   "ArcticWind",
+   "AurorasGuidance",
+   "CuriousSphynx",
+   "Gargoyle",
+   "Gargoyle",
+   "GoatMan",
+   "Jackalope",
+   "LightningStrike",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t2": [
+   "FaeSprite",
+   "FaeUnicorn",
+   "FaeUnicorn",
+   "Freeze",
+   "Gargoyle",
+   "Meteor",
+   "SnowHag",
+   "SnowHag",
+   "Wendigo",
+   "Wendigo"
+  ],
+  "t3": [
+   "FaeMatron",
+   "FaeMatron",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo"
+  ]
+ },
+ "Wrath": {
+  "t1": [
+   "CavernWarg",
+   "CavernWarg",
+   "Djinn",
+   "Djinn",
+   "FaePixie",
+   "FaePixie",
+   "FaeSprite",
+   "LightningStrike",
+   "SurgeSummon",
+   "Wrath"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "Djinn",
+   "Djinn",
+   "Djinn",
+   "Drake",
+   "Drake",
+   "FaePixie",
+   "FaeUnicorn",
+   "Wrath"
+  ],
+  "t3": [
+   "FaeMatron",
+   "SoulLilly",
+   "SoulLilly",
+   "SurgeSummon",
+   "SurgeSummon",
+   "Swiftness",
+   "Swiftness",
+   "Wendigo",
+   "Wendigo",
+   "Wrath"
+  ]
+ },
+ "Zombie": {
+  "t1": [
+   "FaeMatron",
+   "FaePixie",
+   "GoblinLord",
+   "LightningStrike",
+   "SoulHarvest",
+   "UndeadSeeker",
+   "UndeadSeeker",
+   "UndeadSeeker",
+   "Zombie",
+   "Zombie"
+  ],
+  "t2": [
+   "Battle",
+   "Battle",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeFairy",
+   "FaeUnicorn",
+   "SmiteTheMighty",
+   "Swiftness",
+   "Zombie",
+   "Zombie"
+  ],
+  "t3": [
+   "ArchFae",
+   "ArchFae",
+   "BuriedinSnow",
+   "BuriedinSnow",
+   "FaeSpriggan",
+   "FaeSpriggan",
+   "PrimevalDragon",
+   "PrimevalDragon",
+   "Zombie",
+   "Zombie"
+  ]
+ }
+}

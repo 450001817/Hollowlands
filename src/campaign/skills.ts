@@ -1,7 +1,7 @@
 // The Soul Mage's skill tree: Empowerment earned during a game buys perks that last for the rest of that game.
 // Wellspring and Binder are three tiers each (each tier needs the one before it and replaces its bonus);
 // the Gifts are single skills with no prerequisites.
-export type SkillId = 'well1' | 'well2' | 'well3' | 'bind1' | 'bind2' | 'bind3' | 'traveler' | 'warbinding' | 'lucky';
+export type SkillId = 'well1' | 'well2' | 'well3' | 'bind1' | 'bind2' | 'bind3' | 'traveler' | 'warbinding' | 'lucky' | 'huskSight' | 'fieldDeck';
 export interface SkillDef { id: SkillId; branch: Branch; tier: 1 | 2 | 3; name: string; text: string; cost: number; icon: string }
 export type Branch = 'Wellspring' | 'Binder' | 'Gifts';
 export const BRANCHES: { id: Branch; text: string }[] = [
@@ -18,7 +18,9 @@ export const SKILLS: SkillDef[] = [
   { id: 'bind2', branch: 'Binder', tier: 2, name: 'Iron Chains', text: 'Binding costs 2 less (replaces Soul Chains).', cost: 3, icon: '⚖' },
   { id: 'bind3', branch: 'Binder', tier: 3, name: 'Master Binder', text: 'Binding costs 3 less (replaces Iron Chains).', cost: 5, icon: '☸' },
   { id: 'traveler', branch: 'Gifts', tier: 1, name: 'Traveler', text: 'Returning to an area you have visited this run is free; moving into a new area costs 1 less soul energy (at least 1).', cost: 3, icon: '➶' },
-  { id: 'warbinding', branch: 'Gifts', tier: 1, name: 'War Binding', text: 'The first wager you would lose each run is not paid.', cost: 3, icon: '⚔' },
+  { id: 'warbinding', branch: 'Gifts', tier: 1, name: 'War Binding', text: 'The first challenge wager you would lose each run is not paid.', cost: 3, icon: '⚔' },
+  { id: 'huskSight', branch: 'Gifts', tier: 1, name: 'Husk Sight', text: 'See the deck of any husk you could battle before you challenge it.', cost: 1, icon: '👁' },
+  { id: 'fieldDeck', branch: 'Gifts', tier: 1, name: 'Field Deck', text: 'Edit your deck freely while exploring the wilds.', cost: 1, icon: '✎' },
   { id: 'lucky', branch: 'Gifts', tier: 1, name: 'Lucky', text: 'Twice as lucky: every chance roll in the wilds is rolled twice and the better result kept.', cost: 4, icon: '☘' },
 ];
 export const isSkill = (id: string): id is SkillId => SKILLS.some((s) => s.id === id);

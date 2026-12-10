@@ -3,7 +3,7 @@ import {
   CHAMPION_POINTS, CHALLENGE_RATE, challengeGain, Campaign, isRareCard, type CPlayer, DECK_SIZE, DRAFT_TOTAL, type OpenedPack, PACK_SETS, PACK_SET_NAMES, type PackSet, autoBuild, type Duel, type Encounter, type EngageOpts, PACK_SIZE, START_SOUL,
   type ScenarioResult, loadCampaign, regionName, saveCampaign,
 } from '../campaign/campaign';
-import { BODY_HEIGHT, REGION_INFO, WAGER_DISCOUNT, bodySize } from '../campaign/regions';
+import { BODY_HEIGHT, REGION_INFO, bodySize } from '../campaign/regions';
 import { type Look, loadProfile, lookFor, playerLook } from '../campaign/profile';
 import { characterUrl, useCharacter } from './character';
 import { PackImg, PackOpening } from './PackOpening';
@@ -258,7 +258,7 @@ function CharacterScreen({ c, tab, onTab, onClose }: { c: Campaign; tab: Tab; on
           </div>
           {tab === 'deck' && (c.canBuild()
             ? <DeckEditor c={c} onDone={onClose} doneLabel="Done" />
-            : <div className="deck-readonly"><p className="muted">Decks are built after the draft and before each champion match. Cards you bind or find now join your collection, ready for then.</p><DeckList cards={p.build} /></div>)}
+            : <div className="deck-readonly"><p className="muted">Decks are built after the draft and before each champion match (or anywhere, with the Field Deck skill). Cards you bind or find now join your collection, ready for then.</p><DeckList cards={p.build} /></div>)}
           {tab === 'skills' && <SkillTree c={c} />}
           {tab === 'conjure' && <Conjure c={c} />}
         </div>
@@ -622,14 +622,14 @@ function Explore({ c, fight }: { c: Campaign; fight: Fight }) {
   const enc = sel?.kind === 'creature' ? here.creatures.find((e) => e.key === sel.key) : undefined;
   const pending = run.pending[0];
 
-  const battleCreature = (e: Encounter, wager: number) => {
+  const battleCreature = (e: Encounter) => {
     // Online, the server runs the battle and sends it here.
-    if (isOnline(c)) { c.requestBattle(e.key, wager); setSel(null); return; }
-    const b = c.startBattle(c.me, e.key, wager);
+    if (isOnline(c)) { c.requestBattle(e.key); setSel(null); return; }
+    const b = c.startBattle(c.me, e.key);
     if (!b) return;
     setSel(null);
-    fight(b.deck, b.name, `Battle in ${regionName(scene.region)}: ${getCard(e.cardId).name} · ${wager} soul wagered`,
-      (w) => c.endBattle(c.me, e.key, wager, w === 'draw' ? 'draw' : w === 0), scene.region, { left: characterUrl(playerLook(), true), right: `sprites/${e.cardId}.png` });
+    fight(b.deck, b.name, `Battle in ${regionName(scene.region)}: ${getCard(e.cardId).name}`,
+      (w) => c.endBattle(c.me, e.key, w === 'draw' ? 'draw' : w === 0), scene.region, { left: characterUrl(playerLook(), true), right: `sprites/${e.cardId}.png` });
   };
   const challenge = (seat: number, wager: number) => {
     // Challenges are between players, so they only happen in online games (the server runs the battle).
@@ -796,33 +796,34 @@ function ChallengePanel({ c, target, onClose, onChallenge }: { c: Campaign; targ
   );
 }
 
-function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter; onClose: () => void; onBattle: (e: Encounter, wager: number) => void }) {
+/** A husk met in the wilds: battle it for its card (free, but it leaves if not beaten), or bind it outright with soul. */
+function CreaturePanel({ c, e, onClose, onBattle }: { c: Campaign; e: Encounter; onClose: () => void; onBattle: (e: Encounter) => void }) {
   const p = c.human;
   const card = getCard(e.cardId);
   const cost = c.costNow(c.me, e);
-  const [wager, setWager] = useState(Math.max(1, Math.min(p.soul, cost)));
-  const after = Math.max(0, cost - wager * WAGER_DISCOUNT);
   const ready = c.canFight(c.me);
+  const sight = c.knows(p, 'huskSight');
+  const [peek, setPeek] = useState(false);
+  const deck = peek ? c.wildDeck(c.me, e.key) : null;
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal creature-panel" onClick={(ev) => ev.stopPropagation()}>
         <CardImg card={card} className="creature-card" />
         <div className="creature-panel-body">
           <div className="choice">
+            <h3>Battle</h3>
+            {!e.fought && <>
+                <p className="muted small">Win and {card.name} is bound to your deck for free (<b className="gold">+1 empowerment</b>). Lose and it costs no soul, but {card.name} slips away: no binding it after.</p>
+                <button className="btn danger" disabled={!ready} onClick={() => onBattle(e)}>Battle for its card</button>
+                {!ready && <span className="small bad">Your deck is empty. Add cards with the Deck button.</span>}
+                {sight && <button className="btn small ghost" onClick={() => setPeek(!peek)}>{peek ? 'Hide its deck' : 'Husk Sight: see its deck'}</button>}
+              </>}
+          </div>
+          {deck && <div className="husk-deck"><DeckList cards={deck} /></div>}
+          <div className="choice">
             <h3>Bind</h3>
             <button className="btn primary" disabled={cost > p.soul} onClick={() => { c.bind(c.me, e.key); onClose(); }}>Bind · {cost} soul</button>
           </div>
-          {!e.fought && (
-            <div className="choice">
-              <h3>Wager</h3>
-              <label className="wager">
-                <input type="range" min={1} max={Math.max(1, Math.min(p.soul, cost))} value={wager} disabled={p.soul < 1} onChange={(ev) => setWager(+ev.target.value)} /> <b>{wager}</b>
-              </label>
-              <div className="wager-math"><span>Win: <b className="gold">+1 empowerment</b>, keep your soul, bind for <b>{after}</b></span><span>Lose: {c.knows(p, 'warbinding') && !p.run?.warUsed ? 'nothing (War Binding)' : `−${wager} soul`}</span></div>
-              <button className="btn danger" disabled={p.soul < 1 || !ready} onClick={() => onBattle(e, wager)}>Battle · {wager} soul</button>
-              {!ready && <span className="small bad">Your deck is empty. Add cards with the Deck button.</span>}
-            </div>
-          )}
           <button className="btn ghost" onClick={onClose}>Leave</button>
         </div>
       </div>

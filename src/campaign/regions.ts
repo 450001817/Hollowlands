@@ -1,5 +1,6 @@
 // Wilderness regions explored during a run: creature pools, binding costs, themed creature decks and features.
-import { CARDS, getCard } from '../game/cards';
+import { CARDS, getCard, isConstructedLegal } from '../game/cards';
+import WILD_DECKS from './wild-decks.json';
 import { rating } from '../game/ratings';
 import { type Rarity, power, rarityOf } from '../game/power';
 import type { CardDef, Region } from '../game/types';
@@ -45,8 +46,6 @@ const BIND_OVERRIDE: Record<string, number> = { Loneliness: 5 };
 /** One standard deviation of measured power, and the most any binding can cost. */
 const POWER_SPREAD = 2.9;
 export const MAX_BIND = 10;
-/** Each soul wagered on a won battle takes this much off the binding cost (the wager itself is only lost on a loss). */
-export const WAGER_DISCOUNT = 1;
 
 /** Dragons and the demon avatars (Grief, Fear, Loneliness, Dread): only common on a region's summit (tier 3). */
 export const isApex = (c: CardDef) => isAvatar(c) || /Dragon/.test(c.name);
@@ -123,7 +122,7 @@ export function archetypeOf(c: CardDef): Archetype {
 }
 
 /** Spells each plan wants, best first (only ones that exist are used). */
-const PLAN_SPELLS: Record<Archetype, string[]> = {
+export const PLAN_SPELLS: Record<Archetype, string[]> = {
   rush: ['Bloodsurge', 'Battle', 'Empower', 'Swiftness', 'Fevor', 'Stalk', 'Silence', 'LightningStrike', 'Enrage', 'SurgeSummon'],
   horde: ['Fevor', 'SurgeSummon', 'Empower', 'Battle', 'Swiftness', 'Bloodsurge', 'Resummon'],
   stealth: ['Stalk', 'Enshroud', 'SnowBlind', 'AcidPit', 'ChokingVines', 'Silence', 'Translocate'],
@@ -136,7 +135,7 @@ const PLAN_SPELLS: Record<Archetype, string[]> = {
 const PLAN_SPELL_COUNT: Record<Archetype, number> = { rush: 3, horde: 2, stealth: 3, drown: 4, souls: 4, defender: 3, spellcaster: 4 };
 
 /** How well a creature card supports a plan (on top of its measured strength). */
-function fit(plan: Archetype, boss: CardDef, c: CardDef): number {
+export function fit(plan: Archetype, boss: CardDef, c: CardDef): number {
   const t = c.text, kw = c.kw ?? {};
   const sameTribe = tribeOf(c).some((x) => tribeOf(boss).includes(x));
   let f = sameTribe ? 4 : 0;
@@ -152,40 +151,120 @@ function fit(plan: Archetype, boss: CardDef, c: CardDef): number {
   return f;
 }
 
+/** Proven all-rounders a focused deck reaches for, whatever its plan (by measured power, src/game/power.ts). */
+const STAPLE_SPELLS = ['Battle', 'Bloodsurge', 'Rebuke', 'ArcticWind', 'LightningStrike', 'SmiteTheMighty', 'Empower', 'Swiftness', 'PrimortialRune', 'BuriedinSnow', 'Freeze'];
+export type Tier = 1 | 2 | 3;
+/** A wild deck's size. */
+export const WILD_DECK_SIZE = 10;
+
+/** Copies of the husk itself in its own deck: two (three small Horde husks), one of an avatar or a Legendary. */
+export function bossCopies(boss: CardDef) {
+  return isAvatar(boss) || boss.legendary ? 1 : archetypeOf(boss) === 'horde' && (boss.power ?? 0) <= 2 ? 3 : 2;
+}
 /**
- * A 10-card deck built around the creature being fought: its plan (see `archetypeOf`), its kin, and the spells that
- * make that plan work. Kin come from its region first, topped up from the Acropolis.
+ * The cards a wild husk's deck may draw on: its own region's and the Acropolis's (`wide`: any region's, for the
+ * summit's meta decks). Never another Legendary or avatar of despair, nor a spell no small deck could pay for.
  */
-export function creatureDeck(cardId: string, rng: Rng): string[] {
-  const boss = getCard(cardId);
-  const plan = archetypeOf(boss);
-  const pw = boss.power ?? 0;
+export function wildPool(boss: CardDef, wide = false): CardDef[] {
+  return CARDS.filter((c) => isConstructedLegal(c) && c.id !== boss.id && !c.legendary && !(c.type === 'creature' && isAvatar(c))
+    && !(c.type === 'spell' && (c.cost ?? 0) > 8) && (wide || c.region === boss.region || c.region === 'Basics'));
+}
+/** Does this card serve the husk's plan (its tribe, its keywords, or the plan's own spells)? */
+export function onPlan(boss: CardDef, id: string): boolean {
+  const c = getCard(id), plan = archetypeOf(boss);
+  if (id === boss.id) return true;
+  return c.type === 'spell' ? PLAN_SPELLS[plan].includes(id) : fit(plan, boss, c) >= 4;
+}
+
+/** What a tier may put in a husk's deck: tier 1 nothing rare and no spell over 3 Souls; tier 3 any region's cards. */
+export function tierPool(boss: CardDef, tier: Tier): CardDef[] {
+  return tier === 1 ? wildPool(boss).filter((c) => rarityOf(c.id) !== 'rare' && !(c.type === 'spell' && (c.cost ?? 0) > 3)) : wildPool(boss, tier === 3);
+}
+/** Most spells a tier 1 deck holds (the rest are husks). */
+export const T1_MAX_SPELLS = 3;
+/**
+ * How many of a deck's cards (the husk's own copies included) must serve its plan: 6 at tier 1, 7 at tier 2, none at
+ * tier 3; fewer where the husk's region and the Acropolis hold too few such cards (a lone defender, say).
+ */
+export function planFloor(boss: CardDef, tier: Tier): number {
+  if (tier === 3) return 0;
+  const on = tierPool(boss, tier).filter((c) => onPlan(boss, c.id));
+  const copies = (c: CardDef) => Math.min(3, c.maxCopies ?? 3);
+  const spells = on.filter((c) => c.type === 'spell').reduce((a, c) => a + copies(c), 0);
+  const kin = on.filter((c) => c.type === 'creature').reduce((a, c) => a + copies(c), 0);
+  const reachable = bossCopies(boss) + Math.min(tier === 1 ? T1_MAX_SPELLS : WILD_DECK_SIZE, spells) + kin;
+  return Math.min(tier === 1 ? 6 : 7, reachable);
+}
+
+function deckBuilder(boss: CardDef) {
   const deck: string[] = [];
   const count = (id: string) => deck.filter((x) => x === id).length;
-  const add = (id: string, max = 3) => { if (deck.length < 10 && count(id) < max) { deck.push(id); return true; } return false; };
+  const add = (id: string, max = 3) => { if (deck.length < WILD_DECK_SIZE && count(id) < Math.min(max, getCard(id).maxCopies ?? 3)) { deck.push(id); return true; } return false; };
+  for (let k = 0; k < bossCopies(boss); k++) add(boss.id);
+  return { deck, add };
+}
 
-  // The creature itself: twice (three times for small horde creatures), once for the avatars of despair.
-  const copies = isAvatar(boss) || boss.legendary ? 1 : plan === 'horde' && pw <= 2 ? 3 : 2;
-  for (let k = 0; k < copies; k++) add(boss.id);
-
-  // Spells for the plan, cheapest-first enough to be castable from a small deck's souls (souls decks go bigger).
-  const nSpells = PLAN_SPELL_COUNT[plan];
-  const spells = PLAN_SPELLS[plan].filter((id) => { try { const d = getCard(id); return d.type === 'spell' && (plan === 'souls' || (d.cost ?? 0) <= 5); } catch { return false; } });
-  // Keep the plan's core spells, with a little variety between encounters.
-  const core = spells.slice(0, Math.min(spells.length, nSpells + 2));
-  const picked = rng.shuffled(core).sort((x, y) => core.indexOf(x) - core.indexOf(y) + (rng.next() - 0.5) * 3).slice(0, nSpells);
-  // Two copies of the best spell when the plan leans on it.
-  const spellSlots = [...picked];
-  if (nSpells >= 3 && picked.length) spellSlots.splice(1, 0, picked[0]);
-  for (const id of spellSlots.slice(0, nSpells)) add(id, 2);
-
-  // Supporting creatures: on-plan kin, strongest first; two copies each for a consistent deck.
-  const candidates = [...regionCreatures(boss.region), ...regionCreatures('Basics')]
-    .filter((c) => c.id !== boss.id && !isAvatar(c) && !c.legendary && (c.power ?? 0) <= Math.max(pw + 1, 4))
-    .map((c) => ({ c, score: fit(plan, boss, c) + (rating(c.id) - 50) * 0.6 + (c.region === boss.region ? 1.5 : 0) + rng.next() }))
+/**
+ * Tier 1, the outer ring: a thematic deck. The husk, its kin (same tribe first, then its region's husks that share its
+ * plan) and a couple of the plan's cheap spells. No rare cards but the husk itself, so it plays fair, but every deck
+ * still has a plan that wins: Hordes stack, Stealth husks ambush, souls feed spells.
+ */
+function thematicDeck(boss: CardDef, rng: Rng): string[] {
+  const plan = archetypeOf(boss), pw = boss.power ?? 0;
+  const { deck, add } = deckBuilder(boss);
+  const pool = wildPool(boss).filter((c) => rarityOf(c.id) !== 'rare');
+  const inPool = new Set(pool.map((c) => c.id));
+  const nSpells = plan === 'souls' || plan === 'drown' || plan === 'spellcaster' ? 3 : 2;
+  let spells = PLAN_SPELLS[plan].filter((id) => inPool.has(id) && (getCard(id).cost ?? 0) <= 3);
+  if (spells.length < nSpells) spells = [...spells, ...pool.filter((c) => c.type === 'spell' && (c.cost ?? 0) <= 2 && !spells.includes(c.id)).map((c) => c.id)];
+  for (const id of rng.shuffled(spells.slice(0, nSpells + 2)).slice(0, nSpells)) add(id, 1);
+  const kin = pool.filter((c) => c.type === 'creature' && (c.power ?? 0) <= Math.max(pw + 1, 4))
+    .map((c) => ({ c, score: fit(plan, boss, c) + (tribeOf(c).some((t) => tribeOf(boss).includes(t)) ? 3 : 0) + (c.region === boss.region ? 2 : 0) + (rating(c.id) - 50) * 0.2 + rng.next() * 3 }))
     .sort((x, y) => y.score - x.score);
-  for (const { c } of candidates) { if (deck.length >= 10) break; add(c.id, 2); add(c.id, 2); }
+  for (const { c } of kin) { if (deck.length >= WILD_DECK_SIZE) break; add(c.id, 2); add(c.id, 2); }
   return deck;
+}
+
+/**
+ * Tier 2 (and the fallback for tier 3): a focused deck. The husk with the strongest proven cards of its region and the
+ * Acropolis that serve its plan, and the best-measured spells for it. (The decks actually met are tuned by simulation
+ * from this start: see wild-decks.json and src/bench/wild-optimize.test.ts.)
+ */
+export function focusedDeck(boss: CardDef, rng: Rng, wide = false): string[] {
+  const plan = archetypeOf(boss), pw = boss.power ?? 0;
+  const { deck, add } = deckBuilder(boss);
+  const pool = wildPool(boss, wide);
+  const inPool = new Set(pool.map((c) => c.id));
+  const nSpells = PLAN_SPELL_COUNT[plan];
+  // The plan's own spells, strongest first, and the best staple to round them out.
+  const affordable = (id: string) => inPool.has(id) && (getCard(id).cost ?? 0) <= (plan === 'souls' ? 6 : 4);
+  const planSpells = PLAN_SPELLS[plan].filter(affordable).sort((x, y) => power(y) - power(x));
+  const staple = STAPLE_SPELLS.filter((id) => affordable(id) && !planSpells.includes(id)).sort((x, y) => power(y) - power(x))[0];
+  const picked = [...planSpells.slice(0, Math.max(1, nSpells - 1)), ...(staple ? [staple] : [])];
+  if (picked.length && nSpells >= 3) picked.splice(1, 0, picked[0]);
+  for (const id of picked.slice(0, nSpells)) add(id, 2);
+  // Kin that serve the plan come first (strongest proven ones), then the strongest of the rest.
+  const kin = pool.filter((c) => c.type === 'creature' && (c.power ?? 0) <= Math.max(pw + 2, 6))
+    .map((c) => ({ c, score: (onPlan(boss, c.id) ? 12 : 0) + fit(plan, boss, c) * 0.3 + (power(c.id) - 50) * 1.2 + (c.region === boss.region ? 1 : 0) + rng.next() }))
+    .sort((x, y) => y.score - x.score);
+  for (const { c } of kin) { if (deck.length >= WILD_DECK_SIZE) break; add(c.id, 2); add(c.id, 2); }
+  return deck;
+}
+
+/** Decks tuned by simulation for tiers 2 and 3 (src/bench/wild-optimize.test.ts), by the husk's card id. */
+const TUNED = WILD_DECKS as Record<string, { t1?: string[]; t2?: string[]; t3?: string[] }>;
+
+/**
+ * The deck a wild husk fights with, by the tier of the area it is met in:
+ * - tier 1: thematic (its kin and plan, nothing rare), beatable but never trivial;
+ * - tier 2: focused, its plan built from proven powerful cards and combos;
+ * - tier 3: the husk set into a meta strategy, any region's cards, tuned to win.
+ */
+export function creatureDeck(cardId: string, rng: Rng, tier: Tier = 1): string[] {
+  const boss = getCard(cardId);
+  const tuned = TUNED[cardId]?.[`t${tier}`];
+  if (tuned?.length) return [...tuned];
+  return tier === 1 ? thematicDeck(boss, rng) : focusedDeck(boss, rng, tier === 3);
 }
 
 /** The plan behind a creature's deck, in a few words (shown to the player). */

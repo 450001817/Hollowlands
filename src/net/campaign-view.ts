@@ -56,8 +56,8 @@ export type GameAction =
   | { fn: 'recall' }
   | { fn: 'learn'; id: string }
   | { fn: 'conjure'; cardId: string }
-  /** Battle a wild husk in this scene, wagering soul. */
-  | { fn: 'battle'; key: number; wager: number }
+  /** Battle a wild husk in this scene for its card. */
+  | { fn: 'battle'; key: number }
   /** Challenge the shade of another player in this scene (a bot plays their deck; they're never interrupted). */
   | { fn: 'challenge'; target: number; wager: number }
   /** Ready for this round's duel (or standoff): it starts when both duelists are ready. */

@@ -27,7 +27,14 @@ export function cardValue(g: Game, i: Inst) {
 /** What hiding a husk is worth to its owner: the opponent has to guess, and an Ambush is still to come. */
 const HIDDEN_BONUS = 2, AMBUSH_BONUS = 3;
 const progress = (u: Unit) => (u.owner === 0 ? 2 - u.pos.r : u.pos.r);
-const seenPower = (g: Game, u: Unit, viewer: PlayerId) => (u.faceDown && u.owner !== viewer ? 3 : g.power(u));
+/** A face-down husk's Power once it is revealed (its abilities count again), for its owner's own planning. */
+function revealedPower(g: Game, u: Unit) {
+  if (!u.faceDown) return g.power(u);
+  u.faceDown = false;
+  try { return g.power(u); } finally { u.faceDown = true; }
+}
+/** Power as `viewer` sees it: an enemy's face-down husk could be anything (call it 3); one's own, its real strength. */
+const seenPower = (g: Game, u: Unit, viewer: PlayerId) => (u.faceDown ? (u.owner !== viewer ? 3 : revealedPower(g, u)) : g.power(u));
 
 /** Can this creature step into its Kill Zone on its owner's next turn (as things stand)? */
 export function canCrossNextTurn(g: Game, u: Unit): boolean {
@@ -38,6 +45,23 @@ export function canCrossNextTurn(g: Game, u: Unit): boolean {
   s.turn = turn + (s.active === u.owner ? 2 : 1); // "next turn" for effects like Frozen Fae's
   try { return g.moveOptions(u).some((x) => x.r === scoreRow(u.owner)); } finally { s.turn = turn; }
 }
+
+/**
+ * Can one of `by`'s husks reach the space `target` stands on in its next Move phase, at least as strong as it looks?
+ * (A threat nobody can strike at will cross: only a spell could still save the game.)
+ */
+function canStrike(g: Game, target: Unit, by: PlayerId): boolean {
+  const need = seenPower(g, target, by);
+  for (const u of g.unitsOf(by)) {
+    if (!g.canCommand(u) || seenPower(g, u, by) < need) continue;
+    if (g.moveOptions(u).some((x) => x.r === target.pos.r && x.c === target.pos.c)) return true;
+  }
+  return false;
+}
+/** A Horde's cards beyond the first: each keeps most of a husk's worth (it fights on when the top card falls). */
+const HORDE_CARD = 11;
+/** A threat that crosses next turn and that the other side can't strike at with any husk. */
+const UNANSWERED = 4000;
 
 /**
  * Set-ups that pay off over several turns, which a one-turn search can't see for itself:
@@ -75,12 +99,16 @@ export function evaluate(g: Game, p: PlayerId, pNext = false): number {
     const pw = Math.max(0, seenPower(g, u, p));
     const prog = progress(u);
     let val = 8 + pw * 3 + u.stack.length * 2 + prog * 3 + (prog === 2 ? 6 : 0);
+    if (u.stack.length > 1 && !u.faceDown && g.topDef(u).kw?.horde) val += (u.stack.length - 1) * HORDE_CARD;
     if (mine && u.faceDown) val += HIDDEN_BONUS + (g.topDef(u).onAmbush ? AMBUSH_BONUS : 0);
     // Exposed to a stronger enemy next to it: likely to die.
     const foes = g.adjacentUnits(u.pos, true).filter((x) => x.owner !== u.owner);
     if (foes.some((x) => seenPower(g, x, p) > pw)) val -= pw * 1.5 + 4;
     // An enemy that has reached the back row and is not stopped is close to winning.
-    if (canCrossNextTurn(g, u)) { if (mine) myThreats++; else theirThreats++; }
+    if (canCrossNextTurn(g, u)) {
+      if (mine) { myThreats++; if (!pNext && !canStrike(g, u, o)) v += UNANSWERED * 0.4; }
+      else { theirThreats++; if (pNext && !canStrike(g, u, p)) v -= UNANSWERED; }
+    }
     // Holding a lane in front of an enemy's path home is worth something too.
     v += mine ? val : -val;
   }
@@ -165,9 +193,11 @@ function pickSpace(g: Game, p: PlayerId, options: Pos[], intent?: string): Pos {
     const score = (x: Pos) => (p === 0 ? -x.r : x.r) * 10 - Math.abs(x.c - 1);
     return [...options].sort((a, b) => score(b) - score(a))[0];
   }
-  // Summoning: guard the lane an enemy is walking down, otherwise the middle.
+  // Summoning: onto one of our own Hordes if offered (a space holding our husk is only offered when the card can join
+  // it), else guard the lane an enemy is walking down, otherwise the middle.
   const lanes = g.s.units.filter((u) => u.owner !== p).map((u) => ({ c: u.pos.c, d: danger(g, p, u) }));
-  const score = (x: Pos) => lanes.filter((l) => l.c === x.c).reduce((a, l) => a + l.d, 0) - Math.abs(x.c - 1);
+  const horde = (x: Pos) => { const u = g.unitAt(x); return u && u.owner === p ? 40 + u.stack.length * 5 : 0; };
+  const score = (x: Pos) => horde(x) + lanes.filter((l) => l.c === x.c).reduce((a, l) => a + l.d, 0) - Math.abs(x.c - 1);
   return [...options].sort((a, b) => score(b) - score(a))[0];
 }
 

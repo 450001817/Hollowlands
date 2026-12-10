@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCard } from '../game/cards';
 import { CHAMPION_PACKS, CHAMPION_POINTS, Campaign, DECK_SIZE, DRAFT_TOTAL, PACK_SETS, PACK_SIZE, RARES, RARE_CHANCE, SPELL_SLOTS, START_SOUL, autoBuild, isRareCard, openPrizePack, setRares } from './campaign';
 import { Rng } from './rng';
-import { BODY_SIZE, WILD_REGIONS, archetypeOf, bindCost, creatureDeck, isAvatar, regionCreatures } from './regions';
+import { BODY_SIZE, WILD_REGIONS, bindCost, creatureDeck, isAvatar, regionCreatures } from './regions';
 import { schoolSpells } from './scenarios';
 import { ENTRY_SCENE, type Exit, WORLD, WORLD_REGIONS, sceneId } from './world';
 
@@ -51,13 +51,7 @@ describe('regions', () => {
       expect(d.length, c.id).toBe(10);
       expect(d).toContain(c.id);
       for (const id of d) expect(d.filter((x) => x === id).length).toBeLessThanOrEqual(3);
-      // Built around a plan: its spells come from that plan's list, and horde decks are mostly the tribe.
-      const plan = archetypeOf(c);
-      const spells = d.filter((id) => getCard(id).type === 'spell');
-      expect(spells.length, c.id).toBeGreaterThanOrEqual(2);
-      if (plan === 'horde') expect(d.filter((id) => getCard(id).kw?.horde).length, c.id).toBeGreaterThanOrEqual(6);
-      if (plan === 'rush') expect(spells.every((id) => getCard(id).battle || ['Swiftness', 'Fevor', 'LightningStrike', 'Enrage', 'SurgeSummon'].includes(id)), c.id).toBe(true);
-      if (plan === 'souls') expect(d.filter((id) => (getCard(id).souls ?? 0) >= 2).length, c.id).toBeGreaterThanOrEqual(4);
+      // (How each tier builds around the husk's plan is tested in tiers.test.ts.)
     }
   });
   it('every wild husk has a body size for its sprite', () => {
@@ -118,14 +112,13 @@ describe('run', () => {
     c.travel(0, 'right');
     expect(p.soul).toBe(START_SOUL - 1);
     expect(p.run!.scene).toBe(sceneId('DarkForest', ENTRY_SCENE + 1));
-    // Win a battle wagering the full binding cost: you keep the wager, binding becomes free and happens automatically.
+    // Win a battle for a husk's card: it is bound for free.
     const here = c.here(p);
     const e = c.encounter('GiantCrab');
     here.creatures.push(e);
     const deckBefore = p.deck.length, soulBefore = p.soul;
-    expect(c.startBattle(0, e.key, e.cost)).not.toBeNull();
-    expect(p.soul).toBe(soulBefore); // nothing is paid up front
-    c.endBattle(0, e.key, e.cost, true);
+    expect(c.startBattle(0, e.key)).not.toBeNull();
+    c.endBattle(0, e.key, true);
     expect(e.bound).toBe(true);
     expect(p.soul).toBe(soulBefore);
     expect(p.deck.length).toBe(deckBefore + 1);
@@ -133,26 +126,47 @@ describe('run', () => {
     expect(c.s.phase).toBe('prep'); // home: deck building before the duels
   });
 
-  it('wagers: lost only on a loss, a win lowers the binding cost by the wager, one battle per husk', () => {
+  it('battles: free; a win binds the husk, a loss or a draw sends it away', () => {
     const c = ready(9);
     const p = c.human;
     p.soul = 10;
     const here = c.here(p);
     const lose = c.encounter('ForestDrake'), win = c.encounter('GreenDragon');
     here.creatures.push(lose, win);
-    // A loss costs the wager, and that creature can't be battled again.
-    c.startBattle(0, lose.key, 3);
-    c.endBattle(0, lose.key, 3, false);
-    expect(p.soul).toBe(7);
-    expect(lose.cost).toBe(bindCost(getCard('ForestDrake')));
-    expect(c.startBattle(0, lose.key, 1)).toBeNull();
-    // A win keeps the soul and takes the wager off the binding cost.
-    const base = win.cost;
-    c.startBattle(0, win.key, 4);
-    c.endBattle(0, win.key, 4, true);
-    expect(p.soul).toBe(7);
-    expect(win.cost).toBe(base - 4);
-    expect(c.startBattle(0, win.key, 1)).toBeNull();
+    const deck = p.deck.length;
+    // A loss costs no soul, but the husk leaves: it can be neither battled nor bound again.
+    c.startBattle(0, lose.key);
+    c.endBattle(0, lose.key, false);
+    expect(p.soul).toBe(10);
+    expect(here.creatures.some((x) => x.key === lose.key)).toBe(false);
+    expect(c.startBattle(0, lose.key)).toBeNull();
+    expect(c.bind(0, lose.key)).toBe(false);
+    // A win binds it for free.
+    const soul = p.soul;
+    c.startBattle(0, win.key);
+    c.endBattle(0, win.key, true);
+    expect(win.bound).toBe(true);
+    expect(p.soul).toBe(soul);
+    expect(p.deck.length).toBe(deck + 1);
+    expect(c.startBattle(0, win.key)).toBeNull();
+  });
+  it('Field Deck lets a player edit their deck while exploring', () => {
+    const c = ready(12);
+    const p = c.human;
+    expect(c.s.phase).toBe('explore');
+    expect(c.canBuild(0)).toBe(false);
+    p.skill = 1;
+    expect(c.learn(0, 'fieldDeck')).toBe(true);
+    expect(c.canBuild(0)).toBe(true);
+    expect(c.setBuild(0, p.deck.slice(0, 20))).toBe(true);
+  });
+  it('a husk fights with the same deck it shows to Husk Sight', () => {
+    const c = ready(11);
+    const e = c.encounter('ShadowBoar');
+    c.here(c.human).creatures.push(e);
+    const seen = c.wildDeck(0, e.key);
+    expect(seen?.length).toBe(10);
+    expect(c.startBattle(0, e.key)!.deck).toEqual(seen);
   });
 
   it('scenarios: shrines teach spells, trials need the right school, champions risk a husk', () => {
@@ -358,7 +372,7 @@ describe('skill tree', () => {
     const crab = c.encounter('GiantCrab');
     c.here(p).creatures.push(crab);
     const before = p.skill;
-    c.startBattle(0, crab.key, 1); c.endBattle(0, crab.key, 1, true);
+    c.startBattle(0, crab.key); c.endBattle(0, crab.key, true);
     expect(p.skill).toBe(before + 1);
     const loser = c.human, winner = c.player(3); // a bot loser would spend it on skills as the next round starts
     const lb = loser.skill, wb = winner.skill;
@@ -394,13 +408,6 @@ describe('skill tree', () => {
     expect(c.travelCost(p, 'right')).toBe(1); // new area, Weary: 1 + 1 - 1
     expect(c.travelCost(p, 'left')).toBe(0); // still free to go back
     p.soul = 10;
-    const a = c.encounter('GiantCrab'), b = c.encounter('GorgingFish');
-    c.here(p).creatures.push(a, b);
-    const soul = p.soul;
-    c.startBattle(0, a.key, 3); c.endBattle(0, a.key, 3, false);
-    expect(p.soul).toBe(soul); // the first lost wager is free
-    c.startBattle(0, b.key, 2); c.endBattle(0, b.key, 2, false);
-    expect(p.soul).toBe(soul - 2); // the second is paid
     // Lucky: a 50% gamble wins about 75% of the time.
     let wins = 0;
     for (let i = 0; i < 2000; i++) if ((c as unknown as { lucky: (p: unknown, x: number) => boolean }).lucky(p, 0.5)) wins++;
@@ -415,11 +422,28 @@ describe('skill tree', () => {
     expect(old.human.skills).toEqual([]);
     expect(old.human.skill).toBe(1 + 1 + 2);
   });
-  it('bots spend their empowerments', () => {
+  it('bots spend their empowerments: playsets of their theme first, then the cheapest skills', () => {
     const c = ready(43);
-    c.player(1).skill = 3;
+    const bot = c.player(1);
+    expect(bot.theme).toBeTruthy();
+    bot.skill = 3;
+    const before = bot.deck.length;
     c.chooseRegion(0, 'Vast'); c.returnHome(0); c.startRound();
-    expect(c.player(1).skills!).toEqual(['well1', 'well2']); // cheapest first
-    expect(c.player(1).skill).toBe(0);
+    // Whatever it spent went on copies (1 each) or skills; a point it can't use yet is kept.
+    expect(bot.skill).toBeLessThan(3);
+    const conjured = bot.deck.length - before;
+    const learned = (bot.skills ?? []).reduce((a, id) => a + ({ well1: 1, well2: 2, well3: 4, bind1: 2 } as Record<string, number>)[id], 0);
+    expect(conjured + learned).toBe(3 - bot.skill);
+  });
+  it('bots conjure for 1 empowerment a copy, up to 3 copies', () => {
+    const c = ready(44);
+    const bot = c.player(1);
+    const id = bot.deck[0];
+    bot.deck = bot.deck.filter((x) => x !== id).concat(id);
+    bot.skill = 5;
+    expect(c.conjure(1, id)).toBe(true);
+    expect(c.conjure(1, id)).toBe(true);
+    expect(c.conjure(1, id)).toBe(false); // three copies is the most
+    expect(bot.skill).toBe(3);
   });
 });
