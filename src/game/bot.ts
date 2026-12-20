@@ -150,8 +150,8 @@ function danger(g: Game, viewer: PlayerId, u: Unit) {
 }
 
 /**
- * Fae Matron: which husk to trade places with. Each side's husks are worth more the further they stand toward the
- * enemy, so a good swap carries a strong ally forward or drags a strong enemy back.
+ * Fae Matron: which of its own husks to trade places with. Husks are worth more the further they stand toward the
+ * enemy, so a good swap carries a strong ally forward.
  */
 function pickSwap(g: Game, p: PlayerId, from: number, options: number[], optional = false): number | null {
   const self = g.unit(from);

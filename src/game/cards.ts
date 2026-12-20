@@ -65,13 +65,13 @@ export const CARDS: CardDef[] = [
     kw: { allure: true, nimble: true },
     spellCostMod: (g, src) => (g.pl(src.owner).castThisTurn === 0 ? 1 : 0),
   }),
-  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. At the start of each turn, you may swap the position of this and any other husk.', {
+  cr('Basics', 'FaeMatron', 'Fae Matron', 3, 3, 'Nimble. At the start of each turn, you may swap the position of this and another of your husks.', {
     kw: { nimble: true },
-    note: "Every turn's start, yours and your opponent's: you may pick any other husk in play, yours or an enemy's, and the two trade places. It's a swap, not a move, so frozen and immovable husks can be swapped too.",
+    note: "Every turn's start, yours and your opponent's: you may pick another of your own husks, and the two trade places. Enemy husks can't be swapped. It's a swap, not a move, so frozen and immovable husks can be swapped too.",
     onAnyTurnStart: async (g, u) => {
-      const opts = g.s.units.filter((x) => x !== u);
+      const opts = g.s.units.filter((x) => x !== u && x.owner === u.owner);
       if (!opts.length) return;
-      const x = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Fae Matron: swap places with another husk?', options: opts.map((o) => o.uid), optional: true, intent: 'swap', from: u.uid }));
+      const x = g.unit(await g.choose(u.owner, { kind: 'unit', text: 'Fae Matron: swap places with another of your husks?', options: opts.map((o) => o.uid), optional: true, intent: 'swap', from: u.uid }));
       if (!x) return;
       const tmp = u.pos; u.pos = x.pos; x.pos = tmp;
       g.flash('Fae Matron', `Swaps places with ${g.unitName(x)}`);

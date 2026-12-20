@@ -335,15 +335,17 @@ describe('Fae spellcraft and Goblin Lord', () => {
     expect(und.pos.r === 1 || !g.alive(und) || !g.alive(foe)).toBe(true);
   });
 
-  it('Fae Matron may swap places with another husk at the start of every turn, and the bot drags a threat back', async () => {
+  it('Fae Matron may swap places with another of your husks at the start of every turn, never an enemy', async () => {
     const g = make(Array(20).fill('Drake'));
     await g.startAction();
     const m = await put(g, 0, 'FaeMatron', { r: 1, c: 0 }); // the middle row
-    const foe = await put(g, 1, 'Wrath', { r: 2, c: 2 }); // a 9-Power enemy in our back row, about to cross
+    const ally = await put(g, 0, 'Drake', { r: 2, c: 2 }); // a 5-Power ally stuck in our back row
+    const foe = await put(g, 1, 'Wrath', { r: 2, c: 1 }); // an enemy in our back row, about to cross
     await g.run(() => g.startTurn());
     expect(m.pos).toEqual({ r: 2, c: 2 });
-    expect(foe.pos).toEqual({ r: 1, c: 0 }); // dragged back out of our back row
-    await g.run(() => g.startTurn()); // swapping back would only help the enemy: the swap is optional, so the bot passes
+    expect(ally.pos).toEqual({ r: 1, c: 0 }); // carried forward
+    expect(foe.pos).toEqual({ r: 2, c: 1 }); // enemies are never offered
+    await g.run(() => g.startTurn()); // swapping back would only set the ally back: the swap is optional, so the bot passes
     expect(m.pos).toEqual({ r: 2, c: 2 });
   });
 
